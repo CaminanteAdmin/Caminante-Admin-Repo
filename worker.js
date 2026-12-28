@@ -209,27 +209,54 @@ async function sikreVariant(env, variant, key) {
   const finnes = await env.BILDEBANK.get(vKey);
   if (finnes) return finnes;
 
-  // Originalen: R2 for bankbildene, Supabase Storage (offentlig adresse)
-  // for bilder lastet opp på gruppetilbudet.
-  let origBody;
-  if (SUPABASE_NOKKEL_RE.test(key)) {
-    const res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/public/${key.slice("supabase/".length)}`);
-    if (!res.ok) throw new Error(`Fant ikke originalbildet ${key} (Storage svarte ${res.status}).`);
-    origBody = res.body;
-  } else {
-    const orig = await env.BILDEBANK.get(key);
-    if (!orig) throw new Error(`Fant ikke originalbildet ${key} i bildebanken.`);
-    origBody = orig.body;
-  }
   if (!env.IMAGES) throw new Error("Bildetransformasjon (Images-binding) er ikke konfigurert på serveren.");
+
+  // Originalen: R2 for bankbildene, Supabase Storage (offentlig adresse)
+  // for bilder lastet opp på gruppetilbudet. Hentingen og transformasjonen
+  // prøves opptil tre ganger: «Network connection lost» fra Images-bindingen
+  // (28.12.2026) er en forbigående nettverksfeil som ellers stoppet hele
+  // PDF-en. Originalen hentes på nytt for hvert forsøk (strømmen er brukt
+  // opp etter ett). «Fant ikke originalen» prøves ikke på nytt.
+  const FORSOK = 3;
   let bytes;
-  try {
-    const resultat = await env.IMAGES.input(origBody)
-      .transform({ width: dims[0], height: dims[1], fit: "cover" })
-      .output({ format: "image/jpeg", quality: PDF_BILDE_KVALITET });
-    bytes = await new Response(resultat.image()).arrayBuffer();
-  } catch (err) {
-    throw new Error(`Kunne ikke lage PDF-variant «${variant}» av ${key}: ${err && err.message ? err.message : err}`);
+  let sisteFeil;
+  for (let forsok = 1; forsok <= FORSOK; forsok++) {
+    let origBody;
+    if (SUPABASE_NOKKEL_RE.test(key)) {
+      let res;
+      try {
+        res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/public/${key.slice("supabase/".length)}`);
+      } catch (err) {
+        sisteFeil = err;
+        if (forsok < FORSOK) { await new Promise((r) => setTimeout(r, 400 * forsok)); continue; }
+        throw new Error(`Kunne ikke hente originalbildet ${key}: ${err && err.message ? err.message : err}`);
+      }
+      if (res.status === 404) throw new Error(`Fant ikke originalbildet ${key} (Storage svarte ${res.status}).`);
+      if (!res.ok) {
+        sisteFeil = new Error(`Storage svarte ${res.status}`);
+        if (forsok < FORSOK) { await new Promise((r) => setTimeout(r, 400 * forsok)); continue; }
+        throw new Error(`Fant ikke originalbildet ${key} (Storage svarte ${res.status}).`);
+      }
+      origBody = res.body;
+    } else {
+      const orig = await env.BILDEBANK.get(key);
+      if (!orig) throw new Error(`Fant ikke originalbildet ${key} i bildebanken.`);
+      origBody = orig.body;
+    }
+    try {
+      const resultat = await env.IMAGES.input(origBody)
+        .transform({ width: dims[0], height: dims[1], fit: "cover" })
+        .output({ format: "image/jpeg", quality: PDF_BILDE_KVALITET });
+      bytes = await new Response(resultat.image()).arrayBuffer();
+      break;
+    } catch (err) {
+      sisteFeil = err;
+      console.error(`Bildevariant ${variant} av ${key}: forsøk ${forsok} av ${FORSOK} feilet`, err);
+      if (forsok < FORSOK) await new Promise((r) => setTimeout(r, 400 * forsok));
+    }
+  }
+  if (!bytes) {
+    throw new Error(`Kunne ikke lage PDF-variant «${variant}» av ${key}: ${sisteFeil && sisteFeil.message ? sisteFeil.message : sisteFeil}`);
   }
   if (!bytes || bytes.byteLength < 100) throw new Error(`PDF-variant «${variant}» av ${key} ble tom.`);
   await env.BILDEBANK.put(vKey, bytes, { httpMetadata: { contentType: "image/jpeg" } });
