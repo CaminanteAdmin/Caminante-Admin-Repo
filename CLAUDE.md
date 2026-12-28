@@ -54,7 +54,9 @@ I tillegg er `wrangler.jsonc` og `package.json` forskjellige, og Caminante har e
 OK ikke har (påmeldingsturer, påmeldinger, personer, skoler, neste samtale m.m.).
 
 - Ny side: legg `<script src="shared/firma.js"></script>` og `<script src="shared/firma-oppsett.js"></script>`
-  rett etter `<title>`. Tilbuds- og kalkylesidene bruker `data-side="blaa"`, PDF-siden `data-side="print"`.
+  rett etter `<title>`. Tilbuds- og kalkylesidene har `<meta name="firma-side" content="blaa">` foran,
+  PDF-siden `content="print"`. Ingen ekstra attributter på script-taggene – PDF-workeren baker bare inn
+  `<script src="shared/…"></script>`, og alt annet blir borte i PDF-en.
 - Firmaord i HTML: `{{nøkkel}}` i et element med `data-f` (nøklene står i `FIRMA.tekst`). I JS: `FIRMA.tekst.…`.
 - Det som bare finnes hos ett firma, styres med `FIRMA.moduler` (f.eks. `skoler`, `nesteSamtale`).
 - En endring i en felles fil skal tas over i det andre repoet. Ikke legg firmanavn, farger eller nøkler
