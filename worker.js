@@ -220,7 +220,31 @@ async function sikreVariant(env, variant, key) {
   const FORSOK = 3;
   let bytes;
   let sisteFeil;
-  for (let forsok = 1; forsok <= FORSOK; forsok++) {
+
+  // Bilder på gruppetilbudet (Supabase Storage) forminskes først av
+  // Storage selv (render/image): store kameraoriginaler (28 MB, 6720 px)
+  // brøt forbindelsen mot Images-bindingen (28.12.2026). Storage leverer
+  // ferdig beskåret JPEG i nøyaktig variantstørrelse (maks 2500 px per
+  // side - alle variantene er innenfor). Svikter dette, eller er svaret
+  // ikke en JPEG, brukes den vanlige veien under (original + Images).
+  if (SUPABASE_NOKKEL_RE.test(key) && dims[0] <= 2500 && dims[1] <= 2500) {
+    const renderUrl = `${env.SUPABASE_URL}/storage/v1/render/image/public/${key.slice("supabase/".length)}`
+      + `?width=${dims[0]}&height=${dims[1]}&resize=cover&quality=${PDF_BILDE_KVALITET}&format=origin`;
+    for (let forsok = 1; forsok <= 2 && !bytes; forsok++) {
+      try {
+        const res = await fetch(renderUrl);
+        if (res.ok && /^image\/jpeg/i.test(res.headers.get("content-type") || "")) {
+          const buf = await res.arrayBuffer();
+          if (buf.byteLength >= 100) bytes = buf;
+        } else if (res.status === 404) {
+          break;
+        }
+      } catch (err) {
+        console.error(`Storage-forminsking av ${key} (forsøk ${forsok}) feilet`, err);
+      }
+    }
+  }
+  for (let forsok = 1; forsok <= FORSOK && !bytes; forsok++) {
     let origBody;
     if (SUPABASE_NOKKEL_RE.test(key)) {
       let res;
