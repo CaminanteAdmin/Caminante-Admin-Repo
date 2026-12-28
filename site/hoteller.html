@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hoteller – Caminante Admin</title>
+<title>Hoteller – {{adminNavn}}</title>
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
 <style>
   .toolbar{
@@ -230,7 +232,7 @@
 <body>
 
 <div class="topbar">
-  <a class="brand" href="index.html"><span class="company">Caminante Admin</span><span class="tool-name">Hoteller</span></a>
+  <a class="brand" href="index.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name">Hoteller</span></a>
   <div class="user-area">
     <span id="userName"></span>
     <button class="logout-btn" id="logoutBtn">Logg ut</button>
@@ -739,7 +741,7 @@ function exportCsv(){
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `caminante-hoteller-${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `${FIRMA.filprefiks}-hoteller-${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

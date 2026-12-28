@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Priskalkulator</title>
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js" data-side="blaa"></script>
 <style>
   :root{
     --surface-1:#fcfcfb;
@@ -14,8 +16,7 @@
     --grid:#e1e0d9;
     --baseline:#c3c2b7;
     --border:rgba(11,11,11,0.10);
-    --blue:#2a78d6;
-    --blue-dark:#184f95;
+    /* --blue og --blue-dark kommer fra shared/firma.js */
     --good:#0ca30c;
     --critical:#d03b3b;
     --warning:#fab219;
@@ -486,7 +487,7 @@
 
 <header class="app-header">
   <div>
-    <h1>Caminante – Priskalkulator for gruppereiser</h1>
+    <h1 data-f>{{merke}} – Priskalkulator for gruppereiser</h1>
   </div>
   <div class="topbar-user">
     <span id="userName"></span>
@@ -512,13 +513,13 @@
           <div class="field">
             <label for="meta_navn">Kundenavn</label>
             <div style="position:relative;">
-              <input type="text" id="meta_navn" placeholder="F.eks. Marrakech 2027, eller søk skolenavn…" autocomplete="off" style="width:100%; box-sizing:border-box; padding-right:24px;">
+              <input type="text" id="meta_navn" placeholder="{{kalkyleNavnPlaceholder}}" data-f autocomplete="off" style="width:100%; box-sizing:border-box; padding-right:24px;">
               <button type="button" id="metaSkoleClear" title="Fjern kobling til skole" style="display:none; position:absolute; right:4px; top:50%; transform:translateY(-50%); border:none; background:none; cursor:pointer; font-size:13px; color:var(--ink-muted); line-height:1; padding:3px 5px;">✕</button>
               <div id="skoleDropdown" style="display:none; position:absolute; z-index:20; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--border); border-radius:6px; max-height:220px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
             </div>
             <div class="save-hint" id="skoleLink" style="margin-top:4px; font-size:10px;"></div>
             <div class="save-hint" id="forslagLink" style="margin-top:2px; font-size:10px;"></div>
-            <div class="hint" style="margin-top:6px;">Skriv fritt, eller begynn å skrive et skolenavn for å koble kalkylen til en skole.</div>
+            <div class="hint" style="margin-top:6px;" data-f>{{kalkyleNavnHint}}</div>
           </div>
           <!-- v41: Turdetaljer (Reisemål, Reisedato, Antall dager, Antall
                deltakere/reiseledere, valuta) rendres inn her av
@@ -534,7 +535,7 @@
           <!-- v10: "Opprett tilbud fra kalkyle"-placeholderen er fjernet -
                Tilbud-flyten går nå via Forslag (se "Gå til forslag"/"Opprett
                forslag fra kalkyle" over) i stedet for en egen snarvei her. -->
-          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt gruppetilbud basert på denne kalkylen">Opprett gruppetilbud fra kalkyle</button>
+          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} fra kalkyle</button>
         </div>
         <div class="kalkyle-status" id="kalkyleStatus" style="margin-bottom:12px;">Laster…</div>
         <div class="results" id="m1_results"></div>
@@ -2253,7 +2254,7 @@ function renderModule1(res, raw){
           <tr><td>Aktiviteter</td><td>${kr(res.perPerson.aktiviteter)}</td><td>${kr(res.totalt.aktiviteter)}</td></tr>
           <tr><td>Andre kostnader</td><td>${kr(res.perPerson.andreFaste)}</td><td>${kr(res.totalt.andreFaste)}</td></tr>
           <tr><td>Reiseledere</td><td>${kr(res.perPerson.reiseleder)}</td><td>${kr(res.totalt.reiseleder)}</td></tr>
-          <tr><td>Fortjeneste til Caminante</td><td>${kr(res.perPerson.dekningsbidrag)}</td><td>${kr(res.totalt.dekningsbidrag)}</td></tr>
+          <tr><td>Fortjeneste til ${FIRMA.tekst.merke}</td><td>${kr(res.perPerson.dekningsbidrag)}</td><td>${kr(res.totalt.dekningsbidrag)}</td></tr>
         </tbody>
       </table>
     </div>`;
@@ -2317,7 +2318,7 @@ const skoleNameById = new Map();
 let skoleOptions = []; // [{id, navn}], brukes til egen prefiks-basert søkeliste (ikke nettleserens innebygde datalist-filtrering)
 
 async function loadSkoleOptions(){
-  const { data, error } = await window.sb.from('skoler').select('id,navn').order('navn');
+  const { data, error } = FIRMA.moduler.skoler ? await window.sb.from('skoler').select('id,navn').order('navn') : { data: [], error: null };
   if(error || !data) return;
   skoleOptions = data;
   data.forEach(s=>{
@@ -2455,7 +2456,7 @@ function collectMeta(){
     navn: strVal('meta_navn','') || 'Uten navn',
     reise_start_dato: strVal('meta_start','') || null,
     reise_slutt_dato: strVal('meta_slutt','') || null,
-    skole_id: currentSkoleId,
+    ...(FIRMA.moduler.skoler ? { skole_id: currentSkoleId } : {}),
   };
 }
 function fillMeta(row){
@@ -2557,7 +2558,7 @@ async function updateForslagLinkDisplay(){
   }
   const f = data[0];
   linkedForslagId = f.id;
-  if(linkEl) linkEl.innerHTML = `📄 <a href="forslag-editor.html?id=${encodeURIComponent(f.id)}">${(f.tittel||'Gruppetilbud').replace(/</g,'&lt;')} →</a>`;
+  if(linkEl) linkEl.innerHTML = `📄 <a href="forslag-editor.html?id=${encodeURIComponent(f.id)}">${(f.tittel||FIRMA.tekst.Tilbud).replace(/</g,'&lt;')} →</a>`;
   updateForslagButtonState();
 }
 /* v9: "Opprett forslag fra kalkyle"-knappen skal ikke lage et duplikat-
@@ -2573,11 +2574,11 @@ function updateForslagButtonState(){
     // Pkt 10 (16.09.2026): samme knapp, plass og stil som «← Gå til
     // priskalkyle» øverst til høyre i Gruppetilbud-editoren - pilen peker
     // dit man går.
-    btn.textContent = 'Gå til gruppetilbud →';
-    btn.title = 'Åpner gruppetilbudet som allerede er opprettet fra denne kalkylen';
+    btn.textContent = `Gå til ${FIRMA.tekst.tilbud} →`;
+    btn.title = `Åpner ${FIRMA.tekst.tilbudet} som allerede er opprettet fra denne kalkylen`;
   } else {
-    btn.textContent = 'Opprett gruppetilbud fra kalkyle';
-    btn.title = 'Oppretter et nytt gruppetilbud basert på denne kalkylen';
+    btn.textContent = `Opprett ${FIRMA.tekst.tilbud} fra kalkyle`;
+    btn.title = `Oppretter et nytt ${FIRMA.tekst.tilbud} basert på denne kalkylen`;
   }
 }
 
@@ -2692,7 +2693,7 @@ function bygInkludertFraKalkyle(gm1){
 
 async function opprettForslagFraKalkyle(){
   if(!currentKalkyleId){
-    alert('Lagre kalkylen først - et gruppetilbud må kobles til en lagret kalkyle.');
+    alert(`Lagre kalkylen først - et ${FIRMA.tekst.tilbud} må kobles til en lagret kalkyle.`);
     return;
   }
   let gm1, res1;
@@ -2704,12 +2705,12 @@ async function opprettForslagFraKalkyle(){
     return;
   }
   const destinasjon = strVal('m1_navn','') || '';
-  const tittel = strVal('meta_navn','') || destinasjon || 'Nytt gruppetilbud';
+  const tittel = strVal('meta_navn','') || destinasjon || `Nytt ${FIRMA.tekst.tilbud}`;
   const payload = {
     tittel,
     destinasjon,
     kundetype: currentSkoleId ? 'Skole' : 'Annen gruppe',
-    skole_id: currentSkoleId || null,
+    ...(FIRMA.moduler.skoler ? { skole_id: currentSkoleId || null } : {}),
     // v: kunde_navn ble tidligere ikke satt her i det hele tatt - "Kundenavn"
     // fra kalkylen (meta_navn - samme felt brukes både som fritekst
     // kundenavn og for skolesøk, se el('meta_navn').value=s.navn ved valg av
@@ -2737,7 +2738,7 @@ async function opprettForslagFraKalkyle(){
     opprettet_av: currentUserId,
   };
   const { data, error } = await window.sb.from('forslag').insert(payload).select().single();
-  if(error){ alert('Kunne ikke opprette gruppetilbud: ' + error.message); return; }
+  if(error){ alert(`Kunne ikke opprette ${FIRMA.tekst.tilbud}: ` + error.message); return; }
 
   const hotellopphold = bygHotellopphold(gm1).map(h=>({...h, forslag_id: data.id}));
   const transportrader = bygTransportrader(gm1).map(t=>({...t, forslag_id: data.id}));

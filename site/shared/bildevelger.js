@@ -1,4 +1,4 @@
-// v: Delt bildevelger for Caminante Admin, lagt til 2026-08-31 (Reise v1.0
+// v: Delt bildevelger for Caminante Admin og OK Admin, lagt til 2026-08-31 (Reise v1.0
 // trinn 2). Én bildeplass = én boks med miniatyr, og ett vindu der man
 // plukker fra bildebanken til det registeret plassen er koblet til.
 //

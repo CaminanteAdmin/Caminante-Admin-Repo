@@ -1,5 +1,5 @@
 /* ====================================================================
-   Delt venstremeny for Caminante Admin.
+   Delt venstremeny for Caminante Admin og OK Admin.
 
    Bruk: legg til denne linjen på hver innlogget side, rett etter de
    andre delte script-taggene (supabase-client.js / auth.js):
@@ -16,26 +16,8 @@
    ==================================================================== */
 (function(){
 
-  const CAM_NAV_ITEMS = [
-    { label: "Oversikt",       href: "index.html" },
-    { label: "Neste samtale",  href: "neste-samtale.html" },
-    { label: "Priskalkulator", href: "priskalkulator.html" },
-    // Påmeldingsturer og Bibelcamp er samme liste og samme editor - menyen
-    // skiller dem bare på type (se reiser.html). Gruppetilbud er modulen
-    // som tidligere het Reiseforslag; filnavnene er bevisst uendret.
-    { label: "Påmeldingsturer", href: "reiser.html" },
-    { label: "Bibelcamper",     href: "reiser.html?type=bibelcamp" },
-    { label: "Gruppetilbud",    href: "forslag.html" },
-    { label: "Påmeldinger",    href: "paameldinger.html" },
-    { label: "Reisemål",       href: "reisemaal.html" },
-    { label: "Hoteller",       href: "hoteller.html" },
-    { label: "Personer",       href: "personer.html" },
-    { label: "Skoleoversikt",  href: "skoler.html" },
-    { label: "Kunder",         disabled: true },
-    { label: "EuroBonus",      href: "eurobonus.html" },
-    { label: "Scandic Bonusnetter", href: "scandic-poeng.html" },
-    { label: "Dokumenter",     disabled: true },
-  ];
+  // Menypunktene står i shared/firma.js (FIRMA.meny), ett sett per firma.
+  const CAM_NAV_ITEMS = FIRMA.meny;
 
   const CAM_SIDEBAR_WIDTH = 208; // px
 
@@ -91,8 +73,8 @@
       }
       a.cam-nav-item:hover{ background:#f4f3ef; }
       .cam-nav-item.cam-active{
-        border-left-color:#184f95;
-        background:#eef3f9;
+        border-left-color:${FIRMA.farger.navAktiv};
+        background:${FIRMA.farger.navAktivBg};
         color:#0b0b0b;
         font-weight:650;
       }
@@ -145,7 +127,7 @@
 
     const brand = document.createElement("div");
     brand.className = "cam-sidebar-brand";
-    brand.innerHTML = `<span class="cam-company">Caminante</span><span class="cam-tagline">Admin</span>`;
+    brand.innerHTML = `<span class="cam-company">${FIRMA.tekst.merke}</span><span class="cam-tagline">Admin</span>`;
     aside.appendChild(brand);
 
     const nav = document.createElement("nav");

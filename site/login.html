@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Logg inn – Caminante Admin</title>
+<title>Logg inn – {{adminNavn}}</title>
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
 <style>
   body{
@@ -75,8 +77,8 @@
 <body>
 
 <div class="login-card">
-  <h1>Caminante Admin</h1>
-  <div class="sub">Logg inn for å åpne Priskalkulator eller Kristne skoler.</div>
+  <h1 data-f>{{adminNavn}}</h1>
+  <div class="sub" data-f>{{loginUndertekst}}</div>
   <div class="error-msg" id="errorMsg"></div>
   <form id="loginForm">
     <div class="field">

@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Caminante Admin</title>
+<title>{{adminNavn}}</title>
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
 <style>
   /* ---------- Toppnivå-layout: Oversikt-siden, kalenderen er hovedinnholdet ----------
@@ -177,7 +179,7 @@
 <body>
 
 <div class="topbar">
-  <span class="brand"><span class="company">Caminante Admin</span></span>
+  <span class="brand"><span class="company" data-f>{{adminNavn}}</span></span>
   <div class="user-area">
     <span id="userName"></span>
     <button class="logout-btn" id="logoutBtn">Logg ut</button>
@@ -423,6 +425,7 @@ document.getElementById("todayNavBtn").addEventListener("click", ()=>{ previewOf
 /* ==================== Neste samtale-kort ==================== */
 (async ()=>{
   try{
+    if(!FIRMA.moduler.nesteSamtale) return;
     const { data: { session } } = await window.sb.auth.getSession();
     if(!session) return;
     const { data, error } = await window.sb.from("neste_samtale")

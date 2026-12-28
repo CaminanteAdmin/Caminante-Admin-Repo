@@ -1,6 +1,6 @@
-// v: Caminante Admin sin Worker. Var tidligere ren statisk filhosting (kun
+// v: Admin-workeren (felles for Caminante Admin og OK Admin). Var tidligere ren statisk filhosting (kun
 // "assets" i wrangler.jsonc, ingen egen kode). Fra 2026-08-22 håndterer denne
-// også /api/bildebank/*-endepunktene mot R2-bucketen "caminante-bilder"
+// også /api/bildebank/*-endepunktene mot R2-bøtta i wrangler.jsonc
 // (opplasting/liste/sletting av bilder for Reisemål/Hoteller/Forslag), og
 // faller tilbake til å servere de statiske filene (env.ASSETS.fetch) for
 // alt annet - akkurat som før. Fra 2026-09-06 lager den også PDF-ene
@@ -32,7 +32,7 @@ function cors(resp, origin) {
   return resp;
 }
 
-// v: verifiserer at forespørselen kommer fra en innlogget Caminante-bruker,
+// v: verifiserer at forespørselen kommer fra en innlogget bruker,
 // ved å be Supabase bekrefte access-tokenet fra Authorization-headeren.
 // Ingen egen brukerdatabase/rolletabell å vedlikeholde her - Supabase ER
 // fasiten på hvem som er innlogget, akkurat som i selve Admin-appen.
@@ -692,9 +692,11 @@ async function handlePdf(request, env) {
     return jsonSvar({ error: "PDF-en ble ikke laget - disse bildene kunne ikke lastes inn i dokumentet: " + bildefeil + ". " + omfang + "." }, 502);
   }
 
-  let svar;
-  try {
-    svar = await env.BROWSER.quickAction("pdf", {
+  // Workers Free tillater bare én Browser Run-forespørsel per 10 sekunder.
+  // Sidekontrollen over brukte den nettopp, så PDF-kallet får 429 hvis det
+  // kommer for tett. Vi venter og prøver igjen (maks to ganger) i stedet for
+  // å gi brukeren en feil. På Workers Paid skjer dette i praksis aldri.
+  const pdfKall = () => env.BROWSER.quickAction("pdf", {
       ...sideOppsett,
       // Siden setter #pdf-klar først når dokumentet er bygget og alle
       // bilder er lastet og dekodet (fontene ventes på før målingen).
@@ -707,6 +709,13 @@ async function handlePdf(request, env) {
         timeout: 60000,
       },
     });
+  let svar;
+  try {
+    svar = await pdfKall();
+    for (let forsok = 0; svar.status === 429 && forsok < 2; forsok++) {
+      await new Promise(r => setTimeout(r, 11000));
+      svar = await pdfKall();
+    }
   } catch (err) {
     console.error("Browser Run-kall feilet", err);
     return jsonSvar({ error: "PDF-tjenesten svarte ikke: " + (err && err.message ? err.message : err) }, 502);

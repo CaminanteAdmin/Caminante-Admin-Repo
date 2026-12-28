@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Priskalkulator</title>
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js" data-side="blaa"></script>
 <style>
   :root{
     --surface-1:#fcfcfb;
@@ -14,8 +16,7 @@
     --grid:#e1e0d9;
     --baseline:#c3c2b7;
     --border:rgba(11,11,11,0.10);
-    --blue:#2a78d6;
-    --blue-dark:#184f95;
+    /* --blue og --blue-dark kommer fra shared/firma.js */
     --good:#0ca30c;
     --critical:#d03b3b;
     --warning:#fab219;
@@ -177,7 +178,7 @@
 
 <header class="app-header">
   <div>
-    <h1>Caminante – Priskalkulator for gruppereiser</h1>
+    <h1 data-f>{{merke}} – Priskalkulator for gruppereiser</h1>
   </div>
   <div class="topbar-user">
     <span id="userName"></span>
@@ -281,7 +282,7 @@ let searchQuery = '';
 
 async function loadKalkyler(){
   const { data, error } = await window.sb.from('kalkyler')
-    .select('id,navn,skole_id,kalkyle_data,sist_endret,reise_start_dato,reise_slutt_dato')
+    .select('id,navn,' + (FIRMA.moduler.skoler ? 'skole_id,' : '') + 'kalkyle_data,sist_endret,reise_start_dato,reise_slutt_dato')
     .order('sist_endret', { ascending:false });
   if(error){
     document.getElementById('loadMsg').textContent = 'Kunne ikke laste kalkyler: ' + error.message;
@@ -369,7 +370,7 @@ async function opprettNyKalkyle(){
 async function opprettKalkyleForSkole(skoleId, skoleNavn){
   const { data, error } = await window.sb.from('kalkyler').insert({
     navn: skoleNavn || 'Uten navn',
-    skole_id: skoleId,
+    ...(FIRMA.moduler.skoler ? { skole_id: skoleId } : {}),
     opprettet_av: currentUserId,
   }).select().single();
   if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
@@ -383,7 +384,7 @@ async function dupliserKalkyle(id){
   if(readErr){ alert('Kunne ikke lese kalkylen: ' + readErr.message); return; }
   const { data, error } = await window.sb.from('kalkyler').insert({
     navn: (full.navn || 'Uten navn') + ' (kopi)',
-    skole_id: full.skole_id,
+    ...(FIRMA.moduler.skoler ? { skole_id: full.skole_id } : {}),
     reise_start_dato: full.reise_start_dato,
     reise_slutt_dato: full.reise_slutt_dato,
     kalkyle_data: full.kalkyle_data,

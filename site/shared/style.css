@@ -7,7 +7,7 @@
   --hairline:#e1e0d9;
   --border:rgba(11,11,11,0.10);
   --good:#0ca30c;
-  --accent:#184f95;
+  /* --accent kommer fra shared/firma.js */
   --radius:10px;
 }
 *{box-sizing:border-box;}

@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gruppetilbud – Caminante Admin</title>
+<title>{{Tilbud}} – {{adminNavn}}</title>
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js" data-side="blaa"></script>
 <link rel="stylesheet" href="shared/style.css">
 <!-- PDF-struktur: Fraunces lastes KUN for å måle bredden på PDF-tittelen
      (samme font/størrelse som forsidens H1 i forslag-print.html). -->
@@ -19,8 +21,7 @@
      er en lysere, mer synlig primærblå enn shared sin --accent, brukt på
      samme måte som i kalkulatoren (primærknapper + kort). */
   :root{
-    --blue:#2a78d6;
-    --blue-dark:#184f95;
+    /* --blue og --blue-dark kommer fra shared/firma.js */
     --card-bg:#eaf2fb;
     --card-border:#a9c9ec;
   }
@@ -890,14 +891,14 @@
 <body>
 
 <div class="topbar">
-  <a class="brand" href="forslag.html"><span class="company">Caminante Admin</span><span class="tool-name">Gruppetilbud</span></a>
+  <a class="brand" href="forslag.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name" data-f>{{Tilbud}}</span></a>
   <div class="user-area">
     <span id="userName"></span>
     <button class="logout-btn" id="logoutBtn">Logg ut</button>
   </div>
 </div>
 
-<div id="loadMsg" class="load-msg">Laster gruppetilbud…</div>
+<div id="loadMsg" class="load-msg" data-f>Laster {{tilbud}}…</div>
 
 <div id="editorArea" style="display:none;">
 
@@ -905,10 +906,10 @@
   <div class="editor-header">
     <div class="left">
       <div class="nr" id="f-nr"></div>
-      <input type="text" id="f-tittel" placeholder="Tittel på gruppetilbudet">
+      <input type="text" id="f-tittel" placeholder="Tittel på {{tilbudet}}" data-f>
       <div class="kalkyle-info" id="kalkyleInfo"></div>
       <div class="kalkyle-drift" id="kalkyleDrift" style="display:none;">
-        <span>Kalkylen er endret siden gruppetilbudet ble opprettet.</span>
+        <span data-f>Kalkylen er endret siden {{tilbudet}} ble opprettet.</span>
         <button id="oppdaterPrisBtn">Oppdater pris og datoer fra kalkyle</button>
       </div>
       <div class="save-status" id="saveStatus"></div>
@@ -934,7 +935,7 @@
       <button type="button" id="btnPdf" class="primary">Reiseforslag / PDF</button>
       <button type="button" id="btnPdfTilbud" class="primary">Tilbud / PDF</button>
       <span class="pdf-preview-lenker">Forhåndsvis: <a id="lnkPreview" href="#" target="_blank">reiseforslag</a> · <a id="lnkPreviewTilbud" href="#" target="_blank">tilbud</a></span>
-      <button id="btnSlett" class="danger">Slett gruppetilbud</button>
+      <button id="btnSlett" class="danger" data-f>Slett {{tilbud}}</button>
     </div>
   </div>
 
@@ -991,7 +992,7 @@
               <label for="g-kunde-navn">Kunde</label>
               <div>
                 <div style="position:relative;">
-                  <input type="text" id="g-kunde-navn" placeholder="Kundenavn, eller søk skolenavn…" autocomplete="off" style="width:100%; box-sizing:border-box; padding-right:24px;">
+                  <input type="text" id="g-kunde-navn" placeholder="{{kundeNavnPlaceholder}}" data-f autocomplete="off" style="width:100%; box-sizing:border-box; padding-right:24px;">
                   <button type="button" id="gKundeSkoleClear" title="Fjern kobling til skole" style="display:none; position:absolute; right:4px; top:50%; transform:translateY(-50%); border:none; background:none; cursor:pointer; font-size:13px; color:var(--ink-muted); line-height:1; padding:3px 5px;">✕</button>
                   <div id="g-skole-dropdown" style="display:none; position:absolute; z-index:6; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--card-border); border-radius:6px; max-height:200px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
                 </div>
@@ -1064,12 +1065,7 @@
             </div>
             <div class="gi-field">
               <label for="g-kundetype">Kundetype</label>
-              <select id="g-kundetype">
-                <option value="Firma">Firma</option>
-                <option value="Skole">Skole</option>
-                <option value="Forening">Forening</option>
-                <option value="Annen gruppe">Annen gruppe</option>
-              </select>
+              <select id="g-kundetype" data-f-kundetyper></select>
             </div>
             <div class="gi-field span-full">
               <label for="g-notater">Interne notater</label>
@@ -1429,7 +1425,7 @@
    ============================================================ */
 
 const STATUSER = ["Utkast","Sendt","Kunde interessert","Gått videre til tilbud","Avslått","Arkivert"];
-const KUNDETYPER = ["Firma","Skole","Forening","Annen gruppe"];
+const KUNDETYPER = FIRMA.kundetyper;
 // v: ikke lenger brukt til et nedtrekksfelt (se Bilder-fanens dropbokser),
 // men beholdt som dokumentasjon av gyldige forslag_bilder.kategori-verdier.
 const BILDEKATEGORIER = ["Destinasjon","Hotell","Andre"];
@@ -1526,7 +1522,7 @@ oppdaterTabNavPiler();
 async function loadReferenceData(){
   const [{ data: profileRows }, { data: skoleRows }, { data: hotellRows }, { data: reisemaalRows }, { data: hpBankRows }] = await Promise.all([
     window.sb.from("profiles").select("id,navn"),
-    window.sb.from("skoler").select("id,navn").order("navn"),
+    FIRMA.moduler.skoler ? window.sb.from("skoler").select("id,navn").order("navn") : Promise.resolve({ data: [], error: null }),
     window.sb.from("hoteller").select("*").order("navn"),
     window.sb.from("reisemaal").select("*").order("navn"),
     window.sb.from("reisemaal_hoydepunkter").select("*").order("sortering"),
@@ -1687,7 +1683,7 @@ function renderGrunninfo(){
   el("f-tittel").value = f.tittel || "";
   el("f-status").value = f.status || "Utkast";
   el("g-destinasjon").value = f.destinasjon || "";
-  el("g-kundetype").value = f.kundetype || "Annen gruppe";
+  el("g-kundetype").value = f.kundetype || FIRMA.standardKundetype;
   el("g-kontaktperson").value = f.kontaktperson || "";
   el("g-ansvarlig").value = f.ansvarlig || "";
   el("g-antall").value = f.antall_reisende ?? "";
@@ -1764,7 +1760,7 @@ function renderKalkyleInfo(){
   const knapp = el("btnKalkyle");
   knapp.style.display = "";
   knapp.textContent = f.kalkyle_id ? "← Gå til priskalkyle" : "Opprett priskalkyle";
-  knapp.title = f.kalkyle_id ? "Åpner priskalkylen dette gruppetilbudet er koblet til" : "Oppretter en ny priskalkyle koblet til dette gruppetilbudet";
+  knapp.title = f.kalkyle_id ? `Åpner priskalkylen dette ${FIRMA.tekst.tilbudet} er koblet til` : `Oppretter en ny priskalkyle koblet til dette ${FIRMA.tekst.tilbudet}`;
   if(!f.kalkyle_id){
     info.innerHTML = "";
     drift.style.display = "none";
@@ -1795,11 +1791,11 @@ function renderKalkyleInfo(){
 // kalkyle" i stedet, siden f.kalkyle_id nå er satt.
 async function opprettKalkyleFraForslag(){
   const f = state.forslag;
-  if(!forslagId){ alert("Lagre gruppetilbudet først - en kalkyle må kobles til et lagret gruppetilbud."); return; }
+  if(!forslagId){ alert(`Lagre ${FIRMA.tekst.tilbudet} først - en kalkyle må kobles til et lagret ${FIRMA.tekst.tilbud}.`); return; }
   el("saveStatus").textContent = "Oppretter kalkyle…";
   const { data, error } = await window.sb.from("kalkyler").insert({
     navn: f.tittel || "Uten navn",
-    skole_id: f.kundetype === "Skole" ? (f.skole_id || null) : null,
+    ...(FIRMA.moduler.skoler ? { skole_id: f.kundetype === "Skole" ? (f.skole_id || null) : null } : {}),
     opprettet_av: currentUserId,
   }).select().single();
   if(error){ alert("Kunne ikke opprette kalkyle: " + error.message); el("saveStatus").textContent = ""; return; }
@@ -2718,7 +2714,7 @@ function programDagBank(){
     tittel: r ? ("Bildebank for " + r.navn) : "Reisemålets bildebank",
     erKoblet: ()=> !!state.forslag.reisemaal_id,
     tomBeskjed: "Koble tilbudet til et reisemål under Reiseinfo («Koble til reisemål») for å se bildene i reisemålets bildebank. "
-              + "Du kan også laste opp bilder direkte - de blir da liggende kun på dette gruppetilbudet.",
+              + `Du kan også laste opp bilder direkte - de blir da liggende kun på dette ${FIRMA.tekst.tilbudet}.`,
     hentBilder: reisemaalBildebankForValgtReisemaal,
     brukteIds: ()=>{
       const s = new Set(state.bilder.map(b=>b.fields.reisemaal_bilde_id).filter(Boolean));
@@ -4295,14 +4291,14 @@ async function openBildebankModal(bankInfo, kategori, extra, matchFn, maks, sing
   }
   const tilgjengelig = alleBank.filter(b=> !bruktIdSet.has(b.id));
   bildebankModalTeller.textContent = `${alleBank.length} / ${bankMaks} bilder i banken`
-    + (alleBank.length !== tilgjengelig.length ? ` - ${alleBank.length - tilgjengelig.length} allerede lagt til i dette gruppetilbudet` : "");
+    + (alleBank.length !== tilgjengelig.length ? ` - ${alleBank.length - tilgjengelig.length} allerede lagt til i dette ${FIRMA.tekst.tilbudet}` : "");
 
   if(!alleBank.length){
     bildebankModalBody.innerHTML = `<div class="bildebank-modal-empty">Ingen bilder i bildebanken ennå.</div>`;
     return;
   }
   if(!tilgjengelig.length){
-    bildebankModalBody.innerHTML = `<div class="bildebank-modal-empty">Alle bildene i banken er allerede i bruk i dette gruppetilbudet.</div>`;
+    bildebankModalBody.innerHTML = `<div class="bildebank-modal-empty">Alle bildene i banken er allerede i bruk i dette ${FIRMA.tekst.tilbudet}.</div>`;
     return;
   }
 
@@ -4333,7 +4329,7 @@ async function openBildebankModal(bankInfo, kategori, extra, matchFn, maks, sing
       // modalen stå åpen kan man plukke flere bilder på rad.
       wrap.remove();
       if(!grid.children.length){
-        bildebankModalBody.innerHTML = `<div class="bildebank-modal-empty">Alle bildene i banken er allerede i bruk i dette gruppetilbudet.</div>`;
+        bildebankModalBody.innerHTML = `<div class="bildebank-modal-empty">Alle bildene i banken er allerede i bruk i dette ${FIRMA.tekst.tilbudet}.</div>`;
       }
     });
     grid.appendChild(wrap);
@@ -4509,7 +4505,7 @@ function collectForslagFields(){
     // registrert i skoledatabasen. kunde_navn lagres nå alltid som det står
     // i feltet, uavhengig av Kundetype.
     kunde_navn: f.kunde_navn || null,
-    skole_id: f.kundetype === "Skole" ? (f.skole_id || null) : null,
+    ...(FIRMA.moduler.skoler ? { skole_id: f.kundetype === "Skole" ? (f.skole_id || null) : null } : {}),
     kontaktperson: f.kontaktperson || null,
     ansvarlig: f.ansvarlig || null,
     antall_reisende: f.antall_reisende ?? null,
@@ -4768,7 +4764,7 @@ document.addEventListener("click", autolagringDelegert, true);
 setInterval(utlosAutolagring, 45000);
 
 async function slettForslag(){
-  if(!confirm("Slette dette gruppetilbudet permanent, inkludert transport, hotellopphold, program og bilder?")) return;
+  if(!confirm(`Slette dette ${FIRMA.tekst.tilbudet} permanent, inkludert transport, hotellopphold, program og bilder?`)) return;
   const { error } = await window.sb.from("forslag").delete().eq("id", forslagId);
   if(error){ alert("Kunne ikke slette: " + error.message); return; }
   window.location.href = "forslag.html";
@@ -4968,7 +4964,7 @@ el("gKundeSkoleClear").addEventListener("click", ()=>{
   document.getElementById("loadMsg").style.display = "none";
   if(!ok){
     document.getElementById("loadMsg").style.display = "block";
-    document.getElementById("loadMsg").textContent = "Fant ikke gruppetilbudet, eller det ble slettet.";
+    document.getElementById("loadMsg").textContent = `Fant ikke ${FIRMA.tekst.tilbudet}, eller det ble slettet.`;
     return;
   }
   // v22: forhåndshenter (og mellomlagrer) det KOBLEDE reisemålets egen

@@ -1,14 +1,14 @@
-// v: Klient for den delte bildebanken (Cloudflare R2, bucket "caminante-bilder"),
+// v: Klient for den delte bildebanken (Cloudflare R2, én bøtte per firma, se wrangler.jsonc),
 // lagt til 2026-08-22. Brukes til å laste opp/liste/slette bilder som ligger
 // klare til gjenbruk på tvers av reisemål/hoteller/forslag (og etter hvert Web).
 // Selve filene serveres direkte fra R2 sin offentlige URL (se BILDEBANK_PUBLIC_BASE
 // under) - kun opplasting/liste/sletting går via /api/bildebank/*-endepunktene i
-// caminante-admin-workeren, som krever innlogget Supabase-økt.
+// admin-workeren, som krever innlogget Supabase-økt.
 //
 // v: MERK - denne peker foreløpig på Cloudflares midlertidige "Public Development
-// URL" (pub-xxxx.r2.dev). Skal flyttes til et eget domene (f.eks. bilder.caminante.no)
+// URL" (pub-xxxx.r2.dev). Skal flyttes til et eget domene (f.eks. bilder.caminante.no / bilder.okreiser.no)
 // før bildebanken fylles opp for fullt - se Neste steg i prosjektdokumentasjonen.
-window.BILDEBANK_PUBLIC_BASE = "https://pub-8f4270b9a9cf448a80b2613124b09894.r2.dev";
+window.BILDEBANK_PUBLIC_BASE = FIRMA.bildebankBase;
 
 // Gjør et navn (reisemål- eller hotellnavn) om til en URL-sikker mappe-slug,
 // f.eks. "Zakopane/Tatrafjellene" -> "zakopane-tatrafjellene". Må gi IDENTISK
