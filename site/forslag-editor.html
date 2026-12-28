@@ -3746,7 +3746,37 @@ function renderForbehold(){
 
 /* ---------- Rendering: Bilder ---------- */
 
-async function uploadImageFile(file){
+// Kameraoriginaler (opptil 30 MB / 6720 px) gjør PDF-genereringen
+// ustabil og er mye større enn noe PDF-en eller tilbudet trenger (størst
+// brukte variant er 1600 px bred). Bildet forminskes derfor i nettleseren
+// før opplasting: lengste side maks 3000 px, JPEG kvalitet 0,88. Mindre
+// bilder lastes opp uendret, og feiler forminskingen lastes originalen opp.
+const BILDE_MAKS_SIDE = 3000;
+async function forminskBilde(file){
+  try{
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const maks = Math.max(bmp.width, bmp.height);
+    if(maks <= BILDE_MAKS_SIDE && file.size <= 4 * 1024 * 1024){ bmp.close && bmp.close(); return file; }
+    const skala = Math.min(1, BILDE_MAKS_SIDE / maks);
+    const w = Math.round(bmp.width * skala), h = Math.round(bmp.height * skala);
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);   // PNG med gjennomsiktighet blir hvit bakgrunn
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close && bmp.close();
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.88));
+    if(!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg", { type: "image/jpeg" });
+  }catch(e){
+    console.warn("Kunne ikke forminske bildet, laster opp originalen", e);
+    return file;
+  }
+}
+
+async function uploadImageFile(origFile){
+  const file = await forminskBilde(origFile);
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
   const path = `${forslagId}/${newClientKey()}.${ext}`;
   const { error } = await window.sb.storage.from("forslag-bilder").upload(path, file, { upsert:false });

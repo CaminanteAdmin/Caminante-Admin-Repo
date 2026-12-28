@@ -237,7 +237,19 @@ async function sikreVariant(env, variant, key) {
         if (forsok < FORSOK) { await new Promise((r) => setTimeout(r, 400 * forsok)); continue; }
         throw new Error(`Fant ikke originalbildet ${key} (Storage svarte ${res.status}).`);
       }
-      origBody = res.body;
+      // Hele originalen leses inn FØR transformasjonen starter. Store
+      // kameraoriginaler (28 MB, 6720 x 4480 px i desember 2026) ga
+      // «Network connection lost» når nedlastingen strømmet rett inn i
+      // Images-bindingen; leses de først ferdig, og feiler nedlastingen,
+      // tas den om igjen i neste forsøk.
+      try {
+        origBody = new Blob([await res.arrayBuffer()]).stream();
+      } catch (err) {
+        sisteFeil = err;
+        console.error(`Nedlasting av ${key}: forsøk ${forsok} av ${FORSOK} feilet`, err);
+        if (forsok < FORSOK) { await new Promise((r) => setTimeout(r, 400 * forsok)); continue; }
+        throw new Error(`Kunne ikke hente originalbildet ${key}: ${err && err.message ? err.message : err}`);
+      }
     } else {
       const orig = await env.BILDEBANK.get(key);
       if (!orig) throw new Error(`Fant ikke originalbildet ${key} i bildebanken.`);
