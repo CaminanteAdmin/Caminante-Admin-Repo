@@ -923,10 +923,14 @@ async function main(){
   const ansvarligEpost = data.ansvarligEpost || FIRMA.selskap.epost || "";
   const kontaktLinje = (...deler) => deler.filter(Boolean).map(esc).join(" · ");
 
+  // Reisetype (29.12.2026): "pakkereise", "uten_fly" (ingen flyside) eller
+  // "kun_fly" (bare forside, fly og avslutning). Eldre: uten_fly=true.
+  const reisetype = f.reisetype || (f.uten_fly ? "uten_fly" : "pakkereise");
+  const utenFly = reisetype === "uten_fly", kunFly = reisetype === "kun_fly";
   const transport = transportRows || [];
-  const hoteller = hotellRows || [];
+  const hoteller = kunFly ? [] : (hotellRows || []);
   const bilder = bildeRows || [];
-  const hoydepunkter = (hpRows || []).map(h=>{
+  const hoydepunkter = (kunFly ? [] : (hpRows || [])).map(h=>{
     const bank = hoydepunktBank.find(b=>b.id===h.hoydepunkt_id);
     const navn = h.navn_override || (bank && bank.navn) || "";
     const korttekst = h.korttekst_override || (bank && bank.korttekst) || "";
@@ -1075,7 +1079,7 @@ async function main(){
     ["Reiseperiode", reiseperiode(f)],
     ["Antall netter", netter ? `${netter} ${netter===1?"natt":"netter"}` : null],
     ["Antall reisende", f.antall_reisende ? `${f.antall_reisende} personer` : null],
-    ...(f.uten_fly ? [] : [["Avreiseflyplass", (f.avreisested || "").replace(/\s*\([A-Za-z]{3}\)/g, "").trim()]]),
+    ...(utenFly ? [] : [["Avreiseflyplass", (f.avreisested || "").replace(/\s*\([A-Za-z]{3}\)/g, "").trim()]]),
     ["Pris per person", f.pris_per_person ? `${f.er_fra_pris?"Fra ":""}kr ${formatKr(f.pris_per_person)},-` : null],
   ];
   side1 += `<div class="fakta-strip">` + fakta.map(([k,v])=>`<div class="fakta-item"><div class="k">${esc(k)}</div><div class="v">${v?esc(v):"–"}</div></div>`).join("") + `</div>`;
@@ -1108,7 +1112,7 @@ async function main(){
   // avsnitt) - se omReisenAvsnittHtml() i shared/pdf-maal.js. Galleriet
   // bunnforankres i CSS (.om-reisen-side/.om-reisen-galleri).
   const bilderOmReisen = bilderDestinasjon;
-  const side2 = (f.om_reisen || bilderOmReisen.length)
+  const side2 = !kunFly && (f.om_reisen || bilderOmReisen.length)
     ? `<section class="blokk om-reisen-side side-start">
         <h2>Om reisen</h2>
         <div class="om-reisen-tekst">${omReisenAvsnittHtml(f.om_reisen, esc)}</div>
@@ -1313,7 +1317,7 @@ async function main(){
 
   let flyBlokk = null;
   // «Uten fly» (29.12.2026): rene landprogram har ingen flyside.
-  if(!f.uten_fly && (utreise.length || retur.length || intern.length)){
+  if(!utenFly && (utreise.length || retur.length || intern.length)){
     // v: "Utreise-dato"/"Retur-dato" i etappe-etikettene hentes fra
     // reisens fra_dato/til_dato (Grunninfo) - de enkelte flightradene har
     // egne datetime-felt, men etiketten over hele etappen viser kun ÉN
@@ -1350,7 +1354,7 @@ async function main(){
      høyeste dagnummeret som er lagret. Er ingen dag fylt ut, tas hele
      programmet ut av dokumentet. */
 
-  const dagRader = (dagRows || []).slice().sort((a,b)=>(a.dagnummer||0)-(b.dagnummer||0));
+  const dagRader = (kunFly ? [] : (dagRows || [])).slice().sort((a,b)=>(a.dagnummer||0)-(b.dagnummer||0));
   // 0-4 bilder per dag i én rad. Ingenting kappes - editoren stopper flere
   // enn fire (PROGRAM_BILDER_MAKS).
   const bilderForDag = (dagId)=> bilder

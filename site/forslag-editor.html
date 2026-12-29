@@ -1065,12 +1065,16 @@
             </div>
             <!-- v: label endret fra "Avreisested" til "Avreiseflyplass" - id/felt
                  (g-avreisested / avreisested) uendret, kun visningstekst. -->
-            <!-- 29.12.2026: «Uten fly» for rene landprogram. Flyfeltene skjules
-                 og flysiden/fly-linjen i Inkludert tas ut av PDF-en. Flightene
-                 slettes ikke, så de kommer tilbake om man slår fly på igjen. -->
+            <!-- 29.12.2026: Reisetype. «Uten fly» (landprogram) skjuler flyfeltene
+                 og flysiden. «Kun fly» (gruppebilletter) skjuler hotell, program,
+                 høydepunkter og Om reisen. Ingenting slettes ved bytte. -->
             <div class="gi-field">
-              <label for="g-uten-fly">Fly</label>
-              <label class="pr-fra-pris-check"><input type="checkbox" id="g-uten-fly"> Uten fly (kun landprogram)</label>
+              <label for="g-reisetype">Reisetype</label>
+              <select id="g-reisetype">
+                <option value="pakkereise">Pakkereise</option>
+                <option value="kun_fly">Kun fly</option>
+                <option value="uten_fly">Uten fly</option>
+              </select>
             </div>
             <div class="gi-field" id="g-avreisested-felt">
               <label for="g-avreisested">Avreiseflyplass</label>
@@ -1768,8 +1772,8 @@ function renderGrunninfo(){
   el("g-fra").value = f.fra_dato || "";
   el("g-til").value = f.til_dato || "";
   el("g-avreisested").value = f.avreisested || "";
-  el("g-uten-fly").checked = !!f.uten_fly;
-  visUtenFly();
+  el("g-reisetype").value = reisetype();
+  visReisetype();
   el("g-notater").value = f.interne_notater || "";
   // v5: kunde-feltet viser alltid en verdi uansett Kundetype - primært den
   // lagrede fritekst kunde_navn (som fra nå av alltid holdes i synk med et
@@ -2417,15 +2421,32 @@ function addFlight(kategori){
   syncOgRenderInkludert();
 }
 
-function visUtenFly(){
-  const uten = !!(state.forslag && state.forslag.uten_fly);
-  el("g-avreisested-felt").style.display = uten ? "none" : "";
-  document.querySelectorAll(".grunninfo-col-fly").forEach(k=> k.style.display = uten ? "none" : "");
+// Reisetype (29.12.2026): "pakkereise" (standard), "uten_fly" eller "kun_fly".
+// Eldre tilbud med bare uten_fly=true leses som "uten_fly".
+function reisetype(){
+  const f = state.forslag || {};
+  return f.reisetype || (f.uten_fly ? "uten_fly" : "pakkereise");
 }
-el("g-uten-fly").addEventListener("change", e=>{
-  state.forslag.uten_fly = e.target.checked;
-  visUtenFly();
-  syncOgRenderInkludert();   // fly-linjen i Inkludert forsvinner/kommer tilbake
+function visReisetype(){
+  const t = reisetype();
+  const skjul = (elm, ja)=>{ if(elm) elm.style.display = ja ? "none" : ""; };
+  skjul(el("g-avreisested-felt"), t === "uten_fly");
+  document.querySelectorAll(".grunninfo-col-fly").forEach(k=> skjul(k, t === "uten_fly"));
+  // Kun fly: ingen hotell, program, høydepunkter eller Om reisen.
+  const kun = t === "kun_fly";
+  ["hotell","program"].forEach(fane=> skjul(document.querySelector(`.tab-btn[data-tab="${fane}"]`), kun));
+  ["hoydepunktList","pres-omreisen","bildeBoxDestinasjon","bildeHotellSubboxes"].forEach(id=>{
+    const e = el(id); skjul(e && e.closest(".card"), kun);
+  });
+  // Står man i en fane som nettopp ble skjult, gå til Reiseinfo.
+  const aktiv = document.querySelector(".tab-btn.active");
+  if(kun && aktiv && ["hotell","program"].includes(aktiv.dataset.tab)) document.querySelector('.tab-btn[data-tab="grunninfo"]').click();
+}
+el("g-reisetype").addEventListener("change", e=>{
+  state.forslag.reisetype = e.target.value;
+  state.forslag.uten_fly = e.target.value === "uten_fly";
+  visReisetype();
+  syncOgRenderInkludert();   // fly-/hotell-linjene i Inkludert følger reisetypen
   oppdaterPdfVarsler();
 });
 
@@ -3186,6 +3207,7 @@ const HOTELL_MALTID_INLINE = {
 };
 
 function beregnAutoHotellLinjer(){
+  if(reisetype() === "kun_fly") return [];
   return state.hotellopphold
     .map(item=>item.fields)
     .filter(h=> h.hotellnavn && h.netter)
@@ -3209,7 +3231,7 @@ function beregnAutoHotellLinjer(){
 // t/r"). Strekning-feltet er fritekst på formen "<avreise> - <ankomst>" -
 // samme " - "-konvensjon som placeholder-teksten i feltet selv bruker.
 function beregnAutoFlyLinjer(){
-  if(state.forslag && state.forslag.uten_fly) return [];
+  if(reisetype() === "uten_fly") return [];
   const bein = state.transport
     .filter(item=> item.fields.kategori === "utreise" && item.fields.beskrivelse && item.fields.beskrivelse.trim())
     .map(item=> item.fields);
@@ -3758,6 +3780,8 @@ function oppdaterPdfVarsler(erTilbud){
   // Ingressen er obligatorisk i begge dokumenter - uten den står forsiden
   // med et tomt felt. De ni eksisterende sakene får den fylt manuelt;
   // om_reisen kopieres bevisst ikke, da ville samme tekst stått to steder.
+  // Kun fly: hotell, program, høydepunkter og Om reisen er ikke med i PDF-en.
+  const kunFly = reisetype() === "kun_fly";
   if(!(el("pres-ingress").value || "").trim()) varsler.push("Forsideinfo mangler - fylles ut under Presentasjon.");
   if(pdfTittelForBred) varsler.push(`Tittelen «${pdfTittel()}» er for bred for én linje i PDF-en - kort ned Tittel under Presentasjon.`);
   (state.forslag.inkludert || []).forEach(v=>{
@@ -3778,25 +3802,25 @@ function oppdaterPdfVarsler(erTilbud){
   });
   const ikkeLinje = (state.forslag.ikke_inkludert || []).filter(Boolean).join(" · ");
   if(ikkeLinje && ikkeInkludertLinjer(ikkeLinje) > 2) varsler.push("Ikke inkludert blir mer enn to linjer i PDF-en - kort ned punktene.");
-  state.hoydepunkter.forEach(h=>{
+  (kunFly ? [] : state.hoydepunkter).forEach(h=>{
     const bank = hoydepunktBankOversikt.find(b=>b.id===h.fields.hoydepunkt_id);
     const navn = h.fields.navn_override || (bank && bank.navn) || "";
     const tekst = h.fields.korttekst_override || (bank && bank.korttekst) || "";
     const v = hoydepunktKortVarsel(navn, tekst);
     if(v) varsler.push(v);
   });
-  state.dagsprogram.forEach(d=>{
+  (kunFly ? [] : state.dagsprogram).forEach(d=>{
     if(d.fields.overskrift && !passerEnLinje(d.fields.overskrift, "dagTittel")) varsler.push(`Overskriften på dag ${d.fields.dagnummer} er for bred for én linje - kort ned.`);
   });
-  state.hotellopphold.forEach((h, idx)=>{
+  (kunFly ? [] : state.hotellopphold).forEach((h, idx)=>{
     if(h.fields.hotellnavn && !passerEnLinje(h.fields.hotellnavn, "hotellNavn")) varsler.push(`Hotellnavnet «${h.fields.hotellnavn}» er for bredt for én linje - kort ned.`);
   });
-  const galleri = state.bilder.filter(b=> b.fields.kategori==="Destinasjon" && !b.fields.er_hovedbilde && !b.fields.er_avslutningsbilde).length;
+  const galleri = kunFly ? 0 : state.bilder.filter(b=> b.fields.kategori==="Destinasjon" && !b.fields.er_hovedbilde && !b.fields.er_avslutningsbilde).length;
   if(galleri % 2 === 1) varsler.push(`Om reisen-galleriet har ${galleri} bilde${galleri===1?"":"r"} - legg til eller fjern ett (0, 2, 4 eller 6).`);
   // Tekst/bilde-kollisjon på side 2: målt teksthøyde mot plassen galleriet
   // lar stå igjen. Bildene fjernes aldri automatisk - brukeren velger selv
   // om teksten skal kortes eller antall bilder reduseres.
-  const omReisenTekst = el("pres-omreisen").value || "";
+  const omReisenTekst = kunFly ? "" : (el("pres-omreisen").value || "");
   if(omReisenTekst.trim()){
     const hoyde = omReisenHoydePx(omReisenTekst);
     const budsjett = omReisenTekstBudsjettPx(galleri);
@@ -3811,12 +3835,12 @@ function oppdaterPdfVarsler(erTilbud){
   // ser rart ut, flere blir for mye) - fire er obligatorisk der
   // FIRMA.moduler.hoydepunkterPaakrevd er på (OK). Ellers er de valgfrie
   // (Caminante), med fire som maks.
-  if(FIRMA.moduler.hoydepunkterPaakrevd && state.hoydepunkter.length !== HOYDEPUNKT_ANTALL)
+  if(FIRMA.moduler.hoydepunkterPaakrevd && !kunFly && state.hoydepunkter.length !== HOYDEPUNKT_ANTALL)
     varsler.push(`Forsiden trenger ${HOYDEPUNKT_ANTALL} høydepunkter - ${FIRMA.tekst.tilbudet} har ${state.hoydepunkter.length}. Velg under Presentasjon.`);
   // 0/2/4-regelen for hotell- og programbilder (06.09.2026), både for
   // Reiseforslag og Tilbud. Eksisterende data med 1 eller 3 bilder endres
   // aldri i det stille - det stoppes her med tydelig beskjed.
-  state.hotellopphold.forEach((h, idx)=>{
+  (kunFly ? [] : state.hotellopphold).forEach((h, idx)=>{
     const n = state.bilder.filter(b=> b.fields.kategori==="Hotell" && b.hotellopphold_client_key===h.clientKey).length;
     const navn = h.fields.hotellnavn || "Hotell " + (idx+1);
     if(n > HOTELL_BILDER_MAKS) varsler.push(`${navn} har ${n} bilder - PDF-en tar maks ${HOTELL_BILDER_MAKS} per hotell. Fjern ${n - HOTELL_BILDER_MAKS}.`);
@@ -3824,14 +3848,14 @@ function oppdaterPdfVarsler(erTilbud){
   });
   // Programdager: 0-4 bilder i én rad (ingen partallskrav). Kun flere enn
   // fire stoppes.
-  state.dagsprogram.forEach(d=>{
+  (kunFly ? [] : state.dagsprogram).forEach(d=>{
     const n = dagBilder(d).length;
     if(n > PROGRAM_BILDER_MAKS) varsler.push(`Dag ${d.fields.dagnummer} har ${n} bilder - PDF-en tar maks ${PROGRAM_BILDER_MAKS} per dag. Fjern ${n - PROGRAM_BILDER_MAKS}.`);
   });
   // Generell bilderegel: ingen fotografier gjentas i PDF-en. Avslutnings-
   // bildet hentes derfor ikke lenger automatisk fra galleriet - det må
   // velges eksplisitt (Bilder-fanen), ellers står siste side uten bilde.
-  if(!state.bilder.some(b=> b.fields.er_avslutningsbilde)) varsler.push("Avslutningsbilde mangler - velg ett under Bilder. Bilder gjentas aldri i PDF-en, så det hentes ikke automatisk fra galleriet.");
+  if(!kunFly && !state.bilder.some(b=> b.fields.er_avslutningsbilde)) varsler.push("Avslutningsbilde mangler - velg ett under Bilder. Bilder gjentas aldri i PDF-en, så det hentes ikke automatisk fra galleriet.");
   const boks = el("pdfVarsel");
   boks.innerHTML = (varsler.length ? `<div style="font-weight:600; margin-bottom:2px;">Må rettes før ${erTilbud ? "Tilbud" : "Reiseforslag"} kan genereres:</div>` : "")
     + varsler.map(v=>`<div>${escapeHtml(v)}</div>`).join("");
@@ -4996,7 +5020,8 @@ function collectForslagFields(){
     fra_dato: f.fra_dato || null,
     til_dato: f.til_dato || null,
     avreisested: f.avreisested || null,
-    uten_fly: !!f.uten_fly,
+    reisetype: f.reisetype || "pakkereise",
+    uten_fly: (f.reisetype || "pakkereise") === "uten_fly",
     status: f.status,
     interne_notater: f.interne_notater || null,
     kalkyle_id: f.kalkyle_id || null,
@@ -5061,7 +5086,8 @@ function collectFieldsFromForm(){
   f.fra_dato = el("g-fra").value || null;
   f.til_dato = el("g-til").value || null;
   f.avreisested = el("g-avreisested").value;
-  f.uten_fly = el("g-uten-fly").checked;
+  f.reisetype = el("g-reisetype").value;
+  f.uten_fly = f.reisetype === "uten_fly";
   f.interne_notater = el("g-notater").value;
   f.kunde_navn = el("g-kunde-navn").value;
   if(f.kundetype !== "Skole") f.skole_id = null;
