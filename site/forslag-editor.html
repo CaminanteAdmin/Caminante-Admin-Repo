@@ -2141,18 +2141,22 @@ const BAGASJE_STANDARD = "Innsjekket bagasje";
 // norsk, kode, flyplassnavn). Valgt flyplass lagres som «By (KODE)» - koden gir
 // riktig tidssone for flytiden, og PDF-en viser bare bynavnet. Fri tekst er lov
 // for steder som ikke finnes i listen.
+// Søket ser bort fra aksenter og store/små bokstaver («malaga» finner Málaga).
+const flyNorm = s => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const FLY_SOK = (window.FLYPLASS_LISTE || []).map((r, i)=>({ kode:r[0], by:r[1], navn:r[2], land:r[3], alias:r[5] || "",
-  kjent: i < (window.FLYPLASS_KJENTE || 0), i, sok:[r[0], r[1], r[2], r[5] || ""].join(" ").toLowerCase() }));
-// Rangering: kjente flyplasser (norske_navn.py) før resten, og innenfor hver
-// gruppe eksakt kode, så bynavn som begynner på søket, så flyplassnavn/annet
-// bynavn, så treff inni teksten.
+  str: r[6] == null ? 3 : r[6], kjent: i < (window.FLYPLASS_KJENTE || 0), i,
+  nBy: flyNorm(r[1]), nAlias: flyNorm(r[5]), nNavn: flyNorm(r[2]), sok: flyNorm([r[0], r[1], r[2], r[5] || ""].join(" ")) }));
+// Rangering (29.12.2026): først hvor godt treffet er (kode eller bynavn som
+// begynner på søket, så flyplassnavn/annet bynavn, så treff inni teksten),
+// deretter størrelsen på flyplassen (OurAirports), så de kjente
+// (norske_navn.py). «sto» gir dermed Stockholm Arlanda øverst.
 function flyplassTreff(q){
-  q = (q || "").trim().toLowerCase();
+  q = flyNorm(q).trim();
   if(q.length < 2) return [];
-  const grad = r=> r.kode.toLowerCase() === q ? 0 : r.by.toLowerCase().startsWith(q) ? 1
-    : (r.alias.toLowerCase().startsWith(q) || r.navn.toLowerCase().startsWith(q)) ? 2 : r.sok.includes(q) ? 3 : 9;
+  const grad = r=> (r.kode.toLowerCase() === q || r.nBy.startsWith(q)) ? 0
+    : (r.nAlias.startsWith(q) || r.nNavn.startsWith(q)) ? 1 : r.sok.includes(q) ? 2 : 9;
   return FLY_SOK.map(r=>({ r, g:grad(r) })).filter(x=> x.g < 9)
-    .sort((a, b)=> (a.r.kjent === b.r.kjent ? 0 : a.r.kjent ? -1 : 1) || a.g - b.g || a.r.i - b.r.i)
+    .sort((a, b)=> a.g - b.g || a.r.str - b.r.str || (a.r.kjent === b.r.kjent ? 0 : a.r.kjent ? -1 : 1) || a.r.i - b.r.i)
     .slice(0, 8).map(x=> x.r);
 }
 function flyplassSok(inp, onValgt){
@@ -2168,12 +2172,13 @@ function flyplassSok(inp, onValgt){
     boks.innerHTML = treff.map((r, i)=>`<div class="fly-sok-rad${i===aktiv?" aktiv":""}" data-i="${i}"><b>${escapeHtml(r.by)}</b> <span>${escapeHtml(r.kode)} · ${escapeHtml(r.navn)}, ${escapeHtml(r.land)}</span></div>`).join("");
     boks.style.display = treff.length ? "block" : "none";
   };
-  inp.addEventListener("input", ()=>{ treff = flyplassTreff(inp.value); aktiv = -1; tegn(); });
+  // Øverste treff er markert, så Enter velger det.
+  inp.addEventListener("input", ()=>{ treff = flyplassTreff(inp.value); aktiv = treff.length ? 0 : -1; tegn(); });
   inp.addEventListener("keydown", e=>{
     if(boks.style.display === "none") return;
     if(e.key === "ArrowDown"){ aktiv = Math.min(treff.length-1, aktiv+1); tegn(); e.preventDefault(); }
     else if(e.key === "ArrowUp"){ aktiv = Math.max(0, aktiv-1); tegn(); e.preventDefault(); }
-    else if(e.key === "Enter" && aktiv >= 0){ velg(treff[aktiv]); e.preventDefault(); }
+    else if((e.key === "Enter" || e.key === "Tab") && aktiv >= 0 && treff[aktiv]){ velg(treff[aktiv]); if(e.key === "Enter") e.preventDefault(); }
     else if(e.key === "Escape") lukk();
   });
   boks.addEventListener("mousedown", e=>{ const rad = e.target.closest(".fly-sok-rad"); if(rad){ e.preventDefault(); velg(treff[+rad.dataset.i]); } });
