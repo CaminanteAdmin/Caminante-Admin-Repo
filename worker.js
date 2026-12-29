@@ -1209,6 +1209,69 @@ async function handleKiTilbudstekst(request, env) {
   }
 }
 
+// ---------- Claude leser inn flyruter (29.12.2026) ----------
+// Tekst limt inn fra Travelport/Galileo, eller et skjermbilde (f.eks. KLMs
+// gruppesider), gjøres om til flightene i tilbudet. Claude svarer med JSON.
+// Passasjernavn og bookingreferanser skal ikke med i svaret.
+const KI_FLYRUTE = `Du leser flyruter for reisebyrået OK Reiser (Norge). Du får en reiserute som tekst (ofte fra Travelport/Galileo, med flightnummer, datoer som 14MAR, flyplasskoder og klokkeslett som 0620 eller 620A) eller som et bilde (f.eks. et skjermbilde fra et flyselskaps gruppesider).
+
+Hent ut hver flystrekning og svar BARE med JSON, uten forklaring, på denne formen:
+{"segmenter":[{"retning":"utreise","fra":"KRS","til":"AMS","avreise":"2027-03-14T06:20","ankomst":"2027-03-14T07:35","flightnr":"KL1170","selskap":"KLM","bagasje":null}],"merknad":""}
+
+Regler:
+- "fra" og "til" er IATA-flyplasskoder med tre bokstaver. Står bare bynavnet, bruk koden for byens hovedflyplass.
+- "avreise" og "ankomst" er lokal tid på hver flyplass, i formatet ÅÅÅÅ-MM-DDTHH:MM. Lander flyet neste dag (+1), skal ankomstdatoen være dagen etter.
+- Mangler årstall, bruk året som passer med reisens datoer i grunnlaget. Finnes ingen datoer der, bruk første forekomst av datoen etter dagens dato.
+- "retning": strekningene fra avreisestedet og fram til reisemålet er "utreise", strekningene tilbake er "retur". Bruk reisens datoer og avreiseflyplass i grunnlaget når det hjelper.
+- "flightnr" uten mellomrom (KL1170). "selskap" er flyselskapets vanlige navn (KLM, SAS, Norwegian, Lufthansa), eller null.
+- "bagasje" er "Innsjekket bagasje", "Håndbagasje", "Liten veske under sete" eller "Uten bagasje" bare hvis det tydelig står i ruten, ellers null.
+- Ta ikke med passasjernavn, bookingreferanser, priser eller billettnumre.
+- Er noe uklart eller mangler, sett feltet til null og skriv en kort forklaring på norsk i "merknad".`;
+
+async function handleKiFlyrute(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const tekst = String(body.tekst || "").slice(0, 20000);
+  const bilde = body.bilde && /^image\/(png|jpeg|webp|gif)$/.test(body.bilde.type || "") && typeof body.bilde.data === "string" ? body.bilde : null;
+  if (!tekst.trim() && !bilde) return jsonSvar({ error: "Lim inn en reiserute eller et bilde." }, 400);
+  if (bilde && bilde.data.length > 7000000) return jsonSvar({ error: "Bildet er for stort." }, 400);
+  const grunnlag = String(body.grunnlag || "").slice(0, 2000);
+  const innhold = [];
+  if (bilde) innhold.push({ type: "image", source: { type: "base64", media_type: bilde.type, data: bilde.data } });
+  innhold.push({ type: "text", text: `Dagens dato: ${new Date().toISOString().slice(0, 10)}\n${grunnlag}\n\nReiserute:\n${tekst || "(se bildet)"}` });
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_FLYRUTE, messages: [{ role: "user", content: innhold }] }),
+    });
+  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
+  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
+  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  const d = await res.json();
+  const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
+  if (!svar) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  let data;
+  try { data = JSON.parse(svar.slice(svar.indexOf("{"), svar.lastIndexOf("}") + 1)); } catch (err) { data = null; }
+  if (!data || !Array.isArray(data.segmenter)) return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
+  const kode = (v) => (/^[A-Z]{3}$/.test(String(v || "").toUpperCase()) ? String(v).toUpperCase() : null);
+  const tid = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || "")) ? String(v) : null);
+  const BAG = ["Innsjekket bagasje", "Håndbagasje", "Liten veske under sete", "Uten bagasje"];
+  const segmenter = data.segmenter.slice(0, 12).map((x) => ({
+    retning: x && x.retning === "retur" ? "retur" : "utreise",
+    fra: kode(x && x.fra), til: kode(x && x.til),
+    avreise: tid(x && x.avreise), ankomst: tid(x && x.ankomst),
+    flightnr: x && x.flightnr ? String(x.flightnr).replace(/\s+/g, "").slice(0, 10) : null,
+    selskap: x && x.selskap ? String(x.selskap).slice(0, 40) : null,
+    bagasje: x && BAG.includes(x.bagasje) ? x.bagasje : null,
+  })).filter((x) => x.fra || x.til);
+  return jsonSvar({ segmenter, merknad: String(data.merknad || "").slice(0, 400) });
+}
+
 // ---------- KI-høydepunkter til reisemål (29.12.2026) ----------
 // Forslag til høydepunktbanken i Reisemål-registeret: enten en liste nye
 // høydepunkter (modus "forslag") eller kort tekst til ett (modus "tekst").
@@ -1323,9 +1386,9 @@ export default {
     }
 
     // KI-tekster til tilbud: bare der ANTHROPIC_API_KEY finnes (OK).
-    if (url.pathname === "/api/ki/tilbudstekst" || url.pathname === "/api/ki/hoydepunkter") {
+    if (url.pathname === "/api/ki/tilbudstekst" || url.pathname === "/api/ki/hoydepunkter" || url.pathname === "/api/ki/flyrute") {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), origin);
-      const handler = url.pathname === "/api/ki/tilbudstekst" ? handleKiTilbudstekst : handleKiHoydepunkter;
+      const handler = { "/api/ki/tilbudstekst": handleKiTilbudstekst, "/api/ki/hoydepunkter": handleKiHoydepunkter, "/api/ki/flyrute": handleKiFlyrute }[url.pathname];
       const resp = request.method === "POST" ? await handler(request, env) : jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
     }

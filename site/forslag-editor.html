@@ -576,6 +576,23 @@
   .ki-tekst-rad .ki-merke{ display:inline-flex; align-items:center; height:28px; margin-left:0; padding:0 11px; border-radius:7px; font-size:11.5px; vertical-align:middle; }
   .ki-tekst-status{ font-size:12px; color:var(--ink-muted); }
   .ki-tekst-status.feil{ color:#b3261e; }
+  /* Lim inn reiserute (29.12.2026): Claude leser tekst eller bilde. */
+  .fr-bg{ position:fixed; inset:0; background:rgba(0,20,40,.45); z-index:50; display:flex; align-items:center; justify-content:center; }
+  .fr-modal{ background:var(--surface-1); border-radius:12px; width:min(720px, 94vw); max-height:90vh; overflow:auto; padding:22px 24px; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  .fr-modal h3{ margin:0 0 6px; font-size:16px; color:var(--blue-dark); }
+  .fr-hint{ font-size:12.5px; color:var(--ink-muted); margin-bottom:12px; line-height:1.5; }
+  .fr-tekst{ width:100%; box-sizing:border-box; min-height:170px; border:1px solid var(--card-border); border-radius:8px; padding:10px; font:12.5px/1.45 ui-monospace, Menlo, monospace; resize:vertical; }
+  .fr-tekst.dra{ border-color:var(--blue); background:var(--page); }
+  .fr-bilde{ display:flex; align-items:center; gap:10px; margin-top:10px; font-size:12.5px; color:var(--ink-secondary); }
+  .fr-bilde img{ max-height:90px; max-width:200px; border:1px solid var(--hairline); border-radius:6px; }
+  .fr-handlinger{ display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  .fr-status{ font-size:12.5px; color:var(--ink-muted); }
+  .fr-status.feil{ color:#b3261e; }
+  .fr-tabell{ width:100%; border-collapse:collapse; margin-top:14px; font-size:12.5px; }
+  .fr-tabell th{ text-align:left; font-weight:600; color:var(--ink-secondary); padding:5px 6px; border-bottom:1px solid var(--hairline); }
+  .fr-tabell td{ padding:6px; border-bottom:1px solid var(--hairline); }
+  .fr-tabell tr.retning td{ font-weight:700; color:var(--blue-dark); padding-top:12px; }
+  .fr-merknad{ margin-top:10px; padding:8px 12px; background:#fff4d6; color:#7a5600; border-radius:7px; font-size:12.5px; }
   .h-netter-vis{ font-size:12px; color:var(--ink-muted); white-space:nowrap; margin-left:4px; }
   .h-datoer-pair input{ width:128px; }
   .h-head-actions{ display:flex; align-items:center; gap:12px; }
@@ -1143,7 +1160,7 @@
            synlig/redigerbar her lenger). -->
       <div class="grunninfo-col-fly">
         <div class="card">
-          <div class="card-title">Utreise</div>
+          <div class="ki-tittel-rad"><div class="card-title">Utreise</div><div id="flyruteKiRad"></div></div>
           <div class="item-list" id="utreiseList"></div>
           <button class="add-item-btn" id="addUtreiseBtn">+ Legg til flight</button>
         </div>
@@ -2467,6 +2484,138 @@ el("g-reisetype").addEventListener("change", e=>{
   syncOgRenderInkludert();   // fly-/hotell-linjene i Inkludert følger reisetypen
   oppdaterPdfVarsler();
 });
+
+/* ---------- Lim inn reiserute med Claude (29.12.2026) ----------
+   Tekst fra Travelport/Galileo eller et skjermbilde (f.eks. KLMs gruppesider).
+   Workeren (/api/ki/flyrute) ber Claude om strekningene som JSON. Rådgiveren
+   ser resultatet før det brukes, og flightene erstatter Utreise og Retur.
+   Bare der FIRMA.moduler.ki er på (OK). */
+function flyEtikett(kode){
+  if(!kode) return "";
+  const r = FLY_SOK.find(x=> x.kode === kode);
+  return r ? `${r.by} (${r.kode})` : kode;
+}
+function flyruteModal(){
+  let bilde = null;   // { type, data (base64), url }
+  const bg = document.createElement("div");
+  bg.className = "fr-bg";
+  bg.innerHTML = `<div class="fr-modal">
+    <h3>Lim inn reiserute</h3>
+    <div class="fr-hint">Lim inn ruten fra Travelport/Galileo, eller lim inn / slipp et skjermbilde (for eksempel fra KLMs gruppesider). Claude fyller ut flightene, og du ser dem før de brukes. Ta helst ikke med passasjernavn.</div>
+    <textarea class="fr-tekst" placeholder="Lim inn tekst eller bilde her (Cmd+V)…"></textarea>
+    <div class="fr-bilde"></div>
+    <div class="fr-handlinger">
+      <button type="button" class="ki-tekst-knapp fr-les">✦ Les inn med Claude</button>
+      <label class="small-btn" style="cursor:pointer;">Velg bilde<input type="file" accept="image/*" class="fr-fil" hidden></label>
+      <span class="fr-status"></span>
+      <button type="button" class="small-btn fr-avbryt" style="margin-left:auto;">Avbryt</button>
+    </div>
+    <div class="fr-resultat"></div>
+  </div>`;
+  document.body.appendChild(bg);
+  const $ = sel=> bg.querySelector(sel);
+  const lukk = ()=> bg.remove();
+  $(".fr-avbryt").addEventListener("click", lukk);
+  bg.addEventListener("click", e=>{ if(e.target === bg) lukk(); });
+
+  // Bilder skaleres ned til maks 2000 px og sendes som JPEG.
+  function taBilde(fil){
+    if(!fil || !/^image\//.test(fil.type)) return;
+    const img = new Image();
+    img.onload = ()=>{
+      const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const url = c.toDataURL("image/jpeg", 0.88);
+      bilde = { type:"image/jpeg", data: url.split(",")[1], url };
+      $(".fr-bilde").innerHTML = `<img src="${url}" alt=""><span>Bildet blir lest inn.</span> <button type="button" class="small-btn fr-fjern">Fjern bildet</button>`;
+      $(".fr-fjern").addEventListener("click", ()=>{ bilde = null; $(".fr-bilde").innerHTML = ""; });
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(fil);
+  }
+  const ta = $(".fr-tekst");
+  ta.addEventListener("paste", e=>{
+    const fil = [...(e.clipboardData && e.clipboardData.files || [])].find(f=> /^image\//.test(f.type));
+    if(fil){ e.preventDefault(); taBilde(fil); }
+  });
+  ta.addEventListener("dragover", e=>{ e.preventDefault(); ta.classList.add("dra"); });
+  ta.addEventListener("dragleave", ()=> ta.classList.remove("dra"));
+  ta.addEventListener("drop", e=>{
+    const fil = [...(e.dataTransfer && e.dataTransfer.files || [])].find(f=> /^image\//.test(f.type));
+    ta.classList.remove("dra");
+    if(fil){ e.preventDefault(); taBilde(fil); }
+  });
+  $(".fr-fil").addEventListener("change", e=> taBilde(e.target.files[0]));
+
+  $(".fr-les").addEventListener("click", async ()=>{
+    const tekst = ta.value.trim();
+    if(!tekst && !bilde){ $(".fr-status").textContent = "Lim inn en reiserute eller et bilde først."; return; }
+    collectFieldsFromForm();
+    const f = state.forslag;
+    const grunnlag = [
+      f.fra_dato ? `Reisens datoer: ${f.fra_dato} til ${f.til_dato || "?"}` : "",
+      f.avreisested ? `Avreiseflyplass: ${f.avreisested}` : "",
+      destinasjonFlyplass() ? `Reisemålets flyplass: ${destinasjonFlyplass()}` : "",
+    ].filter(Boolean).join("\n");
+    const knapp = $(".fr-les"); knapp.disabled = true;
+    $(".fr-status").className = "fr-status"; $(".fr-status").textContent = "Claude leser ruten …";
+    $(".fr-resultat").innerHTML = "";
+    try{
+      const d = await hbApi("/api/ki/flyrute", { tekst, bilde: bilde ? { type: bilde.type, data: bilde.data } : null, grunnlag });
+      $(".fr-status").textContent = "";
+      visResultat(d);
+    } catch(err){
+      $(".fr-status").className = "fr-status feil"; $(".fr-status").textContent = err.message || "Noe gikk galt.";
+    } finally { knapp.disabled = false; }
+  });
+
+  function visResultat(d){
+    const seg = d.segmenter || [];
+    if(!seg.length){ $(".fr-resultat").innerHTML = `<div class="fr-merknad">Claude fant ingen flystrekninger.${d.merknad ? " " + escapeHtml(d.merknad) : ""}</div>`; return; }
+    const kl = t=> t ? t.slice(8,10) + "." + t.slice(5,7) + " " + t.slice(11,16) : "–";
+    const rad = x=> `<tr><td>${escapeHtml(flyEtikett(x.fra))}</td><td>${escapeHtml(flyEtikett(x.til))}</td><td>${kl(x.avreise)}</td><td>${kl(x.ankomst)}</td><td>${escapeHtml(x.flightnr || "")}</td><td>${escapeHtml(x.selskap || "")}</td></tr>`;
+    const gruppe = (navn, liste)=> liste.length ? `<tr class="retning"><td colspan="6">${navn}</td></tr>` + liste.map(rad).join("") : "";
+    const ut = seg.filter(x=> x.retning !== "retur"), ret = seg.filter(x=> x.retning === "retur");
+    const finnes = flightsInKategori("utreise").length + flightsInKategori("retur").length;
+    $(".fr-resultat").innerHTML = `
+      <table class="fr-tabell"><thead><tr><th>Fra</th><th>Til</th><th>Avreise</th><th>Ankomst</th><th>Flight</th><th>Selskap</th></tr></thead>
+      <tbody>${gruppe("Utreise", ut)}${gruppe("Retur", ret)}</tbody></table>
+      ${d.merknad ? `<div class="fr-merknad">${escapeHtml(d.merknad)}</div>` : ""}
+      <div class="fr-handlinger"><button type="button" class="ki-tekst-knapp fr-bruk">Bruk disse flightene</button>
+      <span class="fr-status">${finnes ? `Erstatter de ${finnes} flightene som ligger inne nå.` : ""} Sjekk tidene før du sender tilbudet.</span></div>`;
+    $(".fr-bruk").addEventListener("click", ()=>{ brukFlyrute(seg); lukk(); });
+  }
+}
+function brukFlyrute(seg){
+  // Erstatter Utreise og Retur. Eldre «intern»-flighter blir liggende.
+  state.transport = state.transport.filter(t=> t.fields.kategori !== "utreise" && t.fields.kategori !== "retur");
+  seg.forEach(x=>{
+    const fra = flyEtikett(x.fra), til = flyEtikett(x.til);
+    state.transport.push({ id:null, clientKey:newClientKey(), fields:{
+      kategori: x.retning === "retur" ? "retur" : "utreise", sortering: state.transport.length,
+      fra_sted: fra || null, til_sted: til || null, beskrivelse: [fra, til].filter(Boolean).join(" - ") || null,
+      avreise_tidspunkt: x.avreise, ankomst_tidspunkt: x.ankomst, flightnr: x.flightnr, selskap: x.selskap,
+      bagasje_info: x.bagasje || BAGASJE_STANDARD } });
+  });
+  // Tomme felt i Reiseinfo fylles ut fra ruten: avreiseflyplass og datoer.
+  const ut = seg.filter(x=> x.retning !== "retur"), ret = seg.filter(x=> x.retning === "retur");
+  if(!(el("g-avreisested").value || "").trim() && ut[0] && ut[0].fra) el("g-avreisested").value = flyEtikett(ut[0].fra);
+  if(!el("g-fra").value && ut[0] && ut[0].avreise) el("g-fra").value = ut[0].avreise.slice(0,10);
+  if(!el("g-til").value && ret.length && ret[ret.length-1].avreise) el("g-til").value = ret[ret.length-1].avreise.slice(0,10);
+  collectFieldsFromForm();
+  renderTransport();
+  syncOgRenderInkludert();
+  renderProgram();
+  markerSkittenEtterOpplasting();
+  oppdaterPdfVarsler();
+}
+if(FIRMA.moduler.ki){
+  el("flyruteKiRad").innerHTML = '<button type="button" class="ki-tekst-knapp" id="btnFlyrute">✦ Lim inn reiserute</button>';
+  el("btnFlyrute").addEventListener("click", flyruteModal);
+}
 
 function renderTransport(){
   renderFlySection("utreise", "utreiseList", "Oslo - Barcelona");
