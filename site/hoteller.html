@@ -181,6 +181,17 @@
   /* 29.12.2026: hotellegenskapene er små knapper. Trykk for å velge (blå,
      samme farge som Claude-knappen ved hover), trykk igjen for å fjerne.
      Avkrysningsboksen ligger skjult inni, så lagringen er som før. */
+  th.num, td.num{ text-align:right; white-space:nowrap; padding-right:28px; }
+  .tilbud-logg{ display:flex; flex-direction:column; border:1px solid var(--hairline); border-radius:8px; overflow:hidden; }
+  .tilbud-logg-rad{ display:grid; grid-template-columns:72px 80px 1fr auto; gap:12px; align-items:center;
+    padding:9px 12px; font-size:13px; color:inherit; text-decoration:none; border-top:1px solid var(--hairline); }
+  .tilbud-logg-rad:first-child{ border-top:none; }
+  .tilbud-logg-rad:hover{ background:var(--page); }
+  .tl-dato, .tl-hvem{ color:var(--ink-muted); }
+  .tl-nr{ font-variant-numeric:tabular-nums; color:var(--ink-muted); }
+  .tl-kunde{ font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tilbud-logg-tom{ font-size:13px; color:var(--ink-muted); }
+  .liste-stjerner{ color:#f7bb0a; letter-spacing:1px; font-size:13px; }
   .egenskaper-wrap{ display:flex; flex-wrap:wrap; gap:6px; align-self:start; margin-top:2px; }
   .egenskaper-opt{ display:inline-flex; align-items:center; font-size:12px; color:var(--ink-secondary); cursor:pointer; width:auto;
     padding:5px 11px; border:1px solid var(--hairline); border-radius:999px; background:var(--surface-1); user-select:none; transition:background .12s, border-color .12s; }
@@ -281,7 +292,7 @@
 </div>
 
 <div class="toolbar">
-  <input type="search" id="searchInput" placeholder="Søk på hotellnavn, by eller land…">
+  <input type="search" id="searchInput" placeholder="Søk på hotell eller reisemål…">
   <select id="filterLand"><option value="">Alle land</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newHotelBtn">+ Nytt hotell</button>
@@ -298,9 +309,12 @@
       <thead>
         <tr>
           <th data-key="navn">Hotell <span class="arrow"></span></th>
-          <th data-key="brukt">Har brukt hotellet <span class="arrow"></span></th>
-          <th data-key="sist">Sist brukt <span class="arrow"></span></th>
-          <th data-key="kontaktperson">Kontaktperson <span class="arrow"></span></th>
+          <th data-key="stjerner">Stjerner <span class="arrow"></span></th>
+          <th data-key="reisemaal">Reisemål <span class="arrow"></span></th>
+          <th data-key="land">Land <span class="arrow"></span></th>
+          <th data-key="antall" class="num">Antall tilbud <span class="arrow"></span></th>
+          <th data-key="sist">Siste tilbud <span class="arrow"></span></th>
+          <th data-key="brukt">Tilbud gitt av <span class="arrow"></span></th>
         </tr>
       </thead>
       <tbody id="listBody"></tbody>
@@ -419,7 +433,8 @@ function filteredHotels(){
   let list = hotels.filter(h=>{
     if(state.search){
       const q = state.search.toLowerCase();
-      if(!(h.navn||"").toLowerCase().includes(q) && !(h.by||"").toLowerCase().includes(q) && !(h.land||"").toLowerCase().includes(q)) return false;
+      // Søket dekker også reisemålet («miami» finner hotellene der).
+      if(![h.navn, h.by, h.land, reisemaalVisning(h).navn].some(t=> (t||"").toLowerCase().includes(q))) return false;
     }
     if(state.land && h.land !== state.land) return false;
     return true;
@@ -427,7 +442,9 @@ function filteredHotels(){
   const key = state.sortKey, dir = state.sortDir;
   list.sort((a,b)=>{
     let av = a[key], bv = b[key];
-    if(key==="brukt"){ av = a.bruk ? a.bruk.antall : 0; bv = b.bruk ? b.bruk.antall : 0; }
+    if(key==="reisemaal"){ av = reisemaalVisning(a).navn; bv = reisemaalVisning(b).navn; }
+    if(key==="antall"){ av = a.bruk ? a.bruk.antall : 0; bv = b.bruk ? b.bruk.antall : 0; }
+    if(key==="brukt"){ av = bruktAvListe(a).join(", "); bv = bruktAvListe(b).join(", "); }
     if(key==="sist"){ av = sistBrukt(a) || ""; bv = sistBrukt(b) || ""; }
     if(typeof av === "string") av = av.toLowerCase();
     if(typeof bv === "string") bv = bv.toLowerCase();
@@ -448,7 +465,40 @@ function fmtDatoKort(d){
   return `${p(t.getDate())}.${p(t.getMonth()+1)}.${String(t.getFullYear()).slice(2)}`;
 }
 
-// «Har brukt hotellet» bare der det er flere rådgivere (FIRMA.moduler.bruktAv).
+// Reisemål-kolonnen (29.12.2026): reisemålet hotellet er koblet til, ellers
+// byen i grått (så man ser hvor det ligger, og at koblingen mangler).
+function reisemaalVisning(h){
+  const rm = h.reisemaal_id && reisemaalOversikt.find(r=> r.id === h.reisemaal_id);
+  return rm ? { navn: rm.navn, koblet: true } : { navn: h.by || "", koblet: false };
+}
+// Logg i hotellprofilen: tilbudene hotellet er brukt i, nyeste først.
+// Hver rad åpner tilbudet.
+function tilbudLoggHtml(h){
+  const liste = (h.bruk && h.bruk.tilbud) || [];
+  if(!liste.length) return '<div class="tilbud-logg-tom">Hotellet er ikke brukt i noe tilbud ennå.</div>';
+  return `<div class="tilbud-logg">${liste.map(t=> `
+    <a class="tilbud-logg-rad" href="forslag-editor.html?id=${encodeURIComponent(t.id)}">
+      <span class="tl-dato">${escapeHtml(t.dato ? fmtDatoKort(t.dato) : "")}</span>
+      <span class="tl-nr">${escapeHtml(t.nummer)}</span>
+      <span class="tl-kunde">${escapeHtml(t.kunde || "Uten kunde")}</span>
+      ${FIRMA.moduler.bruktAv ? `<span class="tl-hvem">${escapeHtml((t.radgiver || "").split(/\s+/)[0])}</span>` : ""}
+    </a>`).join("")}</div>`;
+}
+// Sist brukt: bare datoen. Hvem som har brukt hotellet står i egen kolonne.
+function sistBruktHtml(h){
+  const d = sistBrukt(h);
+  return d ? escapeHtml(fmtDatoKort(d)) : '<span class="hotel-sub">–</span>';
+}
+// «Har brukt hotellet»: fornavn, den som brukte det sist først. Bare der det er
+// flere rådgivere (FIRMA.moduler.bruktAv).
+function bruktAvListe(h){
+  const navn = [];
+  for(const t of (h.bruk && h.bruk.tilbud) || []){
+    const f = (t.radgiver || "").split(/\s+/)[0];
+    if(f && !navn.includes(f)) navn.push(f);
+  }
+  return navn;
+}
 if(!FIRMA.moduler.bruktAv){ const th = document.querySelector('th[data-key="brukt"]'); if(th) th.remove(); }
 
 /* ---------- Rendering: list ---------- */
@@ -460,15 +510,15 @@ function renderList(){
   list.forEach(h=>{
     const tr = document.createElement("tr");
     if(h.id === state.selectedId) tr.classList.add("selected");
-    const sted = [h.by, h.land].filter(Boolean).join(", ");
+    const rm = reisemaalVisning(h);
     tr.innerHTML = `
-      <td>
-        <div class="hotel-name">${escapeHtml(h.navn)}</div>
-        <div class="hotel-sub">${escapeHtml(sted)}</div>
-      </td>
-      ${FIRMA.moduler.bruktAv ? `<td>${h.bruk && h.bruk.radgivere.length ? escapeHtml(h.bruk.radgivere.join(", ")) : '<span class="hotel-sub">–</span>'}</td>` : ""}
-      <td>${sistBrukt(h) ? escapeHtml(fmtDatoKort(sistBrukt(h))) : '<span class="hotel-sub">–</span>'}</td>
-      <td>${escapeHtml(h.kontaktperson)}</td>
+      <td><div class="hotel-name">${escapeHtml(h.navn)}</div></td>
+      <td>${h.stjerner ? `<span class="liste-stjerner" title="${h.stjerner} stjerner">${"★".repeat(h.stjerner)}</span>` : '<span class="hotel-sub">–</span>'}</td>
+      <td>${rm.navn ? (rm.koblet ? escapeHtml(rm.navn) : `<span class="hotel-sub" title="Ikke koblet til et reisemål">${escapeHtml(rm.navn)}</span>`) : '<span class="hotel-sub">–</span>'}</td>
+      <td>${h.land ? escapeHtml(h.land) : '<span class="hotel-sub">–</span>'}</td>
+      <td class="num">${h.bruk && h.bruk.antall ? h.bruk.antall : '<span class="hotel-sub">–</span>'}</td>
+      <td>${sistBruktHtml(h)}</td>
+      ${FIRMA.moduler.bruktAv ? `<td>${bruktAvListe(h).length ? escapeHtml(bruktAvListe(h).join(", ")) : '<span class="hotel-sub">–</span>'}</td>` : ""}
     `;
     tr.addEventListener("click", ()=> openProfile(h.id));
     body.appendChild(tr);
@@ -609,6 +659,11 @@ function renderProfile(id){
         <textarea id="newCommentText" placeholder="Skriv en ny kommentar/erfaring – dato, klokkeslett og forfatter legges til automatisk…"></textarea>
         <div class="row"><button class="small-btn" id="addCommentBtn">Legg til kommentar</button></div>
       </div>
+    </div>
+
+    <div class="section">
+      <h3>5. Tilbud</h3>
+      ${tilbudLoggHtml(h)}
     </div>
 
     <button class="delete-hotel" id="deleteHotelBtn">Slett hotell</button>
@@ -909,8 +964,8 @@ function renderComments(h){
 function exportCsv(){
   const list = filteredHotels();
   const brukt = FIRMA.moduler.bruktAv;
-  const headers = ["Navn","By","Land", ...(brukt ? ["Har brukt hotellet"] : []), "Sist brukt","Kontaktperson","Telefon","E-post","Nettside"];
-  const rows = list.map(h => [h.navn, h.by, h.land, ...(brukt ? [h.bruk ? h.bruk.radgivere.join(", ") : ""] : []), sistBrukt(h) ? fmtDatoKort(sistBrukt(h)) : "", h.kontaktperson, h.telefon, h.epost, h.nettside]);
+  const headers = ["Navn","Stjerner","Reisemål","By","Land", ...(brukt ? ["Tilbud gitt av"] : []), "Antall tilbud","Siste tilbud","Kontaktperson","Telefon","E-post","Nettside"];
+  const rows = list.map(h => [h.navn, h.stjerner || "", reisemaalVisning(h).koblet ? reisemaalVisning(h).navn : "", h.by, h.land, ...(brukt ? [h.bruk ? h.bruk.radgivere.join(", ") : ""] : []), h.bruk ? h.bruk.antall : 0, sistBrukt(h) ? fmtDatoKort(sistBrukt(h)) : "", h.kontaktperson, h.telefon, h.epost, h.nettside]);
   const csv = [headers, ...rows]
     .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
     .join("\r\n");
