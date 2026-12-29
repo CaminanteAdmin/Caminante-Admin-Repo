@@ -1067,7 +1067,7 @@ Et 4-netters opphold i Eastbourne i mai gir dere engelsk kystby når våren er p
 
 const KI_OM_REISEN = `${KI_TILBUD_FELLES}
 
-Skriv OM REISEN: den lengre salgsteksten på side 2 i tilbudet. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}, så siden blir fylt. Har grunnlaget lite å fortelle om, er det bedre å stoppe litt før enn å fylle med tomme ord. Teksten deles i 3-4 avsnitt med en blank linje mellom avsnittene.
+Skriv OM REISEN: den lengre salgsteksten på side 2 i tilbudet. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}. Kort og konkret er bedre enn langt - resten av siden fylles med bilder. Teksten deles i 3-4 korte avsnitt med en blank linje mellom avsnittene.
 
 Bygg den slik eksemplene under er bygget, uten åpningen «Et N-netters opphold i …» - den står allerede i forsideinfoen på side 1. Begynn med reisemålet. Står det en nåværende forsideinfo i grunnlaget, skal du ikke gjenta formuleringer eller detaljer fra den.
 1. Hva byen eller stedet byr på: kjente severdigheter og stemning.
@@ -1168,9 +1168,11 @@ async function handleKiTilbudstekst(request, env) {
   const maks = Math.max(150, Math.min(felt === "ingress" ? 350 : 1500, parseInt(body.maks, 10) || 0));
   const grunnlag = String(body.grunnlag || "").slice(0, 12000);
   if (!grunnlag.trim()) return jsonSvar({ error: "Tilbudet har for lite innhold." }, 400);
-  // Målet er å fylle plassen: 85-100 % av grensen.
-  const mal = Math.floor(maks * 0.85);
-  const system = (felt === "ingress" ? KI_INGRESS : KI_OM_REISEN).replaceAll("{MAKS}", String(maks)).replaceAll("{MAL}", String(mal));
+  // Forsideinfo skal fylle plassen (85-100 % av grensen). Om reisen holdes
+  // kort - 700-1000 tegn - slik at galleriet på side 2 får store bilder.
+  const tak = felt === "om_reisen" ? Math.min(maks, 1000) : maks;
+  const mal = felt === "om_reisen" ? Math.min(700, Math.floor(tak * 0.85)) : Math.floor(maks * 0.85);
+  const system = (felt === "ingress" ? KI_INGRESS : KI_OM_REISEN).replaceAll("{MAKS}", String(tak)).replaceAll("{MAL}", String(mal));
   const meldinger = [{ role: "user", content: grunnlag }];
   // Claude teller tegn unøyaktig. Blir teksten for lang, bes den én gang om
   // å korte ned til under grensen.
@@ -1188,9 +1190,9 @@ async function handleKiTilbudstekst(request, env) {
     const d = await res.json();
     const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
     if (!tekst) return jsonSvar({ error: "Claude ga ikke noe svar." }, 502);
-    if (tekst.length <= maks || forsok === 1) return jsonSvar({ tekst });
+    if (tekst.length <= tak || forsok === 1) return jsonSvar({ tekst });
     meldinger.push({ role: "assistant", content: tekst },
-      { role: "user", content: `Teksten ble ${tekst.length} tegn, men grensen er ${maks}. Skriv den på nytt med mellom ${mal} og ${maks} tegn. Svar bare med teksten.` });
+      { role: "user", content: `Teksten ble ${tekst.length} tegn, men grensen er ${tak}. Skriv den på nytt med mellom ${mal} og ${tak} tegn. Svar bare med teksten.` });
   }
 }
 
