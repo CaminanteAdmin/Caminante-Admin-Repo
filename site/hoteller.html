@@ -195,6 +195,10 @@
   /* Lenken står under beskrivelsesfeltet, i feltkolonnen - ikke i
      etikettkolonnen, som ville forskjøvet resten av skjemaet. */
   .ki-rad{ grid-column:2; margin-top:2px; margin-bottom:6px; }
+  /* Claude-knappen: hoverfargen til vanlige knapper (--page) som fast farge,
+     og linjefargen (--hairline, litt mørkere) ved hover. */
+  .ki-knapp{ background:var(--page); border-color:var(--hairline); color:var(--ink-primary, var(--ink-secondary)); }
+  .ki-knapp:hover:not(:disabled){ background:var(--hairline); }
   .ki-knapp:disabled{ opacity:.6; cursor:default; }
   .egne-bilder-knapp:disabled{ color:var(--ink-muted); cursor:default; text-decoration:none; }
   .hb-sok{ display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-bottom:10px; }
