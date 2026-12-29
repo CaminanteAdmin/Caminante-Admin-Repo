@@ -1080,7 +1080,8 @@ Tone og detaljnivå:
 - Skriv generelt om reisemålet, og bruk få navn: høyst 2 navngitte steder per avsnitt, og bare de aller mest kjente (f.eks. Colosseum og Vatikanet i Roma). Beskriv heller typen opplevelse («antikke ruiner», «kirker og museer», «en bydel med smale gater og mange restauranter») enn å navngi steder. Ingen årstall eller nisjefakta.
 - Hotellet får høyst to setninger: beliggenhet og standard, og eventuelt én ting som er relevant for gruppen (f.eks. møterom). Beliggenheten beskrives enkelt («sentralt», «i gangavstand fra hovedstasjonen»), uten navn på severdigheter rundt hotellet. Ikke antall rom, romfasiliteter, Wi-Fi, klimaanlegg eller lignende.
 - Mat omtales gjennom landets klassiske og velkjente retter, som de fleste kjenner: pizza og pasta i Italia, tapas i Spania, gyros og souvlaki i Hellas, fish and chips i England. Ikke lokale spesialiteter eller lister med retter.
-- Dagsturer nevnes med høyst ett eller to kjente mål («en dagstur til Pompeii»), ikke en liste med alternativer.
+- Dagsturer nevnes med høyst ett kjent mål, eller beskrives samlet («en dagstur til vingårdene i åsene utenfor byen», «en tur til antikke ruiner i nærheten»), ikke en liste med alternativer.
+- Foreslå bare dagsturer innen rimelig avstand, høyst rundt 1,5 timer hver vei. Lengre heldagsturer passer bare når oppholdet er på fem netter eller mer.
 - Ingen superlativer («fantastisk», «unik», «enestående», «magisk»).
 
 Er reisetypen «kun fly», skriv om reisemålet og flyreisen, ikke om hotell eller program. Er den «uten fly», ikke nevn fly.
