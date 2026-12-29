@@ -387,6 +387,7 @@
   /* Egen side: samme kort, mer luft og større dimensjoner. */
   .fly-egen-side{ padding-top:120px; }
   .flykart{ margin-top:40px; }
+  .reise-grid > .flykart{ margin:0; }
   .flykart svg{ display:block; width:100%; height:auto; font-family:var(--font-sans); }
   .fly-egen-side .reise-grid{ gap:36px; margin-top:44px; }
   .fly-egen-side .reisekort{ padding:24px 36px 26px; border-radius:12px; }
@@ -1007,7 +1008,7 @@ async function main(){
     CAMINANTE_ORGNR ? `Org.nr. ${CAMINANTE_ORGNR}` : null,
     (FIRMA.selskap && FIRMA.selskap.iata) ? `IATA-nr. ${FIRMA.selskap.iata}` : null,
     FIRMA.selskap.telefon ? `Tlf. ${FIRMA.selskap.telefon}` : null,
-    FIRMA.selskap.epost || null,
+    FIRMA.selskap.epost ? `E-post: ${FIRMA.selskap.epost}` : null,
   ].filter(Boolean);
 
 
@@ -1316,7 +1317,7 @@ async function main(){
     const strekninger = [...utreise, ...intern, ...retur].map(t=>{
       const [fra, til] = delStrekning(t.beskrivelse);
       const a = flyplass(fra), b = flyplass(til || fra);
-      return { fra: { kode: a.kode, navn: a.sted }, til: { kode: b.kode, navn: b.sted } };
+      return { fra: { kode: a.kode, navn: a.sted }, til: { kode: b.kode, navn: b.sted }, retur: t.kategori === "retur" };
     });
     try{
       const svg = window.flyKartSvg(strekninger, { bredde: 666, hoyde: hoyde || 300 });
@@ -1343,7 +1344,7 @@ async function main(){
     flyBlokk = `<section class="blokk flyinfo-blokk">
       <h2>Flyinformasjon</h2>
       <div class="reise-grid">
-        ${etappeHtml(utreiseLabel, utreise)}
+        ${etappeHtml(utreiseLabel, utreise)}<!--flykart-->
         ${internKort}
         ${etappeHtml(returLabel, retur)}
       </div>
@@ -1790,7 +1791,8 @@ async function main(){
     const [hRomslig, hKompakt, hEgen] = maalBlokker([medSideStart(flyBlokk), medSideStart(flyKompakt), medSideStart(flyEgenSide)]);
     const kartHoyde = Math.min(360, Math.floor(SIDE_MAKS - hEgen - 40 - 6));
     const kart = kartHoyde >= 200 ? flyKartHtml(kartHoyde) : "";
-    const flyMedKart = kart ? flyEgenSide.replace(/<\/section>\s*$/, kart + "</section>") : null;
+    // 29.12.2026: kartet står mellom utreisen og resten (internfly og retur).
+    const flyMedKart = kart ? flyEgenSide.replace("<!--flykart-->", kart) : null;
     const hKart = flyMedKart ? maalBlokker([medSideStart(flyMedKart)])[0] : Infinity;
     const valgt = flyMedKart && hKart <= SIDE_MAKS ? flyMedKart : hEgen <= SIDE_MAKS ? flyEgenSide : hRomslig <= SIDE_MAKS ? flyBlokk : flyKompakt;
     innholdHotellFly[innholdHotellFly.length-1] = medSideStart(valgt);

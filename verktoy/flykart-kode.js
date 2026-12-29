@@ -8,7 +8,9 @@
 // færre enn to flyplasser har kjente koordinater.
 //
 // flyKartSvg(strekninger, { bredde, hoyde, farger })
-//   strekninger: [{ fra: { kode, navn }, til: { kode, navn } }, …]
+//   strekninger: [{ fra: { kode, navn }, til: { kode, navn }, retur }, …]
+//   retur: true for hjemreisen. Utreise og hjemreise tegnes som hver sin bue,
+//   på hver sin side av den rette linjen mellom flyplassene (29.12.2026).
 (function(){
   let land = null;
   function hentLand(){
@@ -24,15 +26,16 @@
     // blir bare blå; rute og fly i OKs gule (mørkere variant for kontrast).
     const F = Object.assign({ hav:"#eaf1f8", land:"#f6f1e7", kyst:"#ddd2bf", rute:"#d99a00", fly:"#f7bb0a", flyKant:"#8a6200", punkt:"#003059", tekst:"#003059", kode:"#6b6458", ramme:"#e3dccd" }, valg.farger || {});
     const K = window.FLYKART_KOORD || {};
-    // Unike flyplasser (med navn) og unike strekninger (A-B = B-A).
+    // Unike flyplasser (med navn) og unike strekninger per retning: utreise
+    // A-B og hjemreise B-A blir to buer.
     const plasser = new Map(), linjer = new Map();
     strekninger.forEach(s=>{
       const a = s.fra && K[s.fra.kode], b = s.til && K[s.til.kode];
       if(a && !plasser.has(s.fra.kode)) plasser.set(s.fra.kode, { kode: s.fra.kode, navn: s.fra.navn || s.fra.kode, pos: a });
       if(b && !plasser.has(s.til.kode)) plasser.set(s.til.kode, { kode: s.til.kode, navn: s.til.navn || s.til.kode, pos: b });
       if(a && b && s.fra.kode !== s.til.kode){
-        const n = [s.fra.kode, s.til.kode].sort().join("-");
-        if(!linjer.has(n)) linjer.set(n, { fra: a, til: b });
+        const n = s.fra.kode + "-" + s.til.kode + (s.retur ? "-r" : "");
+        if(!linjer.has(n)) linjer.set(n, { fra: a, til: b, retur: !!s.retur });
       }
     });
     if(plasser.size < 2 || !linjer.size) return "";
@@ -55,14 +58,15 @@
       + `<path d="${sti(hentLand())}" fill="${F.land}" stroke="${F.kyst}" stroke-width="0.7"/>`;
     // Rutene: tynn, buet stiplet linje mellom flyplassene (posisjonene er
     // eksakte; buen er en tegnet kurve, ikke en målt flyrute), med et
-    // flyikon midt på som peker i flyretningen. Buen går alltid «oppover»
-    // (mot nord) så tur og retur ikke krysser hverandre.
+    // flyikon midt på som peker i flyretningen. «Høyrekjøring»: hver strekning
+    // buer ut til høyre for flyretningen, så A-B og B-A alltid ligger på hver
+    // sin side av den rette linjen.
     const FLY = "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z";
     linjer.forEach(l=>{
       const [x0, y0] = proj(l.fra), [x1, y1] = proj(l.til);
       const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
-      let nx = -dy / len, ny = dx / len;
-      if(ny > 0){ nx = -nx; ny = -ny; }
+      // Høyre for retningen (dx, dy) i skjermkoordinater (y nedover).
+      const nx = -dy / len, ny = dx / len;
       const bue = Math.min(60, len * 0.18);
       const cx = (x0 + x1) / 2 + nx * bue, cy = (y0 + y1) / 2 + ny * bue;
       svg += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}" fill="none" stroke="${F.rute}" stroke-width="1.4" stroke-dasharray="5 4" stroke-linecap="round"/>`;
