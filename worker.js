@@ -86,6 +86,34 @@ async function handleUpload(request, env) {
   return jsonSvar({ key, url: `${env.R2_PUBLIC_BASE}/${key}` });
 }
 
+// Kopierer ett bilde fra en annen bildebank (KOPIER_FRA_BASE i wrangler.jsonc)
+// til denne, med SAMME nøkkel. Brukes til å flytte bildene fra Caminante til
+// OK (29.12.2026). Uten KOPIER_FRA_BASE er endepunktet slått av. Bare kjente
+// bildebank-mapper og bildefiler, og ingenting overskrives.
+const KOPI_NOKKEL = /^(destinations|hoteller)\/[a-z0-9-]{1,80}\/[A-Za-z0-9._-]{1,120}\.(jpg|jpeg|png|webp)$/;
+async function handleKopier(request, env) {
+  const fraBase = (env.KOPIER_FRA_BASE || "").replace(/\/$/, "");
+  if (!fraBase) return jsonSvar({ error: "Ukjent endepunkt." }, 404);
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const fra = String((body && body.url) || "");
+  if (!fra.startsWith(fraBase + "/")) return jsonSvar({ error: "Adressen er ikke fra den gamle bildebanken." }, 400);
+  const key = fra.slice(fraBase.length + 1);
+  if (!KOPI_NOKKEL.test(key)) return jsonSvar({ error: "Ugyldig bildenøkkel." }, 400);
+  const url = `${env.R2_PUBLIC_BASE}/${key}`;
+  if (await env.BILDEBANK.head(key)) return jsonSvar({ key, url, fantes: true });
+  const res = await fetch(fra);
+  if (!res.ok) return jsonSvar({ error: `Fikk ikke hentet bildet (${res.status}).` }, 502);
+  const type = (res.headers.get("Content-Type") || "").split(";")[0].trim();
+  if (!TILLATTE_TYPER[type]) return jsonSvar({ error: `Filtype ${type || "ukjent"} er ikke tillatt.` }, 400);
+  const data = await res.arrayBuffer();
+  if (data.byteLength > MAX_BYTES) return jsonSvar({ error: "Filen er for stor." }, 400);
+  await env.BILDEBANK.put(key, data, { httpMetadata: { contentType: type } });
+  return jsonSvar({ key, url, fantes: false });
+}
+
 async function handleList(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
@@ -771,6 +799,8 @@ export default {
         resp = await handleList(request, env);
       } else if (url.pathname === "/api/bildebank/delete" && request.method === "POST") {
         resp = await handleDelete(request, env);
+      } else if (url.pathname === "/api/bildebank/kopier" && request.method === "POST") {
+        resp = await handleKopier(request, env);
       } else {
         resp = jsonSvar({ error: "Ukjent endepunkt." }, 404);
       }
