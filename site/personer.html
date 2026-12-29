@@ -182,17 +182,29 @@
 <div id="loadMsg" class="load-msg">Laster personer…</div>
 
 <div class="main" id="mainArea" style="display:none;">
+  <!-- To grupper (29.12.2026): Reiserådgivere og Eksterne (trip_leaders.type). -->
   <div class="list-panel">
-    <h2>Personregister</h2>
+    <h2>Reiserådgivere</h2>
     <table>
       <thead>
         <tr>
           <th data-key="name">Navn <span class="arrow"></span></th>
-          <th data-key="reiser">På reiser <span class="arrow"></span></th>
           <th data-key="bilder">Bilder <span class="arrow"></span></th>
         </tr>
       </thead>
-      <tbody id="listBody"></tbody>
+      <tbody id="listRadgivere"></tbody>
+    </table>
+  </div>
+  <div class="list-panel" style="margin-top:18px;">
+    <h2>Eksterne</h2>
+    <table>
+      <thead>
+        <tr>
+          <th data-key="name">Navn <span class="arrow"></span></th>
+          <th data-key="bilder">Bilder <span class="arrow"></span></th>
+        </tr>
+      </thead>
+      <tbody id="listEksterne"></tbody>
     </table>
   </div>
 </div>
@@ -280,8 +292,7 @@ function filtrert(){
   const k = state.sortKey, d = state.sortDir;
   list.sort((a,b)=>{
     let va, vb;
-    if(k === "reiser"){ va = a.reiser.length; vb = b.reiser.length; }
-    else if(k === "bilder"){ va = a.bilder.length; vb = b.bilder.length; }
+    if(k === "bilder"){ va = a.bilder.length; vb = b.bilder.length; }
     else { va = (a.name||"").toLowerCase(); vb = (b.name||"").toLowerCase(); }
     return (va < vb ? -1 : va > vb ? 1 : 0) * d;
   });
@@ -290,9 +301,12 @@ function filtrert(){
 
 function renderList(){
   const list = filtrert();
-  const body = document.getElementById("listBody");
-  body.innerHTML = "";
+  const bodyR = document.getElementById("listRadgivere");
+  const bodyE = document.getElementById("listEksterne");
+  bodyR.innerHTML = ""; bodyE.innerHTML = "";
+  const tom = (txt)=>`<tr class="tom"><td colspan="2" style="color:var(--ink-muted);cursor:default;">${txt}</td></tr>`;
   list.forEach(p=>{
+    const body = p.type === "radgiver" ? bodyR : bodyE;
     const h = hovedbilde(p);
     const tr = document.createElement("tr");
     if(p.id === state.selectedId) tr.classList.add("selected");
@@ -306,12 +320,13 @@ function renderList(){
           </div>
         </div>
       </td>
-      <td class="p-reiser">${p.reiser.length ? p.reiser.length + (p.reiser.length===1 ? " reise" : " reiser") : "–"}</td>
       <td class="p-reiser">${p.bilder.length || "–"}</td>
     `;
     tr.addEventListener("click", ()=> openProfile(p.id));
     body.appendChild(tr);
   });
+  if(!bodyR.children.length) bodyR.innerHTML = tom("Ingen reiserådgivere.");
+  if(!bodyE.children.length) bodyE.innerHTML = tom("Ingen eksterne.");
   document.getElementById("countPill").textContent = `${list.length} av ${personer.length} personer vises`;
   document.querySelectorAll("thead th").forEach(th=>{
     th.querySelector(".arrow").textContent = th.dataset.key === state.sortKey ? (state.sortDir === 1 ? "▲" : "▼") : "";
@@ -392,7 +407,7 @@ function oppdaterHode(p){
     ${h ? `<img class="p-thumb-lg" src="${escapeHtml(h.bilde_url)}" alt="">` : ``}
     <div>
       <h2>${escapeHtml(p.name)}</h2>
-      <div class="meta">${p.reiser.length ? "På " + p.reiser.length + (p.reiser.length===1 ? " reise" : " reiser") : "Ikke på noen reise ennå"}</div>
+      <div class="meta">${p.type === "radgiver" ? "Reiserådgiver" : "Ekstern"}${p.profil_id ? " · bruker i Admin" : ""}</div>
     </div>`;
 }
 
@@ -408,12 +423,16 @@ function renderProfile(id){
       <h3>1. Person</h3>
       <div class="fact-grid">
         <label>Navn</label><input id="f-navn" value="${escapeHtml(p.name)}">
+        <label>Type</label><select id="f-type">
+          <option value="radgiver"${p.type === "radgiver" ? " selected" : ""}>Reiserådgiver</option>
+          <option value="ekstern"${p.type !== "radgiver" ? " selected" : ""}>Ekstern</option>
+        </select>
       </div>
     </div>
 
     <div class="section">
       <h3>2. Presentasjon</h3>
-      <div class="upload-hint">Masterpresentasjonen. Hentes inn når personen legges til på en reise, og kan tilpasses der uten at denne teksten endres.</div>
+      <div class="upload-hint">Kort presentasjon av personen.</div>
       <div class="fact-grid">
         <label>Om personen</label><textarea id="f-bio" class="tall">${escapeHtml(p.bio)}</textarea>
       </div>
@@ -431,16 +450,11 @@ function renderProfile(id){
 
     <div class="section">
       <h3>4. Bilder <span class="p-bilde-teller" id="pBildeTeller"></span></h3>
-      <div class="upload-hint">Personens egen bildebank. Det første bildet er hovedbildet. På den enkelte reisen velges hvilket av disse som skal brukes - f.eks. et bilde fra Marrakech på en Marokko-reise og et nøytralt profilbilde som taler på en bibelcamp.</div>
+      <div class="upload-hint">Personens egen bildebank. Det første bildet er hovedbildet.</div>
       <div class="p-img-grid" id="pBildeGrid"></div>
       <button type="button" class="p-last-opp" id="pLastOppBtn">Last opp bilde</button>
       <input type="file" id="pBildeFile" accept="image/*" multiple style="display:none">
       <div class="p-status" id="pStatus"></div>
-    </div>
-
-    <div class="section">
-      <h3>5. På reiser</h3>
-      <div class="reise-liste" id="pReiser"></div>
     </div>
 
     <button class="delete-p" id="deletePBtn">Slett person</button>
@@ -460,26 +474,19 @@ function renderProfile(id){
     });
   };
   felt("f-navn", "name");
+  felt("f-type", "type");
   felt("f-bio", "bio");
   felt("f-phone", "phone");
   felt("f-email", "email");
   felt("f-profil", "profil_id");   // ansatt som logger inn (én person per bruker)
 
   renderBilder(p);
-  renderReiser(p);
 
   document.getElementById("pLastOppBtn").addEventListener("click", ()=> document.getElementById("pBildeFile").click());
   document.getElementById("pBildeFile").addEventListener("change", (e)=> lastOppBilder(p, e.target));
   document.getElementById("deletePBtn").addEventListener("click", ()=> deletePerson(p.id));
 }
 
-function renderReiser(p){
-  const holder = document.getElementById("pReiser");
-  if(!holder) return;
-  holder.innerHTML = p.reiser.length
-    ? p.reiser.map(r=>`<div><a href="reise-editor.html?id=${encodeURIComponent(r.trip_id)}">${escapeHtml(r.tittel)}</a>${r.rolle ? ` <span class="rolle">– ${escapeHtml(r.rolle)}</span>` : ``}</div>`).join("")
-    : `<div class="save-hint">Ikke lagt til på noen reise ennå. Det gjøres i Påmeldingstur-editoren under Om reisen.</div>`;
-}
 
 /* ---------- Bildebanken ---------- */
 

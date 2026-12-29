@@ -1522,7 +1522,7 @@ oppdaterTabNavPiler();
 async function loadReferenceData(){
   const [{ data: profileRows }, { data: personRows }, { data: skoleRows }, { data: hotellRows }, { data: reisemaalRows }, { data: hpBankRows }] = await Promise.all([
     window.sb.from("profiles").select("id,navn"),
-    window.sb.from("trip_leaders").select("id,name,profil_id").order("name"),
+    window.sb.from("trip_leaders").select("id,name,profil_id,type").order("name"),
     FIRMA.moduler.skoler ? window.sb.from("skoler").select("id,navn").order("navn") : Promise.resolve({ data: [], error: null }),
     window.sb.from("hoteller").select("*").order("navn"),
     window.sb.from("reisemaal").select("*").order("navn"),
@@ -1540,8 +1540,13 @@ async function loadReferenceData(){
   // inn (trip_leaders.profil_id), settes forslag.ansvarlig til den brukeren.
   radgiverPersoner = personRows || [];
   const ansvSel = el("g-ansvarlig");
+  // Reiserådgivere først, så eksterne (trip_leaders.type).
+  const valg = (liste)=> liste.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  const radg = radgiverPersoner.filter(p=>p.type === "radgiver");
+  const ekst = radgiverPersoner.filter(p=>p.type !== "radgiver");
   ansvSel.innerHTML = '<option value="">– Ikke satt –</option>'
-    + radgiverPersoner.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+    + (radg.length ? `<optgroup label="Reiserådgivere">${valg(radg)}</optgroup>` : "")
+    + (ekst.length ? `<optgroup label="Eksterne">${valg(ekst)}</optgroup>` : "");
   const statusSel = el("f-status");
   statusSel.innerHTML = STATUSER.map(s=>`<option value="${s}">${s}</option>`).join("");
 }
