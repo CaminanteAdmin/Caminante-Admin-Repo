@@ -2280,7 +2280,12 @@ function defaultFlightDato(kategori){
 
 function addFlight(kategori){
   const dato = defaultFlightDato(kategori);
-  state.transport.push({ id:null, clientKey:newClientKey(), fields:{ kategori, sortering: state.transport.length, avreise_tidspunkt: dato, ankomst_tidspunkt: dato, bagasje_info: BAGASJE_STANDARD } });
+  // 29.12.2026: en ny flight starter der den forrige i samme retning landet -
+  // Fra er forhåndsutfylt med Til fra forrige flight (kan endres).
+  const forrige = flightsInKategori(kategori).slice(-1)[0];
+  const fra = forrige ? (flyFraTil(forrige.fields)[1] || null) : null;
+  state.transport.push({ id:null, clientKey:newClientKey(), fields:{ kategori, sortering: state.transport.length, avreise_tidspunkt: dato, ankomst_tidspunkt: dato, bagasje_info: BAGASJE_STANDARD,
+    fra_sted: fra, beskrivelse: fra } });
   renderTransport();
   syncOgRenderInkludert();
 }
