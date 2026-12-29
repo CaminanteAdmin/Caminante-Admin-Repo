@@ -13,14 +13,14 @@
 // den ba om, og sier fra i konsollen hvis de spriker.
 
 const PDF_MAAL = {
-  VERSJON: "20260917",
+  VERSJON: "20261229",
   MM: 96 / 25.4,
   SIDE_MM: 297,                    // A4
   MELLOMFOOTER_MM: 14,             // svart bunnstripe på innholdssidene (06.09.2026)
   INNHOLD_BREDDE_PX: 666,          // 210 mm - 2 x 64 px sidemarg
   OM_REISEN: {
     TOPP_PX: 84,                   // section.side-start padding-top
-    H2_PX: 34,                     // «Om reisen»-overskriften (16 px) inkl. 18 px margin under - målt 34,0 px (17.09.2026)
+    H2_PX: 37,                     // «Om reisen»-overskriften (16 px, 19 px høy) inkl. 18 px margin under - målt 29.12.2026 (var 34 med 12,5 px)
     MIN_AVSTAND_MM: 10,            // minste luft mellom siste tekstlinje og galleriet
     BUNN_MM: 12,                   // fast luft mellom galleriet og bunnstripen
     GALLERI_GAP_PX: 10,            // luft mellom bildene i galleriet

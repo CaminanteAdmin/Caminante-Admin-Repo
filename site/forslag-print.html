@@ -138,6 +138,10 @@
   section.blokk{ padding:26px 64px 24px; position:relative; }
   section.blokk::before{ content:""; position:absolute; top:0; left:64px; right:64px; border-top:1px dashed var(--hairline); }
   .blokk h2{ font-size:12.5px; font-weight:750; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent-dark); margin:0 0 8px; }
+  /* 29.12.2026: større overskrifter (OVERNATTING, PROGRAM, OM REISEN …) på
+     alle sider unntatt forsiden, som er målt helt ut. */
+  .pdf-page--innhold .blokk h2, .pdf-page--siste .blokk h2{ font-size:16px; letter-spacing:0.07em; margin-bottom:12px; }
+  .pdf-page--innhold .om-reisen-side h2{ margin-bottom:18px; }   /* 19 + 18 = 37 px, PDF_MAAL.OM_REISEN.H2_PX */
   .blokk p{ font-size:14px; line-height:1.6; color:var(--ink-secondary); margin:0 0 6px; white-space:pre-wrap; }
   .blokk p:last-child{ margin-bottom:0; }
 
@@ -607,7 +611,7 @@ window.addEventListener("unhandledrejection", e=> pdfUnntak(e.reason, "unhandled
 <script src="shared/auth.js"></script>
 <!-- pdf-datakilde:slutt -->
 <script src="shared/flyplasser.js"></script>
-<script src="shared/pdf-maal.js?v=20260917"></script>
+<script src="shared/pdf-maal.js?v=20261229"></script>
 <script>
 pdfSteg("skript-start");
 if(window.PDF_DATA) pdfStartHold();
