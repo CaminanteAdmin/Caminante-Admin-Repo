@@ -285,7 +285,8 @@
 // Status og prisnivå er bevisst fritekst (ikke Postgres-enum) - nye verdier kan
 // legges til her uten SQL-migrering, samme designvalg som kalenderhendelser.
 const STATUSER = ["Research", "Erfaring", "Avtale"];
-const STATUS_COLORS = {
+// Fargene kan settes per firma i shared/firma.js (FIRMA.hotellStatusFarger).
+const STATUS_COLORS = FIRMA.hotellStatusFarger || {
   "Research": { bg:"#898781", fg:"#ffffff" },   // vurderes, ingen erfaring ennå
   "Erfaring": { bg:"#2a78d6", fg:"#ffffff" },   // brukt, ingen fast avtale
   "Avtale":   { bg:"#0ca30c", fg:"#ffffff" },   // fast avtale på plass

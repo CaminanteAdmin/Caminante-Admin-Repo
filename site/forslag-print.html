@@ -1390,7 +1390,7 @@ async function main(){
       ${f.veien_videre_tekst ? `<p>${nl2br(f.veien_videre_tekst)}</p>` : ""}
       <div class="kontakt-blokk">
         ${ansvarligNavn ? `<div class="navn">${esc(ansvarligNavn)}</div>` : ""}
-        <div>${esc(ansvarligTelefon)} · ${esc(ansvarligEpost)} · ${FIRMA.selskap.kontaktNavn}</div>
+        <div>${esc(ansvarligTelefon)} · ${esc(ansvarligEpost)} · ${esc(FIRMA.selskap.kontaktNavn)}</div>
       </div>
     </section>`);
   } else {

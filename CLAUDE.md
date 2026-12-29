@@ -1,6 +1,6 @@
 # Caminante Admin
 
-Internt admin-verktøy for Caminante Travel AS. Statiske HTML-sider i `site/`,
+Internt admin-verktøy for Caminante – Events, Tours & Adventures (Jan Tore). Caminante Travel AS avvikles. Statiske HTML-sider i `site/`,
 Cloudflare Worker i `worker.js`, Supabase som database og innlogging.
 
 ## Git-arbeidsflyt
@@ -8,18 +8,17 @@ Cloudflare Worker i `worker.js`, Supabase som database og innlogging.
 Vidar beholder godkjenningen og kontrollen. Claude håndterer selve Git-arbeidet.
 
 1. Claude gjør kodeendringene.
-2. `neuer`-subagenten kvalitetssikrer når det er relevant (read-only QA).
-3. Vidar tester manuelt og godkjenner.
-4. **Ikke commit eller push mens vi utvikler eller tester.**
-5. Når Vidar sier at endringen er godkjent, foreslår Claude en kort og
+2. Vidar tester manuelt og godkjenner.
+3. **Ikke commit eller push mens vi utvikler eller tester.**
+4. Når Vidar sier at endringen er godkjent, foreslår Claude en kort og
    beskrivende commitmelding.
-6. Før commit viser Claude hvilke filer som vil bli inkludert.
-7. Når Vidar eksplisitt godkjenner commit/push, gjør Claude både commit og push.
-8. Ikke inkluder andre endrede filer uten å gjøre Vidar oppmerksom på det først.
-9. **Aldri force-push eller omskriv publisert Git-historikk** uten at Vidar
+5. Før commit viser Claude hvilke filer som vil bli inkludert.
+6. Når Vidar eksplisitt godkjenner commit/push, gjør Claude både commit og push.
+7. Ikke inkluder andre endrede filer uten å gjøre Vidar oppmerksom på det først.
+8. **Aldri force-push eller omskriv publisert Git-historikk** uten at Vidar
    uttrykkelig ber om det.
 
-Punkt 4 og 7 er absolutte: ingen commit eller push uten en eksplisitt
+Punkt 3 og 6 er absolutte: ingen commit eller push uten en eksplisitt
 godkjenning fra Vidar i den aktuelle økten. En godkjenning gjelder for den ene
 endringen den ble gitt for, ikke for senere endringer.
 
