@@ -2710,7 +2710,7 @@ function renderHotellOversiktDropdown(dd, query, item){
   }
   dd.innerHTML = (FIRMA.moduler.hotelbeds && q ? '<div class="hotell-opt-overskrift">I hotelloversikten</div>' : "") + matches.map(h=>{
     const sted = [h.by, h.land].filter(Boolean).join(", ");
-    const under = [sted, h.bruk && h.bruk.radgivere.length ? hotellBrukTekst(h.bruk) : ""].filter(Boolean).join(" · ");
+    const under = [sted, FIRMA.moduler.bruktAv && h.bruk && h.bruk.radgivere.length ? hotellBrukTekst(h.bruk) : ""].filter(Boolean).join(" · ");
     return `<div class="hotell-opt" data-id="${h.id}">${escapeHtml(h.navn)}${under?`<div class="hotell-opt-sub">${escapeHtml(under)}</div>`:""}</div>`;
   }).join("");
   dd.style.display = "block";

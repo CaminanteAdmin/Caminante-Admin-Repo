@@ -36,6 +36,7 @@ window.FIRMA = {
     "skoler": false,
     "nesteSamtale": false,
     "hotelbeds": false,
+    "bruktAv": false,   // «Har brukt hotellet» (rådgiverne) - unødvendig med én bruker
     "kalkyle": false
   },
   "meny": [

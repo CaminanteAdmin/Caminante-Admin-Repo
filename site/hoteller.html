@@ -448,6 +448,9 @@ function fmtDatoKort(d){
   return `${p(t.getDate())}.${p(t.getMonth()+1)}.${String(t.getFullYear()).slice(2)}`;
 }
 
+// «Har brukt hotellet» bare der det er flere rådgivere (FIRMA.moduler.bruktAv).
+if(!FIRMA.moduler.bruktAv){ const th = document.querySelector('th[data-key="brukt"]'); if(th) th.remove(); }
+
 /* ---------- Rendering: list ---------- */
 
 function renderList(){
@@ -463,7 +466,7 @@ function renderList(){
         <div class="hotel-name">${escapeHtml(h.navn)}</div>
         <div class="hotel-sub">${escapeHtml(sted)}</div>
       </td>
-      <td>${h.bruk && h.bruk.radgivere.length ? escapeHtml(h.bruk.radgivere.join(", ")) : '<span class="hotel-sub">–</span>'}</td>
+      ${FIRMA.moduler.bruktAv ? `<td>${h.bruk && h.bruk.radgivere.length ? escapeHtml(h.bruk.radgivere.join(", ")) : '<span class="hotel-sub">–</span>'}</td>` : ""}
       <td>${sistBrukt(h) ? escapeHtml(fmtDatoKort(sistBrukt(h))) : '<span class="hotel-sub">–</span>'}</td>
       <td>${escapeHtml(h.kontaktperson)}</td>
     `;
@@ -540,7 +543,7 @@ function renderProfile(id){
     <div class="profile-header">
       <h2>${escapeHtml(h.navn)}</h2>
       <div class="meta">${escapeHtml(sted)}</div>
-      <div class="meta hotell-bruk">${escapeHtml(hotellBrukTekst(h.bruk))}</div>
+      ${FIRMA.moduler.bruktAv ? `<div class="meta hotell-bruk">${escapeHtml(hotellBrukTekst(h.bruk))}</div>` : ""}
     </div>
 
     <div class="section">
@@ -905,8 +908,9 @@ function renderComments(h){
 
 function exportCsv(){
   const list = filteredHotels();
-  const headers = ["Navn","By","Land","Har brukt hotellet","Sist brukt","Kontaktperson","Telefon","E-post","Nettside"];
-  const rows = list.map(h => [h.navn, h.by, h.land, h.bruk ? h.bruk.radgivere.join(", ") : "", sistBrukt(h) ? fmtDatoKort(sistBrukt(h)) : "", h.kontaktperson, h.telefon, h.epost, h.nettside]);
+  const brukt = FIRMA.moduler.bruktAv;
+  const headers = ["Navn","By","Land", ...(brukt ? ["Har brukt hotellet"] : []), "Sist brukt","Kontaktperson","Telefon","E-post","Nettside"];
+  const rows = list.map(h => [h.navn, h.by, h.land, ...(brukt ? [h.bruk ? h.bruk.radgivere.join(", ") : ""] : []), sistBrukt(h) ? fmtDatoKort(sistBrukt(h)) : "", h.kontaktperson, h.telefon, h.epost, h.nettside]);
   const csv = [headers, ...rows]
     .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
     .join("\r\n");
