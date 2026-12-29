@@ -1065,7 +1065,14 @@
             </div>
             <!-- v: label endret fra "Avreisested" til "Avreiseflyplass" - id/felt
                  (g-avreisested / avreisested) uendret, kun visningstekst. -->
+            <!-- 29.12.2026: «Uten fly» for rene landprogram. Flyfeltene skjules
+                 og flysiden/fly-linjen i Inkludert tas ut av PDF-en. Flightene
+                 slettes ikke, så de kommer tilbake om man slår fly på igjen. -->
             <div class="gi-field">
+              <label for="g-uten-fly">Fly</label>
+              <label class="pr-fra-pris-check"><input type="checkbox" id="g-uten-fly"> Uten fly (kun landprogram)</label>
+            </div>
+            <div class="gi-field" id="g-avreisested-felt">
               <label for="g-avreisested">Avreiseflyplass</label>
               <input type="text" id="g-avreisested" autocomplete="off" placeholder="Søk flyplass…">
             </div>
@@ -1761,6 +1768,8 @@ function renderGrunninfo(){
   el("g-fra").value = f.fra_dato || "";
   el("g-til").value = f.til_dato || "";
   el("g-avreisested").value = f.avreisested || "";
+  el("g-uten-fly").checked = !!f.uten_fly;
+  visUtenFly();
   el("g-notater").value = f.interne_notater || "";
   // v5: kunde-feltet viser alltid en verdi uansett Kundetype - primært den
   // lagrede fritekst kunde_navn (som fra nå av alltid holdes i synk med et
@@ -2407,6 +2416,18 @@ function addFlight(kategori){
   renderTransport();
   syncOgRenderInkludert();
 }
+
+function visUtenFly(){
+  const uten = !!(state.forslag && state.forslag.uten_fly);
+  el("g-avreisested-felt").style.display = uten ? "none" : "";
+  document.querySelectorAll(".grunninfo-col-fly").forEach(k=> k.style.display = uten ? "none" : "");
+}
+el("g-uten-fly").addEventListener("change", e=>{
+  state.forslag.uten_fly = e.target.checked;
+  visUtenFly();
+  syncOgRenderInkludert();   // fly-linjen i Inkludert forsvinner/kommer tilbake
+  oppdaterPdfVarsler();
+});
 
 function renderTransport(){
   renderFlySection("utreise", "utreiseList", "Oslo - Barcelona");
@@ -3188,6 +3209,7 @@ function beregnAutoHotellLinjer(){
 // t/r"). Strekning-feltet er fritekst på formen "<avreise> - <ankomst>" -
 // samme " - "-konvensjon som placeholder-teksten i feltet selv bruker.
 function beregnAutoFlyLinjer(){
+  if(state.forslag && state.forslag.uten_fly) return [];
   const bein = state.transport
     .filter(item=> item.fields.kategori === "utreise" && item.fields.beskrivelse && item.fields.beskrivelse.trim())
     .map(item=> item.fields);
@@ -4974,6 +4996,7 @@ function collectForslagFields(){
     fra_dato: f.fra_dato || null,
     til_dato: f.til_dato || null,
     avreisested: f.avreisested || null,
+    uten_fly: !!f.uten_fly,
     status: f.status,
     interne_notater: f.interne_notater || null,
     kalkyle_id: f.kalkyle_id || null,
@@ -5038,6 +5061,7 @@ function collectFieldsFromForm(){
   f.fra_dato = el("g-fra").value || null;
   f.til_dato = el("g-til").value || null;
   f.avreisested = el("g-avreisested").value;
+  f.uten_fly = el("g-uten-fly").checked;
   f.interne_notater = el("g-notater").value;
   f.kunde_navn = el("g-kunde-navn").value;
   if(f.kundetype !== "Skole") f.skole_id = null;

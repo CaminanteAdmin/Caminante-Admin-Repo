@@ -1075,7 +1075,7 @@ async function main(){
     ["Reiseperiode", reiseperiode(f)],
     ["Antall netter", netter ? `${netter} ${netter===1?"natt":"netter"}` : null],
     ["Antall reisende", f.antall_reisende ? `${f.antall_reisende} personer` : null],
-    ["Avreiseflyplass", (f.avreisested || "").replace(/\s*\([A-Za-z]{3}\)/g, "").trim()],
+    ...(f.uten_fly ? [] : [["Avreiseflyplass", (f.avreisested || "").replace(/\s*\([A-Za-z]{3}\)/g, "").trim()]]),
     ["Pris per person", f.pris_per_person ? `${f.er_fra_pris?"Fra ":""}kr ${formatKr(f.pris_per_person)},-` : null],
   ];
   side1 += `<div class="fakta-strip">` + fakta.map(([k,v])=>`<div class="fakta-item"><div class="k">${esc(k)}</div><div class="v">${v?esc(v):"–"}</div></div>`).join("") + `</div>`;
@@ -1312,7 +1312,8 @@ async function main(){
   }
 
   let flyBlokk = null;
-  if(utreise.length || retur.length || intern.length){
+  // «Uten fly» (29.12.2026): rene landprogram har ingen flyside.
+  if(!f.uten_fly && (utreise.length || retur.length || intern.length)){
     // v: "Utreise-dato"/"Retur-dato" i etappe-etikettene hentes fra
     // reisens fra_dato/til_dato (Grunninfo) - de enkelte flightradene har
     // egne datetime-felt, men etiketten over hele etappen viser kun ÉN
