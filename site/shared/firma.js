@@ -1,11 +1,14 @@
 // Innstillinger for Caminante Admin.
 // Dette er den ENESTE filen i site/ som skal være forskjellig fra OK Admin.
 // Alt annet (sidene, shared/*.js, worker.js) er felles kode.
+// Caminante har bare modulene OK bruker og vedlikeholder (besluttet 29.12.2026).
+// Startsiden er Gruppetilbud (ingen egen oversiktsside).
 // Merk: RGF-logoen er kun satt inn for visuell test, og org.nr. er fiktivt
 // - begge må bekreftes før forslag sendes til kunder.
 window.FIRMA = {
   "kode": "caminante",
   "filprefiks": "caminante",
+  "startside": "forslag.html",
   "tekst": {
     "adminNavn": "Caminante Admin",
     "merke": "Caminante",
@@ -15,10 +18,10 @@ window.FIRMA = {
     "tilbudet": "gruppetilbudet",
     "tellerOrd": "forslag",
     "printTittel": "Reiseforslag",
-    "loginUndertekst": "Logg inn for å åpne Priskalkulator eller Kristne skoler.",
-    "kundeNavnPlaceholder": "Kundenavn, eller søk skolenavn…",
-    "kalkyleNavnPlaceholder": "F.eks. Marrakech 2027, eller søk skolenavn…",
-    "kalkyleNavnHint": "Skriv fritt, eller begynn å skrive et skolenavn for å koble kalkylen til en skole."
+    "loginUndertekst": "Logg inn for å åpne Admin.",
+    "kundeNavnPlaceholder": "Kundenavn",
+    "kalkyleNavnPlaceholder": "F.eks. Marrakech 2027",
+    "kalkyleNavnHint": ""
   },
   "kundetyper": [
     "Firma",
@@ -28,37 +31,14 @@ window.FIRMA = {
   ],
   "standardKundetype": "Annen gruppe",
   "moduler": {
-    "skoler": true,
-    "nesteSamtale": true
+    "skoler": false,
+    "nesteSamtale": false,
+    "kalkyle": false
   },
   "meny": [
     {
-      "label": "Oversikt",
-      "href": "index.html"
-    },
-    {
-      "label": "Neste samtale",
-      "href": "neste-samtale.html"
-    },
-    {
-      "label": "Priskalkulator",
-      "href": "priskalkulator.html"
-    },
-    {
-      "label": "Påmeldingsturer",
-      "href": "reiser.html"
-    },
-    {
-      "label": "Bibelcamper",
-      "href": "reiser.html?type=bibelcamp"
-    },
-    {
       "label": "Gruppetilbud",
       "href": "forslag.html"
-    },
-    {
-      "label": "Påmeldinger",
-      "href": "paameldinger.html"
     },
     {
       "label": "Reisemål",
@@ -71,26 +51,6 @@ window.FIRMA = {
     {
       "label": "Personer",
       "href": "personer.html"
-    },
-    {
-      "label": "Skoleoversikt",
-      "href": "skoler.html"
-    },
-    {
-      "label": "Kunder",
-      "disabled": true
-    },
-    {
-      "label": "EuroBonus",
-      "href": "eurobonus.html"
-    },
-    {
-      "label": "Scandic Bonusnetter",
-      "href": "scandic-poeng.html"
-    },
-    {
-      "label": "Dokumenter",
-      "disabled": true
     }
   ],
   "farger": {

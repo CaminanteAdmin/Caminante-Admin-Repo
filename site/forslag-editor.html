@@ -1759,6 +1759,13 @@ function renderKalkyleInfo(){
   // Pkt 10: knappen øverst til høyre er navigasjonen begge veier - samme
   // plass og stil som «Gå til gruppetilbud →» i kalkyle-editoren.
   const knapp = el("btnKalkyle");
+  // Firma uten priskalkulator (FIRMA.moduler.kalkyle = false): ingen kalkylekobling i tilbudet.
+  if(!FIRMA.moduler.kalkyle){
+    knapp.style.display = "none";
+    info.innerHTML = "";
+    drift.style.display = "none";
+    return;
+  }
   knapp.style.display = "";
   knapp.textContent = f.kalkyle_id ? "← Gå til priskalkyle" : "Opprett priskalkyle";
   knapp.title = f.kalkyle_id ? `Åpner priskalkylen dette ${FIRMA.tekst.tilbudet} er koblet til` : `Oppretter en ny priskalkyle koblet til dette ${FIRMA.tekst.tilbudet}`;

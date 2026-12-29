@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Personer – Caminante Admin</title>
+<title>Personer – {{adminNavn}}</title>
 <script src="shared/firma.js"></script>
 <script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
@@ -17,7 +17,7 @@
      i Påmeldingstur-editoren (Om reisen) - ikke her.
 
      Registeret er FORELØPIG HELT INTERNT: ingen anonym lesetilgang på noen
-     av tabellene. Telefon og e-post er operative felt for Caminante og skal
+     av tabellene. Telefon og e-post er operative felt for firmaet og skal
      aldri vises utenfor Admin.
 
      Samme mønster som reisemaal.html/hoteller.html: liste + profilpanel,
@@ -163,7 +163,7 @@
 <body>
 
 <div class="topbar">
-  <a class="brand" href="index.html"><span class="company">Caminante Admin</span><span class="tool-name">Personer</span></a>
+  <a class="brand" href="index.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name">Personer</span></a>
   <div class="user-area">
     <span id="userName"></span>
     <button class="logout-btn" id="logoutBtn">Logg ut</button>
@@ -416,7 +416,7 @@ function renderProfile(id){
 
     <div class="section">
       <h3>3. Kontakt <span class="intern-merke">Internt</span></h3>
-      <div class="upload-hint">Kun for Caminante. Vises aldri utenfor Admin.</div>
+      <div class="upload-hint">Kun for ${FIRMA.tekst.merke}. Vises aldri utenfor Admin.</div>
       <div class="fact-grid">
         <label>Telefon</label><input id="f-phone" value="${escapeHtml(p.phone)}" placeholder="F.eks. +47 …">
         <label>E-post</label><input id="f-email" value="${escapeHtml(p.email)}" type="email">

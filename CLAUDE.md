@@ -50,8 +50,13 @@ mot **produksjonsdatabasen** - bruk forslag og kalkyler som kan ofres.
 ## Felles kode med Caminante Admin / OK Admin (fra 28.12.2026)
 Caminante Admin og OK Admin bruker samme kode. Det eneste som skal være forskjellig i `site/` er
 `site/shared/firma.js` (navn, tekster, farger, logo, selskapsinfo, meny, moduler, Supabase- og R2-adresser).
-I tillegg er `wrangler.jsonc` og `package.json` forskjellige, og Caminante har egne sider for modulene
-OK ikke har (påmeldingsturer, påmeldinger, personer, skoler, neste samtale m.m.).
+I tillegg er `wrangler.jsonc` og `package.json` forskjellige.
+
+Caminante skal bare ha modulene OK bruker og vedlikeholder (besluttet 29.12.2026), så Jan Tore kan teste
+og melde feil på det OK faktisk bruker. Påmeldingsturer, bibelcamper, påmeldinger, skoleoversikt, neste samtale og
+priskalkulator er fjernet fra Caminante (`FIRMA.moduler.kalkyle = false` skjuler kalkylekoblingen i tilbudet), og det samme er EuroBonus og Scandic Bonusnetter (dataene ligger fortsatt
+i databasen). Caminante har ingen egen oversiktsside: `FIRMA.startside` er `forslag.html`, og
+`index.html` sender videre dit (se `firma-oppsett.js`).
 
 - Ny side: legg `<script src="shared/firma.js"></script>` og `<script src="shared/firma-oppsett.js"></script>`
   rett etter `<title>`. Tilbuds- og kalkylesidene har `<meta name="firma-side" content="blaa">` foran,

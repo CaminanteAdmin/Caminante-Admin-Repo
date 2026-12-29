@@ -25,6 +25,13 @@
   // baker skriptene inn i siden, og da forsvinner attributtene på taggen.
   const meta = document.querySelector('meta[name="firma-side"]');
   const side = meta ? meta.getAttribute("content") : "";
+
+  // Firma uten egen oversiktsside (Caminante: Gruppetilbud er startsiden).
+  // Gjelder også innlogging og «/», som begge lander på index.html.
+  if(side === "oversikt" && F.startside && F.startside !== "index.html"){
+    location.replace(F.startside + location.search);
+    return;
+  }
   // Sidene med egne blåtoner (tilbud og kalkyler) har data-side="blaa".
   // (--accent fra style.css er med overalt; på sider uten style.css har den ingen virkning.)
   const vars = side === "print" ? F.pdf.farger
