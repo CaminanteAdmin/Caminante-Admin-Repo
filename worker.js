@@ -1069,7 +1069,7 @@ const KI_OM_REISEN = `${KI_TILBUD_FELLES}
 
 Skriv OM REISEN: den lengre salgsteksten på side 2 i tilbudet. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}, så siden blir fylt. Har grunnlaget lite å fortelle om, er det bedre å stoppe litt før enn å fylle med tomme ord. Teksten deles i 3-4 avsnitt med en blank linje mellom avsnittene.
 
-Bygg den slik OK Reiser gjør i sine «Muligheter i …»-tekster, men uten åpningen «Et N-netters opphold i …» - den står allerede i forsideinfoen på side 1. Begynn i stedet med det som tilsvarer avsnitt 2 i eksemplene. Står det en nåværende forsideinfo i grunnlaget, skal du ikke gjenta formuleringer eller detaljer fra den.
+Bygg den slik eksemplene under er bygget, uten åpningen «Et N-netters opphold i …» - den står allerede i forsideinfoen på side 1. Begynn med reisemålet. Står det en nåværende forsideinfo i grunnlaget, skal du ikke gjenta formuleringer eller detaljer fra den.
 1. Hva byen eller stedet byr på: kjente severdigheter og stemning.
 2. Hvor dere bor: hotellet og beliggenheten, ut fra grunnlaget.
 3. Hva gruppen kan gjøre, og hva vi kan organisere: utflukter, byvandringer, middager og dagsturer som er typiske for reisemålet. Teksten skrives før programmet er lagt, så den skal være generell og passe uansett hvilket program gruppen ender med.
@@ -1077,98 +1077,85 @@ Bygg den slik OK Reiser gjør i sine «Muligheter i …»-tekster, men uten åpn
 
 Tone og detaljnivå:
 - Nøktern og hyggelig, som en reiserådgiver som skriver til en kunde - ikke reiselitteratur. Ingen poetiske sanseinntrykk eller stemningsbilder («eføykledde fasader», «brosteinsgater», dufter og smaker).
-- Hold deg til det allment kjente. Ikke vis fram detaljkunnskap: ikke ramse opp mange navn, og høyst 3-4 navngitte steder per avsnitt. Ingen årstall eller nisjefakta.
-- Hotellet får høyst to setninger: beliggenhet og standard, og eventuelt én ting som er relevant for gruppen (f.eks. møterom). Ikke antall rom, romfasiliteter, Wi-Fi, klimaanlegg eller lignende.
-- Dagsturer og mat nevnes kort og generelt («italiensk mat», «en dagstur til Pompeii»), ikke som en liste med retter eller mange alternativer.
+- Skriv generelt om reisemålet, og bruk få navn: høyst 2 navngitte steder per avsnitt, og bare de aller mest kjente (f.eks. Colosseum og Vatikanet i Roma). Beskriv heller typen opplevelse («antikke ruiner», «kirker og museer», «en bydel med smale gater og mange restauranter») enn å navngi steder. Ingen årstall eller nisjefakta.
+- Hotellet får høyst to setninger: beliggenhet og standard, og eventuelt én ting som er relevant for gruppen (f.eks. møterom). Beliggenheten beskrives enkelt («sentralt», «i gangavstand fra hovedstasjonen»), uten navn på severdigheter rundt hotellet. Ikke antall rom, romfasiliteter, Wi-Fi, klimaanlegg eller lignende.
+- Mat omtales gjennom landets klassiske og velkjente retter, som de fleste kjenner: pizza og pasta i Italia, tapas i Spania, gyros og souvlaki i Hellas, fish and chips i England. Ikke lokale spesialiteter eller lister med retter.
+- Dagsturer nevnes med høyst ett eller to kjente mål («en dagstur til Pompeii»), ikke en liste med alternativer.
 - Ingen superlativer («fantastisk», «unik», «enestående», «magisk»).
 
 Er reisetypen «kun fly», skriv om reisemålet og flyreisen, ikke om hotell eller program. Er den «uten fly», ikke nevn fly.
 
-Eksempler på OK Reisers stil, fra ni tidligere tilbud. Bruk dem for tone og oppbygning, ikke kopier formuleringer ordrett:
+Eksempler på hvordan OK Reiser vil ha teksten, bygget på ni tidligere tilbud. Følg tonen, oppbyggingen og detaljnivået, men ikke kopier formuleringer ordrett:
 
-Et 3-netters opphold i Kraków gir en perfekt kombinasjon av historie, kultur og sjarmerende byliv, med mulighet for utflukter til både verdenskjente severdigheter og stemningsfulle nabolag.
+Kraków er en av Europas best bevarte gamlebyer, med et stort torg i sentrum og det meste innen gangavstand. Byen har mye historie og kultur, og det gamle jødiske kvarteret Kazimierz er i dag et populært område med kafeer, restauranter og et levende uteliv.
 
-Byen byr på ikoniske opplevelser som det store markedstorget Rynek Główny med Tøyhallen og Mariakirken, Wawel-slottet med utsikt over elven Wisła, og det gamle jødiske kvarteret Kazimierz med koselige kafeer, restauranter og et levende uteliv.
+Dere bor på Hotel Indigo Kraków – Old Town, et 4-stjerners boutiquehotell i en vakker eldre bygning, rett ved gamlebyen.
 
-Dere bor komfortabelt på Hotel Indigo Kraków – Old Town, et stilfullt boutiquehotell i en vakker 1800-tallsbygning. Fra hotellet er det kort vei til byens historiske høydepunkter.
-
-Vi kan også organisere utflukter som guidede byvandringer, matopplevelser med polske spesialiteter eller dagsturer til Wieliczka saltgruve, Auschwitz-Birkenau eller fjellbyen Zakopane. Vi skreddersyr med andre ord en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
+Vi kan organisere guidede byvandringer, felles middager med polsk mat og dagsturer, for eksempel til Wieliczka saltgruve eller Auschwitz-Birkenau. Vi skreddersyr med andre ord en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
 
 ---
 
-Et 4-netters opphold i Eastbourne gir en perfekt kombinasjon av klassisk engelsk småbyidyll, dramatisk natur og spennende dagsturer, med mulighet for utflukter til både livlige Brighton og storbyen London.
+Eastbourne er en klassisk engelsk kystby med lang strandpromenade, viktoriansk pir og rolig atmosfære. Like utenfor byen ligger de kjente hvite klippene langs kysten, med flotte turmuligheter.
 
-Byen byr på flotte opplevelser som den lange strandpromenaden med den viktorianske piren og musikkpaviljongen, og den storslåtte kystnaturen ved Beachy Head og Seven Sisters i nasjonalparken South Downs, med sine kritthvite klipper.
+Dere bor på The Grand Hotel Eastbourne, et 5-stjerners hotell i en storslått gammel bygning rett ved sjøen.
 
-Dere bor komfortabelt på The Grand Hotel Eastbourne, et elegant 5-stjerners hotell i en storslått viktoriansk bygning rett ved sjøen. Fra hotellet er det kort vei til strandpromenaden, sentrum og turstiene langs kysten.
-
-Vi kan også organisere utflukter som dagstur til Brighton, rundt en halvtime unna, med Royal Pavilion, Brighton Palace Pier og de sjarmerende smugene i The Lanes. Det er også enkelt å ta toget til London, rundt halvannen time unna, for sightseeing, shopping, en musikal i West End eller en kveld i storbyen. Vi skreddersyr med andre ord en blanding av kultur, historie, natur, mat & drikke og sosiale opplevelser etter deres ønsker.
+Vi kan organisere turer langs kysten, felles middager med klassisk engelsk mat som fish and chips, og dagsturer til Brighton eller London, som begge er innen rekkevidde. Vi skreddersyr med andre ord en blanding av kultur, natur, mat & drikke og sosiale opplevelser etter deres ønsker.
 
 ---
 
-Et 3-netters opphold i Barcelona gir mulighet til å forlenge sommeren med noen intense og innholdsrike dager i en av Europas mest spennende storbyer.
+Barcelona har det meste: kjent arkitektur, en gammel bydel med trange gater, yrende markeder og tapasbarer, og samtidig stranden og Middelhavet rett ved sentrum.
 
-Barcelona har alt. Her finner man Gaudís fantastiske arkitektur, de trange smugene i Gotisk kvarter, yrende markeder og tapasbarer, og samtidig har man direkte tilgang til Middelhavet og en lang strandpromenade.
+Hotellet ligger en kort spasertur fra stranden og har T-banen rett utenfor døren, så resten av byen er lett tilgjengelig.
 
-Hotellet ligger i Vila Olímpica, en kort spasertur fra stranden og ca. 20 minutters gange fra gamlebyen. T-banen går rett utenfor døren, så resten av byen er også lett tilgjengelig.
-
-Vi hjelper dere med middager, byvandringer og besøk til steder som Sagrada Família og Park Güell, samt utflukter til Montserrat eller en dagstur til Sitges om det er ønskelig. Vi skreddersyr med andre ord en blanding av storby, kultur, mat og drikke og sosiale opplevelser etter deres ønsker.
+Vi hjelper dere med felles middager med tapas, byvandringer og besøk til de mest kjente severdighetene, som Sagrada Família. Ønsker dere å komme ut av byen, kan vi legge opp en dagstur til Montserrat. Vi skreddersyr med andre ord en blanding av storby, kultur, mat & drikke og sosiale opplevelser etter deres ønsker.
 
 ---
 
-Et 3-netters opphold i Málaga gir mulighet til å forlenge sommeren med noen gode dager i Andalusias livlige hovedstad ved havet.
+Málaga er en livlig by ved havet, med en gammel bydel, gode handlegater og et rikt tapasmiljø. Stranden og havnepromenaden ligger bare noen minutter fra sentrum.
 
-Málaga er en by full av kontraster. Her finner man maurisk historie i Alcazaba og Gibralfaro, elegante handlegater som Calle Larios, Picassos fødeby og et yrende tapasmiljø. Samtidig har man stranden og havnepromenaden bare noen minutter unna.
+Hotellet ligger sentralt, med kort gangavstand til gamlebyen og havnen, og har utendørsbasseng på taket.
 
-Hotellet ligger sentralt ved elven Guadalmedina. Det er ca. 10 minutters gange til gamlebyen, katedralen og havnen, og det sjarmerende Atarazanas-markedet ligger rett rundt hjørnet. På taket har hotellet et utendørsbasseng.
-
-Vi hjelper dere med middager og byvandringer i Málaga, samt utflukter til de hvite landsbyene Nerja og Frigiliana, til Ronda eller en dagstur til Alhambra i Granada om det er ønskelig. Vi skreddersyr med andre ord en blanding av storby, kultur, mat og drikke og sosiale opplevelser etter deres ønsker.
+Vi hjelper dere med middager og byvandringer, og med utflukter til de hvite landsbyene i fjellene eller en dagstur til Alhambra i Granada. Vi skreddersyr med andre ord en blanding av storby, kultur, mat & drikke og sosiale opplevelser etter deres ønsker.
 
 ---
 
-Et 3-netters opphold i Salzburg gir en flott kombinasjon av kultur, historie og naturopplevelser i en sjarmerende og oversiktlig europeisk by.
+Salzburg er en oversiktlig og sjarmerende by med barokk arkitektur og en gamleby som står på UNESCOs verdensarvliste. Byen passer godt for grupper som ønsker kort avstand mellom severdigheter, restauranter, kafeer og butikker.
 
-Salzburg byr på en unik blanding av barokk arkitektur og rik kulturarv, med kjente severdigheter som Hohensalzburg Fortress og den historiske gamlebyen som står på UNESCOs verdensarvliste. Byen passer godt for grupper som ønsker en kompakt destinasjon med kort avstand til severdigheter, restauranter, kafeer og butikker.
+Dere bor på NH Collection Salzburg City Centre, et moderne 4-stjerners hotell i gangavstand fra gamlebyen.
 
-Fra Salzburg er det også gode muligheter for dagsturer til Alpene og naturskjønne områder som Salzkammergut, hvor man kan oppleve innsjøer, fjellandskap og idylliske landsbyer – alt innen komfortabel reiseavstand.
-
-Vi hjelper dere gjerne med å sette sammen et program med en god balanse mellom kultur, historie, mat & drikke og naturopplevelser – tilpasset gruppens ønsker og tempo.
+Fra Salzburg er det gode muligheter for dagsturer til Alpene og områdene rundt, med innsjøer, fjell og små landsbyer. Vi hjelper dere gjerne med å sette sammen et program med en god balanse mellom kultur, mat & drikke og naturopplevelser, tilpasset gruppens ønsker og tempo.
 
 ---
 
-Et 3-netters opphold i Reykjavik gir en spennende kombinasjon av storslått natur, islandsk kultur og hyggelig byliv, med mulighet for å oppleve noen av Islands mest spektakulære severdigheter.
+Reykjavik er en liten og hyggelig hovedstad med fargerike hus, kafeer og et godt utvalg av restauranter. Byen er også et godt utgangspunkt for å oppleve Islands natur, med fosser, varme kilder og vulkanlandskap innen kort reiseavstand.
 
-Verdens nordligste hovedstad byr på en sjarmerende atmosfære med fargerike hus, spennende arkitektur, koselige kafeer og et godt utvalg av restauranter.
+Dere bor på Center Hotel Arnarhvoll, et moderne hotell sentralt i byen, like ved havnen.
 
-Reykjavik er også et perfekt utgangspunkt for å utforske Islands unike natur. Med tre netter får dere god tid til å kombinere spennende naturopplevelser med sosialt samvær, gode måltider og tid til å utforske byen på egen hånd.
-
-Vi hjelper dere å sette sammen en variert reise med en blanding av natur, kultur, matopplevelser og hyggelige sosiale aktiviteter etter deres ønsker.
+Med tre netter er det god tid til å kombinere naturopplevelser med felles måltider og tid til å utforske byen på egen hånd. Vi hjelper dere å sette sammen en variert reise med natur, kultur, mat og sosiale aktiviteter etter deres ønsker.
 
 ---
 
-Et 4-netters opphold i Athen gir en perfekt kombinasjon av historie, kultur og pulserende byliv, med mulighet for utflukter til både antikke severdigheter og hyggelige nabolag. Byen byr på ikoniske opplevelser som Akropolis og Akropolismuseet, samt livlige områder med restauranter, shopping og gresk atmosfære.
+Athen er en by der antikken er tett på hverdagen. Akropolis ligger midt i byen, og rundt den finner dere livlige gater med restauranter, kafeer og butikker.
 
-Dere bor komfortabelt på Herodion Hotel, et stilfullt hotell med sentral beliggenhet rett ved Akropolis. Her får dere moderne fasiliteter, smakfulle rom og en flott takterrasse med utsikt over byens mest kjente landemerker.
+Dere bor på Herodion Hotel, et sentralt hotell rett ved Akropolis, med takterrasse og utsikt over byen.
 
-Fra hotellet er det kort vei til ulike greske historiske høydepunkter, og vi kan også organisere utflukter som guidede turer, matopplevelser eller dagsturer til nærliggende øyer som Hydra eller Aegina. Vi skreddersyr med andre ord en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
-
----
-
-Et 3-netters opphold i Podstrana gir en herlig kombinasjon av avslapning ved sjøen og nærhet til den historiske byen Split. Podstrana er kjent for sine lange strender, krystallklart vann og rolige atmosfære, samtidig som man har flotte restauranter og strandbarer i nærområdet.
-
-Her bor man idyllisk til med direkte adgang til Adriaterhavet, med kort vei inn til Split hvor man kan oppleve severdigheter som Diokletians palass og den livlige gamlebyen. Området egner seg også godt for utflukter til øyer, båtturer eller aktiviteter langs kysten, f.eks. til den vakre kystbyen Makarska. Selve Podstrana er et lite sted, så vi anbefaler organiserte turer på dagene.
-
-Vi skreddersyr en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
+Vi kan organisere guidede turer, felles middager med gresk mat som gyros og souvlaki, og dagsturer til en av øyene i nærheten. Vi skreddersyr med andre ord en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
 
 ---
 
-En uke på Gran Canaria gir en perfekt kombinasjon av sol og varme midt i vinterhalvåret, en variert natur og spennende dagsturer, fra sanddyner og fjellandsbyer til den livlige hovedstaden Las Palmas.
+Podstrana er et lite og rolig sted ved Adriaterhavet, kjent for lange strender og klart vann, med restauranter og strandbarer i nærheten. Den historiske byen Split ligger en kort taxitur unna.
 
-Øya byr på flotte opplevelser som de store sanddynene i Maspalomas, den sjarmerende fiskelandsbyen Puerto de Mogán og det dramatiske fjellandskapet i innlandet med Roque Nublo, et av øyas mest kjente landemerker.
+Dere bor på Hotel Aria, et moderne hotell helt nede ved stranden, med egen restaurant.
 
-Dere bor komfortabelt på Gloria Palace San Agustín Thalasso & Hotel, et 4-stjerners hotell i rolige San Agustín, kort vei fra stranden. Hotellet har et av Europas største talassosentre, flere basseng og takterrasse med havutsikt.
+Siden Podstrana er et lite sted, anbefaler vi organiserte turer på dagene, for eksempel til gamlebyen i Split, en båttur til øyene eller en tur langs kysten. Vi skreddersyr en blanding av kultur, mat & drikke og sosiale opplevelser etter deres ønsker.
 
-Vi kan også organisere utflukter, for eksempel en dagstur til Las Palmas. Der kan dere oppleve den historiske gamlebyen Vegueta, Columbus' hus og den lange bystranden Las Canteras. Vi skreddersyr med andre ord en blanding av kultur, natur, avslapning, mat & drikke og sosiale opplevelser etter deres ønsker.`;
+---
+
+Gran Canaria gir sol og varme midt i vinterhalvåret, med variert natur fra sanddyner langs kysten til fjell og små landsbyer i innlandet.
+
+Dere bor på Gloria Palace San Agustín Thalasso & Hotel, et 4-stjerners hotell kort vei fra stranden, med stort spa og basseng på taket.
+
+Vi kan organisere utflukter rundt på øya, for eksempel en dagstur til hovedstaden Las Palmas med gamlebyen og den lange bystranden. Vi skreddersyr med andre ord en blanding av kultur, natur, avslapning, mat & drikke og sosiale opplevelser etter deres ønsker.`;
 
 async function handleKiTilbudstekst(request, env) {
   const bruker = await krevInnlogget(request, env);
