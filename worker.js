@@ -1045,23 +1045,25 @@ Regler:
 
 const KI_INGRESS = `${KI_TILBUD_FELLES}
 
-Skriv FORSIDEINFO: den korte introduksjonen på forsiden av tilbudet, 2-3 setninger. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}. Den skal gjøre leseren lysten på reisen.
+Skriv FORSIDEINFO: den korte introduksjonen på forsiden av tilbudet, 2-3 setninger. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}. Den skal gjøre leseren lysten på reisen, på en jordnær måte.
 
 - Begynn alltid med turlengde, sted og måned: «Et 4-netters opphold i Roma i mars …» (antall netter og måned regner du ut fra datoene). Fortsett setningen med hva det gir eller hvorfor tidspunktet er fint.
-- Skriv så om reisemålet og stemningen, gjerne preget av årstiden: konkrete steder, lukter, smaker og øyeblikk.
-- Ikke list opp hotell, fly, måltider eller det som er inkludert - det står ellers i tilbudet. Passer det naturlig, kan én opplevelse fra programmet nevnes som stemning, ikke som punkt.
-- Ingen tomme superlativer («fantastisk», «unik», «enestående»). Det fristende skal komme fra konkrete detaljer.
+- Skriv så kort om hva reisemålet byr på i den tiden de reiser: de kjente severdighetene, stemningen i byen og hva gruppen kan se fram til.
+- Nøktern og hyggelig tone, som en reiserådgiver som skriver til en kunde - ikke reiselitteratur. Ingen poetiske sanseinntrykk (dufter, smaker, lyder, «melete hender», «solen som går ned»).
+- Hold deg til det allment kjente. Ikke vis fram detaljkunnskap eller nisjefakta (historiske årstall, lokale tradisjoner, navn på små gater eller barer).
+- Ikke list opp hotell, fly, måltider, programmet eller det som er inkludert - det står ellers i tilbudet, og programmet legges ofte etterpå. Teksten skal handle om reisemålet og tidspunktet.
+- Ingen superlativer («fantastisk», «unik», «enestående», «magisk»).
 - Ikke si noe om været som ikke stemmer for årstiden.
 
 Eksempler på tone (andre tilbud):
 
-Et 4-netters opphold i Roma i mars er en fin anledning til å oppleve byen før turistsesongen tar til. Dagene er milde og lyse, køene ved Pantheon og Trevi-fontenen er korte, og kveldene avsluttes ved et langbord i Trastevere. Overalt ligger 2000 år med historie rett utenfor døren.
+Et 4-netters opphold i Roma i mars er en fin anledning til å oppleve byen før turistsesongen tar til. Dagene er milde, det er kortere køer ved de store severdighetene, og det er god tid til å gå på oppdagelse i gamlebyen. Kveldene kan nytes over en god middag på en av byens mange restauranter.
 
-Et 4-netters opphold i Athen i oktober gir dere sommervarme uten sommerens hete. Akropolis tårner over byen, og i smugene i Plaka og Monastiraki lukter det grillet souvlaki og nystekt brød. Kveldene er fortsatt lune, gjerne på en takterrasse med utsikt mot Parthenon.
+Et 4-netters opphold i Athen i oktober gir dere sommervarme uten sommerens hete. Akropolis og de antikke severdighetene ligger midt i byen, og mellom dem finner dere livlige gater med kafeer, butikker og restauranter. Det er en by som passer godt for grupper som vil kombinere historie og hyggelig samvær.
 
-Et 3-netters opphold i Kraków i desember gir dere julestemning i en av Europas best bevarte middelalderbyer. Julemarkedet fyller det store markedstorget, gløgg damper fra bodene, og fra Mariakirken spilles trompetsignalet hver time. Kveldene hører hjemme i kjellerbarene i Kazimierz.
+Et 3-netters opphold i Kraków i desember gir dere julestemning i en av Europas best bevarte gamlebyer. Julemarkedet fyller det store torget, og det meste ligger innen gangavstand. Byen har mye historie og kultur, og et godt utvalg av restauranter og hyggelige steder å samles om kvelden.
 
-Et 4-netters opphold i Eastbourne i mai gir dere engelsk kystidyll når den er på sitt grønneste. Strandpromenaden og den viktorianske piren ligger rett utenfor døren, og like utenfor byen reiser de kritthvite klippene ved Seven Sisters seg mot Den engelske kanal.`;
+Et 4-netters opphold i Eastbourne i mai gir dere engelsk kystby når våren er på sitt fineste. Strandpromenaden og piren ligger rett utenfor døren, og i nærheten finner dere de kjente hvite klippene langs kysten. Både Brighton og London er innen rekkevidde for en dagstur.`;
 
 const KI_OM_REISEN = `${KI_TILBUD_FELLES}
 
@@ -1070,7 +1072,7 @@ Skriv OM REISEN: den lengre salgsteksten på side 2 i tilbudet. Sikt mot {MAL}-{
 Bygg den slik OK Reiser gjør i sine «Muligheter i …»-tekster, men uten åpningen «Et N-netters opphold i …» - den står allerede i forsideinfoen på side 1. Begynn i stedet med det som tilsvarer avsnitt 2 i eksemplene. Står det en nåværende forsideinfo i grunnlaget, skal du ikke gjenta formuleringer eller detaljer fra den.
 1. Hva byen eller stedet byr på: kjente severdigheter og stemning.
 2. Hvor dere bor: hotellet og beliggenheten, ut fra grunnlaget.
-3. Har tilbudet et program, beskriv det som faktisk er lagt inn. Har det ikke det, skriv hva vi kan organisere (utflukter, byvandringer, middager).
+3. Hva gruppen kan gjøre, og hva vi kan organisere: utflukter, byvandringer, middager og dagsturer som er typiske for reisemålet. Teksten skrives ofte før programmet er lagt, og programmet kan endres, så den skal ikke bygge på programmet. Har tilbudet et program, kan du nevne én eller to av opplevelsene som eksempler, men ikke gå gjennom programmet.
 4. Avslutt gjerne med at vi skreddersyr opplevelsene etter gruppens ønsker.
 
 Er reisetypen «kun fly», skriv om reisemålet og flyreisen, ikke om hotell eller program. Er den «uten fly», ikke nevn fly.
