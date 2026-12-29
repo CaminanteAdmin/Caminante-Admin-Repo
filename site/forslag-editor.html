@@ -51,7 +51,7 @@
   .sticky-topp{ position:sticky; top:0; z-index:5; background:var(--surface-1); }
   .editor-header .left{ flex:1 1 320px; min-width:260px; }
   .editor-header .nr{ font-size:11.5px; color:var(--ink-muted); font-variant-numeric:tabular-nums; }
-  .editor-header input#f-tittel{
+  .editor-header #f-tittel{
     font-size:19px;
     font-weight:650;
     border:none;
@@ -61,7 +61,7 @@
     color:var(--ink-primary);
     font-family:inherit;
   }
-  .editor-header input#f-tittel:focus{ outline:1px solid var(--hairline); border-radius:4px; }
+  .editor-header #f-tittel{ min-height:1.3em; }
   .editor-header .right{
     display:flex;
     flex-wrap:wrap;
@@ -570,6 +570,9 @@
      stedet for det vanlige 880px-taket alle andre faner har) - det var mye
      ledig plass til høyre i 50/50-oppsettet ved normal skjermbredde. */
   .tab-panel[data-tab="presentasjon"]{ max-width:none; }
+  .pres-tittel{ display:block; width:calc(666px + 26px); max-width:100%; font:inherit; font-size:15px; padding:8px 10px;
+    border:1px solid var(--hairline); border-radius:6px; background:var(--surface-1); color:var(--ink-primary); }
+  .pres-tittel:focus{ outline:none; border-color:var(--blue); }
   /* Pkt 15 (16.09.2026): Presentasjon er en vertikal, fullbredde
      arbeidsflate - Høydepunkter øverst, så Forsideinfo, Om reisen og
      Reiseforslag-tekstene. De to store tekstfeltene har PDF-ens egen
@@ -906,7 +909,8 @@
   <div class="editor-header">
     <div class="left">
       <div class="nr" id="f-nr"></div>
-      <input type="text" id="f-tittel" placeholder="Tittel på {{tilbudet}}" data-f>
+      <!-- 29.12.2026: «Kunde – reisemål», regnes ut (lagres i forslag.tittel). -->
+      <div id="f-tittel"></div>
       <div class="kalkyle-info" id="kalkyleInfo"></div>
       <div class="kalkyle-drift" id="kalkyleDrift" style="display:none;">
         <span data-f>Kalkylen er endret siden {{tilbudet}} ble opprettet.</span>
@@ -1026,11 +1030,6 @@
                 <input type="text" id="presReisemaalSok" placeholder="Søk reisemål…" autocomplete="off">
                 <div class="pres-reisemaal-dropdown" id="presReisemaalDropdown" style="display:none; position:absolute; z-index:6; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--card-border); border-radius:6px; max-height:240px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
               </div>
-            </div>
-            <!-- Pkt 1: Tittel over full bredde. -->
-            <div class="gi-field span-full">
-              <label for="g-destinasjon">Tittel</label>
-              <input type="text" id="g-destinasjon" maxlength="35" placeholder="F.eks. Egypt – i faraoenes fotspor">
             </div>
             <!-- v: label endret fra "Avreisested" til "Avreiseflyplass" - id/felt
                  (g-avreisested / avreisested) uendret, kun visningstekst. -->
@@ -1185,6 +1184,22 @@
        grensesnittet (pkt 12) - feltet er fortsatt forslag.ingress. -->
   <div class="tab-panel" data-tab="presentasjon">
     <div class="pres-stack">
+      <!-- 29.12.2026: Tittel (forslag.destinasjon, overskriften i PDF-en) er
+           flyttet hit fra Reiseinfo - den er presentasjon, ikke reiseinfo. -->
+      <div class="card">
+        <div class="card-title">Tittel</div>
+        <input type="text" id="g-destinasjon" class="pres-tittel pdf-bredde" maxlength="35" placeholder="F.eks. Historiske Roma">
+        <div class="ordteller-rad pdf-bredde-rad">
+          <div class="ordteller">Overskriften i PDF-en. Maks 35 tegn.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Forsideinfo</div>
+        <textarea id="pres-ingress" class="pres-textarea pdf-bredde pres-ingress" placeholder="Kort introduksjon til reisen"></textarea>
+        <div class="ordteller-rad pdf-bredde-rad">
+          <div class="ordteller" id="pres-ingress-teller"></div>
+        </div>
+      </div>
       <!-- Høydepunkter plukkes fra det koblede reisemålets høydepunktbank
            (reisemaal_hoydepunkter). Pkt 13A: banken er en MAL - ved valg
            kopieres tittel og beskrivelse inn i tilbudets egne felt
@@ -1196,13 +1211,6 @@
         <div id="hpBankRad"></div>
         <div class="item-list" id="hoydepunktList"></div>
         <button type="button" class="btn-small-add" id="hpNyttBtn">+ Opprett nytt høydepunkt i banken</button>
-      </div>
-      <div class="card">
-        <div class="card-title">Forsideinfo</div>
-        <textarea id="pres-ingress" class="pres-textarea pdf-bredde pres-ingress" placeholder="Kort introduksjon til reisen"></textarea>
-        <div class="ordteller-rad pdf-bredde-rad">
-          <div class="ordteller" id="pres-ingress-teller"></div>
-        </div>
       </div>
       <div class="card">
         <div class="card-title">Om reisen</div>
@@ -1705,7 +1713,7 @@ function stripMeta(row){
 function renderGrunninfo(){
   const f = state.forslag;
   el("f-nr").textContent = f.forslagsnummer || "";
-  el("f-tittel").value = f.tittel || "";
+  setTimeout(oppdaterEditorNavn, 0);   // etter at kunde og reisemål er fylt inn
   el("f-status").value = f.status || "Utkast";
   el("g-destinasjon").value = f.destinasjon || "";
   el("g-kundetype").value = f.kundetype || FIRMA.standardKundetype;
@@ -3370,7 +3378,7 @@ function oppdaterPdfVarsler(erTilbud){
   // med et tomt felt. De ni eksisterende sakene får den fylt manuelt;
   // om_reisen kopieres bevisst ikke, da ville samme tekst stått to steder.
   if(!(el("pres-ingress").value || "").trim()) varsler.push("Forsideinfo mangler - fylles ut under Presentasjon.");
-  if(pdfTittelForBred) varsler.push(`Tittelen «${pdfTittel()}» er for bred for én linje i PDF-en - kort ned Tittel i Reiseinfo.`);
+  if(pdfTittelForBred) varsler.push(`Tittelen «${pdfTittel()}» er for bred for én linje i PDF-en - kort ned Tittel under Presentasjon.`);
   (state.forslag.inkludert || []).forEach(v=>{
     if(!v) return;
     if(erAutoLinje(v)){
@@ -4581,11 +4589,25 @@ function collectForslagFields(){
   };
 }
 
+// Navnet øverst i editoren (og forslag.tittel, brukt i listen før og i PDF-
+// filnavnet): «Kunde – reisemål». Tittelen i PDF-en er eget felt under
+// Presentasjon (forslag.destinasjon).
+function editorNavn(){
+  const f = state.forslag || {};
+  const kunde = (el("g-kunde-navn").value || "").trim();
+  const r = f.reisemaal_id ? reisemaalOversikt.find(x=>x.id===f.reisemaal_id) : null;
+  const dest = (r && r.navn) || (el("g-destinasjon").value || "").trim();
+  return [kunde, dest].filter(Boolean).join(" – ") || `Nytt ${FIRMA.tekst.tilbud}`;
+}
+function oppdaterEditorNavn(){ const e = el("f-tittel"); if(e) e.textContent = editorNavn(); }
+document.addEventListener("input", oppdaterEditorNavn);
+document.addEventListener("click", ()=> setTimeout(oppdaterEditorNavn, 0));
+
 function collectFieldsFromForm(){
   // Leser inn feltene i DOM-en før lagring (change-events har allerede holdt state
   // oppdatert for de fleste - dette dekker felt som ikke har rukket å "blure" ennå).
   const f = state.forslag;
-  f.tittel = el("f-tittel").value;
+  f.tittel = editorNavn();
   f.status = el("f-status").value;
   f.destinasjon = el("g-destinasjon").value;
   f.kundetype = el("g-kundetype").value;
