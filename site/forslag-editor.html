@@ -4257,7 +4257,10 @@ function wireGridReorder(grid, matchFn){
       const fromKey = e.dataTransfer.getData("text/plain");
       const toKey = card.dataset.clientKey;
       if(!fromKey || fromKey===toKey) return;
-      const bucket = state.bilder.filter(matchFn);
+      // 29.12.2026-RETTELSE: sorter på sortering, slik boksen VISER bildene.
+      // Uten dette brukte flyttingen rekkefølgen i state.bilder (lastet/lagt
+      // til-rekkefølge), og fra andre flytting av hoppet bildene uforutsigbart.
+      const bucket = state.bilder.filter(matchFn).sort((a,b)=>(a.fields.sortering??0)-(b.fields.sortering??0));
       const fromIdx = bucket.findIndex(b=>b.clientKey===fromKey);
       const toIdx = bucket.findIndex(b=>b.clientKey===toKey);
       if(fromIdx<0 || toIdx<0) return;
