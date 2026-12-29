@@ -37,6 +37,7 @@ window.FIRMA = {
     "nesteSamtale": false,
     "hotelbeds": false,
     "bruktAv": false,   // «Har brukt hotellet» (rådgiverne) - unødvendig med én bruker
+    "hoydepunkterPaakrevd": false,   // fire høydepunkter må være valgt før PDF
     "kalkyle": false
   },
   "meny": [

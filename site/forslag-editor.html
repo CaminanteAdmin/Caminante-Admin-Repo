@@ -3786,8 +3786,10 @@ function oppdaterPdfVarsler(erTilbud){
     }
   }
   // 29.12.2026: forsiden har plass til nøyaktig fire høydepunkter (2 eller 3
-  // ser rart ut, flere blir for mye) - fire er obligatorisk.
-  if(state.hoydepunkter.length !== HOYDEPUNKT_ANTALL)
+  // ser rart ut, flere blir for mye) - fire er obligatorisk der
+  // FIRMA.moduler.hoydepunkterPaakrevd er på (OK). Ellers er de valgfrie
+  // (Caminante), med fire som maks.
+  if(FIRMA.moduler.hoydepunkterPaakrevd && state.hoydepunkter.length !== HOYDEPUNKT_ANTALL)
     varsler.push(`Forsiden trenger ${HOYDEPUNKT_ANTALL} høydepunkter - ${FIRMA.tekst.tilbudet} har ${state.hoydepunkter.length}. Velg under Presentasjon.`);
   // 0/2/4-regelen for hotell- og programbilder (06.09.2026), både for
   // Reiseforslag og Tilbud. Eksisterende data med 1 eller 3 bilder endres
