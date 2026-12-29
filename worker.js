@@ -787,12 +787,15 @@ async function handleHotelbedsBilder(request, env) {
   if (!res.ok) return jsonSvar({ error: `Hotelbeds svarte med feil ${res.status}.` }, 502);
   const data = await res.json();
   const h = data.hotel || {};
+  // Stiene kommer med tidsstempel bak («…_001.jpg?20250116110523?…»),
+  // som tas bort. Bildetypen ligger i type.code (GEN, HAB, RES …).
   const bilder = (h.images || [])
-    .filter((b) => typeof b.path === "string" && /^[\w\/.-]+$/.test(b.path))
+    .map((b) => ({ ...b, path: typeof b.path === "string" ? b.path.split("?")[0] : "" }))
+    .filter((b) => /^[\w\/.-]+\.(jpg|jpeg|png)$/i.test(b.path))
     .sort((a, b) => (a.visualOrder ?? a.order ?? 0) - (b.visualOrder ?? b.order ?? 0))
     .map((b) => ({
       path: b.path,
-      type: b.imageTypeCode || "",
+      type: (b.type && b.type.code) || b.imageTypeCode || "",
       rom: b.roomType || b.roomCode || "",
       liten: `${HOTELBEDS_FOTO}/bigger/${b.path}`,
     }));
