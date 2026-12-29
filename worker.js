@@ -944,7 +944,11 @@ async function handleHotelbedsSok(request, env, ctx) {
 const KI_MODELL = "claude-opus-5-6";   // nyeste Opus 29.12.2026 - bytt her ved behov
 const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er voksne grupper: skoler, firma, lag og foreninger.
 
-Skriv 2-3 setninger på norsk bokmål, til sammen høyst 330 tegn. Beskriv:
+Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
+
+Første setning skal alltid begynne slik: «<hotellnavn> er et <antall>-stjerners hotell som ligger …», med hotellnavnet nøyaktig slik det står i grunnlaget og antallet skrevet med tall og bindestrek: «et 2-stjerners», «et 3-stjerners», «et 4-stjerners», «et 5-stjerners». Er antall stjerner ikke oppgitt, skriv «<hotellnavn> er et hotell som ligger …».
+
+Beskriv:
 - hvor hotellet ligger og hva som er i nærheten (det viktigste for en reisende),
 - hotellets standard og stil,
 - det som er relevant for en gruppe (for eksempel restaurant, bar, takterrasse, basseng, møterom).
@@ -953,7 +957,6 @@ Regler:
 - Nøktern og konkret tone. Ingen superlativer eller reklamespråk («fantastisk», «perfekt», «unik», «stilig», «enestående»).
 - Bare fakta som står i grunnlaget. Ikke gjett avstander, antall rom eller fasiliteter.
 - Ikke nevn koronatiltak, rengjøringsprotokoller, priser, rabatter, sjekk-inn-tider eller betalingsmåter.
-- Ikke nevn stjerner (de vises separat), og ikke gjenta hotellnavnet i første ord.
 - Svar bare med selve beskrivelsen, uten overskrift, anførselstegn eller forklaring.`;
 
 function kiGrunnlag(h) {
@@ -993,6 +996,7 @@ async function handleKiHotellbeskrivelse(request, env) {
   const kode = String(body.kode || "");
   const reserve = {
     name: { content: String(body.navn || "").slice(0, 200) },
+    category: { code: /^[1-5]$/.test(String(body.stjerner || "")) ? `${body.stjerner}EST` : "" },
     city: { content: [body.by, body.land].filter(Boolean).join(", ").slice(0, 200) },
     description: { content: String(body.beskrivelse || "").slice(0, 4000) },
   };
@@ -1000,6 +1004,9 @@ async function handleKiHotellbeskrivelse(request, env) {
   if (/^\d{1,9}$/.test(kode) && !hotelbedsMangler(env)) {
     try { h = await hotelbedsDetaljer(request, env, kode); } catch (err) { h = null; }
   }
+  // OKs eget hotellnavn og stjerner går foran Hotelbeds' (beskrivelsen
+  // skal begynne med navnet slik det står i admin).
+  if (h && reserve.name.content) h = { ...h, name: reserve.name, ...(reserve.category.code ? { category: reserve.category } : {}) };
   if (!h) {
     if (!reserve.name.content || !reserve.description.content) return jsonSvar({ error: "Fikk ikke hentet hotellet fra Hotelbeds (kvoten kan være brukt opp for i dag), og hotellet har ingen beskrivelse å ta utgangspunkt i." }, 502);
     h = reserve;
