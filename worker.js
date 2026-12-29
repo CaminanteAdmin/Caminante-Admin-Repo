@@ -948,8 +948,10 @@ Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
 
 Første setning skal alltid begynne slik: «<hotellnavn> er et <antall>-stjerners hotell som ligger …», med hotellnavnet nøyaktig slik det står i grunnlaget og antallet skrevet med tall og bindestrek: «et 2-stjerners», «et 3-stjerners», «et 4-stjerners», «et 5-stjerners». Er antall stjerner ikke oppgitt, skriv «<hotellnavn> er et hotell som ligger …».
 
+Ikke skriv hvilken by eller hvilket land hotellet ligger i - det står allerede i tilbudet. Beskriv i stedet beliggenheten inne i byen: bydel, gate, nærmeste stasjon eller kjente steder i nærheten (for eksempel «som ligger i Via Marsala, rett ved Termini stasjon»).
+
 Beskriv:
-- hvor hotellet ligger og hva som er i nærheten (det viktigste for en reisende),
+- hvor i byen hotellet ligger og hva som er i nærheten (det viktigste for en reisende),
 - hotellets standard og stil,
 - det som er relevant for en gruppe (for eksempel restaurant, bar, takterrasse, basseng, møterom).
 
