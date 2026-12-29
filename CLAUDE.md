@@ -67,3 +67,11 @@ Standardtekstene for nye gruppetilbud redigeres i fanen Standardtekster (tabelle
 - Det som bare finnes hos ett firma, styres med `FIRMA.moduler` (f.eks. `skoler`, `nesteSamtale`).
 - En endring i en felles fil skal tas over i det andre repoet. Ikke legg firmanavn, farger eller nøkler
   direkte i felles filer.
+
+## Nytt i felles kode 29.12.2026 (gjelder også Caminante)
+- **Reisetype** (`forslag.reisetype`): Pakkereise, Kun fly, Uten fly.
+- **Høydepunkter** er valgfrie i Caminante (`FIRMA.moduler.hoydepunkterPaakrevd = false`).
+- **Linjen under prisen** er standardteksten `pris_antall_tekst` («Basert på min. {antall} betalende deltakere»).
+- **Rutekart** mellom utreise og retur i PDF-en; «Tøm programmet» i Program-fanen.
+- Slått av i Caminante: Hotelbeds, Claude (`FIRMA.moduler.ki`, ingen nøkkel i workeren), formalia i PDF-bunnteksten (`FIRMA.moduler.pdfFormalia`) og «Tilbud gitt av» (`FIRMA.moduler.bruktAv`). Caminantes PDF-bunntekst skal ikke endres.
+- RGF-logoen i Caminantes PDF ble lagt inn for visuell test; det er ikke bekreftet at Jan Tores firma er medlem av Reisegarantifondet.
