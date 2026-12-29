@@ -1213,7 +1213,7 @@ async function handleKiTilbudstekst(request, env) {
 // Tekst limt inn fra Travelport/Galileo, eller et skjermbilde (f.eks. KLMs
 // gruppesider), gjøres om til flightene i tilbudet. Claude svarer med JSON.
 // Passasjernavn og bookingreferanser skal ikke med i svaret.
-const KI_FLYRUTE = `Du leser flyruter for reisebyrået OK Reiser (Norge). Du får en reiserute som tekst (ofte fra Travelport/Galileo, med flightnummer, datoer som 14MAR, flyplasskoder og klokkeslett som 0620 eller 620A) eller som et bilde (f.eks. et skjermbilde fra et flyselskaps gruppesider).
+const KI_FLYRUTE = `Du leser flyruter for reisebyrået OK Reiser (Norge). Du får en reiserute som tekst (ofte fra Travelport/Galileo, med flightnummer, datoer som 14MAR, flyplasskoder og klokkeslett som 0620 eller 620A), som et bilde (f.eks. et skjermbilde fra et flyselskaps gruppesider) eller som en PDF.
 
 Hent ut hver flystrekning og svar BARE med JSON, uten forklaring, på denne formen:
 {"segmenter":[{"retning":"utreise","fra":"KRS","til":"AMS","avreise":"2027-03-14T06:20","ankomst":"2027-03-14T07:35","flightnr":"KL1170","selskap":"KLM","bagasje":null}],"merknad":""}
@@ -1235,12 +1235,13 @@ async function handleKiFlyrute(request, env) {
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const tekst = String(body.tekst || "").slice(0, 20000);
-  const bilde = body.bilde && /^image\/(png|jpeg|webp|gif)$/.test(body.bilde.type || "") && typeof body.bilde.data === "string" ? body.bilde : null;
+  // «bilde» kan også være en PDF (application/pdf), som sendes som dokument.
+  const bilde = body.bilde && /^(image\/(png|jpeg|webp|gif)|application\/pdf)$/.test(body.bilde.type || "") && typeof body.bilde.data === "string" ? body.bilde : null;
   if (!tekst.trim() && !bilde) return jsonSvar({ error: "Lim inn en reiserute eller et bilde." }, 400);
   if (bilde && bilde.data.length > 7000000) return jsonSvar({ error: "Bildet er for stort." }, 400);
   const grunnlag = String(body.grunnlag || "").slice(0, 2000);
   const innhold = [];
-  if (bilde) innhold.push({ type: "image", source: { type: "base64", media_type: bilde.type, data: bilde.data } });
+  if (bilde) innhold.push({ type: bilde.type === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: bilde.type, data: bilde.data } });
   innhold.push({ type: "text", text: `Dagens dato: ${new Date().toISOString().slice(0, 10)}\n${grunnlag}\n\nReiserute:\n${tekst || "(se bildet)"}` });
   let res;
   try {
