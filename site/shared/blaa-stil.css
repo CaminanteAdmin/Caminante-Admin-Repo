@@ -5,7 +5,7 @@
    Sidene har <meta name="firma-side" content="blaa">, så --blue og
    --blue-dark kommer fra shared/firma.js (firmaets farger). */
 /* --card-bg og --card-border kommer fra shared/firma.js */
-body{ background:var(--surface-1); }
+body{ background:var(--side-bg, var(--surface-1)); }
 
 .main{ padding:20px 24px 32px; }
 .list-panel{
