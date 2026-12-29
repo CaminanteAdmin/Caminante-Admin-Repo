@@ -948,7 +948,7 @@ async function handleHotelbedsSok(request, env, ctx) {
 // Hotelbeds' innhold, med Claude (Anthropic API). Nøkkelen ligger som
 // hemmelighet (ANTHROPIC_API_KEY). Bare hotellinformasjon sendes - ingen
 // kundedata. Rådgiveren leser alltid gjennom før bruk.
-const KI_MODELL = "claude-opus-5-6";   // nyeste Opus 29.12.2026 - bytt her ved behov
+const KI_MODELL = "claude-fable-5-2";   // TEST 29.12.2026: Fable 5.2 (Opus 5.6 = "claude-opus-5-6") - bytt her ved behov
 const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er voksne grupper: skoler, firma, lag og foreninger.
 
 Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
