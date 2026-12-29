@@ -2803,7 +2803,7 @@ async function velgHotelbedsInn(item, treff, rm, dest){
   try{ data = await hbDetaljer(treff.kode); }
   catch(err){ modal.innerHTML = `<p class="hb-modal-info">${escapeHtml(err.message)}</p><p><button type="button" class="hb-knapp">Lukk</button></p>`; modal.querySelector("button").onclick = lukk; return; }
   const foreslatt = hbForeslatteBilder(data.bilder, HOTELL_BILDER_MAKS);
-  modal.innerHTML = `<p class="hb-modal-info">Hotellet legges i hotelloversikten med stjerner, beskrivelse og bildene du velger. De ${HOTELL_BILDER_MAKS} første brukes i tilbudet; resten ligger i hotellets bildebank. Alt kan endres etterpå.</p>`;
+  modal.innerHTML = `<p class="hb-modal-info">Hotellet legges i hotelloversikten med stjerner, beskrivelse og bildene du velger. De ${HOTELL_BILDER_MAKS} beste er valgt på forhånd og brukes i tilbudet; resten ligger i hotellets bildebank. Alt kan endres etterpå.</p>`;
   modal.appendChild(hbBildeVelger({ ...data, navn: treff.navn }, {
     maks: 20, forhandsvalgt: foreslatt, brukTekst: "Opprett hotellet med", avbrytTekst: "Avbryt",
     onAvbryt: lukk,
@@ -4847,7 +4847,7 @@ const REISEMAAL_GALLERI_MAKS = 6;
 // (ingen bilder er også lov). 29.12.2026: maks 4 per hotell (var 5). Ett
 // bilde, eller flere enn maks, varsles - aldri kappet.
 const HOTELL_BILDER_MIN = 2;
-const HOTELL_BILDER_MAKS = 4;
+const HOTELL_BILDER_MAKS = 10;   // 29.12.2026: mosaikk med 1-10 bilder (var 4)
 
 function renderBilder(){
   // v22: Hovedbilde/Avslutningsbilde/hvert Høydepunkt tegnes nå som

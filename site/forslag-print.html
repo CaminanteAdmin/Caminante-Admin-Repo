@@ -203,6 +203,29 @@
      lenger.) */
   .hotell-galleri-stor{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
   .hotell-galleri-stor img{ width:100%; aspect-ratio:3/1; object-fit:cover; border-radius:0; display:block; background:var(--tint); }
+  /* 29.12.2026: hotellmosaikk - bildene er et salgsargument. Første bilde
+     stort til venstre (329 x 320), resten til høyre: ett bredt øverst og to
+     under (4 bilder), to brede (3 bilder). 2 bilder side om side, 1 bilde
+     over hele bredden. Målene er faste og lik PDF-variantene i worker.js
+     (hotell-stor/-bred/-liten/-par/-hel), så bildene ikke beskjæres på nytt.
+     Hvert hotell har sin egen side, så mosaikken kan være 320 px høy. */
+  .hotell-mosaikk{ display:grid; gap:8px; margin-top:14px; }
+  .hotell-mosaikk img{ width:100%; height:100%; object-fit:cover; border-radius:0; display:block; background:var(--tint); }
+  .hotell-mosaikk.n1{ grid-template-columns:666px; grid-template-rows:320px; }
+  .hotell-mosaikk.n2{ grid-template-columns:329px 329px; grid-template-rows:320px; }
+  .hotell-mosaikk.n3{ grid-template-columns:329px 329px; grid-template-rows:156px 156px; }
+  .hotell-mosaikk.n3 img:first-child{ grid-row:1 / 3; }
+  .hotell-mosaikk.n4{ grid-template-columns:329px 160.5px 160.5px; grid-template-rows:156px 156px; }
+  .hotell-mosaikk.n4 img:first-child{ grid-row:1 / 3; }
+  .hotell-mosaikk.n4 img:nth-child(2){ grid-column:2 / 4; }
+  /* 5-10 bilder: mosaikken over for de fire første, og resten i rader
+     under med samme luft: 3 i raden (217 px), 2 (329 px) eller 1 (666 px),
+     180 px høye. 4 ekstra = 2+2, 5 = 3+2, 6 = 3+3. Hvert hotell har egen side. */
+  .hotell-rad{ display:grid; gap:8px; margin-top:8px; grid-template-rows:180px; }
+  .hotell-rad img{ width:100%; height:100%; object-fit:cover; border-radius:0; display:block; background:var(--tint); }
+  .hotell-rad.r1{ grid-template-columns:666px; }
+  .hotell-rad.r2{ grid-template-columns:329px 329px; }
+  .hotell-rad.r3{ grid-template-columns:repeat(3, 216.667px); }
 
 
   /* Program - dag for dag. Kompakt uttrykk i dokumentets eget språk: hver
@@ -1095,6 +1118,37 @@ async function main(){
      også med internfly: 86 mm), ellers - og alltid ved partall - får flyet
      sin egen side. Flyblokken deles aldri. */
 
+  // Hotellmosaikk (29.12.2026), 1-10 bilder - se .hotell-mosaikk/.hotell-rad
+  // i CSS og hotellVariant() i worker.js (samme regel for hvilken variant
+  // hvert bilde får). De fire første danner mosaikken, resten rader under.
+  const HOTELL_BILDER_PDF_MAKS = 10;
+  function hotellRader(k){ return k <= 3 ? (k ? [k] : []) : k === 4 ? [2, 2] : k === 5 ? [3, 2] : [3, 3]; }
+  function hotellVariant(i, n){
+    const m = Math.min(n, 4);
+    if(i < 4){
+      if(m <= 1) return "hotell-hel";
+      if(m === 2) return "hotell-par";
+      if(i === 0) return "hotell-stor";
+      if(m === 3 || i === 1) return "hotell-bred";
+      return "hotell-liten";
+    }
+    let j = i - 4;
+    for(const r of hotellRader(n - 4)){ if(j < r) return `hotell-r${r}`; j -= r; }
+    return "hotell-r3";
+  }
+  function hotellMosaikkHtml(bilder){
+    const b = bilder.slice(0, HOTELL_BILDER_PDF_MAKS);
+    if(!b.length) return "";
+    const img = (x, i)=> `<img src="${esc(pdfBilde(x.bilde_url, hotellVariant(i, b.length)))}" alt="${esc(x.alt_tekst||"")}">`;
+    let html = `<div class="hotell-mosaikk n${Math.min(b.length, 4)}">${b.slice(0, 4).map(img).join("")}</div>`;
+    let i = 4;
+    for(const r of hotellRader(b.length - 4)){
+      html += `<div class="hotell-rad r${r}">${b.slice(i, i + r).map((x, j)=> img(x, i + j)).join("")}</div>`;
+      i += r;
+    }
+    return html;
+  }
+
   const hotellBlokker = hoteller.map((h, idx)=>{
     const first = idx===0, last = idx===hoteller.length-1;
     const klasser = ["blokk", "hotell-blokk"];
@@ -1123,7 +1177,7 @@ async function main(){
         ${h.maltider ? `<span class="badge">${esc(h.maltider)}</span>` : ""}
         ${egenskaper.map(eg=>`<span class="badge">${esc(eg)}</span>`).join("")}
       </div>` : ""}
-      ${bilderHotell.length ? `<div class="program-bilder">${bilderHotell.map(b=>`<img src="${esc(pdfBilde(b.bilde_url, "program-" + Math.min(5, bilderHotell.length)))}" alt="${esc(b.alt_tekst||"")}">`).join("")}</div>` : ""}
+      ${hotellMosaikkHtml(bilderHotell)}
     </section>`;
   });
 
@@ -1588,7 +1642,9 @@ async function main(){
       let i = 0;
       while(i < hotellBlokker.length){
         const par = [hotellBlokker[i]];
-        const kanDele = i + 1 < hotellBlokker.length;
+        // 29.12.2026: hvert hotell har sin egen side (store bilder er et
+        // salgsargument) - to hoteller deler aldri side.
+        const kanDele = false;
         if(kanDele && hoyderStart[i] + hoyder[i+1] <= HOTELL_SIDE_MAKS) par.push(hotellBlokker[i+1]);
         sider.push(par);
         i += par.length;

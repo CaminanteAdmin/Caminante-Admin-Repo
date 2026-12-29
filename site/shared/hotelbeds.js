@@ -89,17 +89,25 @@ async function hbApi(sti, body){
 const hbSok = (dest, q) => hbApi(`/api/hotelbeds/sok?dest=${encodeURIComponent(dest)}&q=${encodeURIComponent(q)}`);
 const hbDetaljer = (kode) => hbApi(`/api/hotelbeds/bilder?kode=${encodeURIComponent(kode)}`);
 
-// Foreslår de beste bildene: ett av hver type i prioritert rekkefølge,
-// deretter flere av de samme typene, til antallet er nådd.
+// Foreslår de beste bildene til et tilbud (29.12.2026): en fast miks som
+// selger et hotell - fasade/oversikt først (blir hovedbildet), så rom,
+// fellesareal, mat, basseng/uteområde og bar - i Hotelbeds' egen
+// rekkefølge innenfor hver type. Mangler en type, fylles plassen med neste
+// i listen, og til slutt med de øvrige bildene i Hotelbeds' rekkefølge.
+const HB_FORSLAG_PLASSER = [["GEN"], ["HAB"], ["COM", "LOB"], ["RES"], ["GEN"], ["HAB"], ["PIS", "TER", "PLA"], ["BAR", "RES"], ["COM", "LOB", "SPA"], ["HAB", "TER", "GEN"]];
 function hbForeslatteBilder(bilder, antall){
   const valgt = [];
-  for(let runde = 0; valgt.length < antall && runde < 10; runde++){
-    for(const t of HB_TYPE_PRIORITET){
-      const b = bilder.filter(x=> x.type === t && !valgt.includes(x))[0];
-      if(b && valgt.length < antall) valgt.push(b);
-    }
+  // Første type i listen som finnes, vinner («BAR», ellers «RES»).
+  const neste = (typer)=>{ for(const t of typer){ const b = bilder.find(x=> x.type === t && !valgt.includes(x)); if(b) return b; } return null; };
+  for(const plass of HB_FORSLAG_PLASSER){
+    if(valgt.length >= antall) break;
+    const b = neste(plass);
+    if(b) valgt.push(b);
   }
-  return valgt;
+  // Fyll opp med det som er igjen - helst ikke møterom og «annet» først.
+  const resten = bilder.filter(b=> !valgt.includes(b)).sort((a, b)=> (["CON","OTR","DEP"].includes(a.type) ? 1 : 0) - (["CON","OTR","DEP"].includes(b.type) ? 1 : 0));
+  for(const b of resten){ if(valgt.length >= antall) break; valgt.push(b); }
+  return valgt.slice(0, antall);
 }
 
 // Kopierer valgte Hotelbeds-bilder inn i hotellets bildebank (R2 +

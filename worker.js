@@ -171,7 +171,31 @@ const PDF_VARIANTER = {
   "program-3":            [650, 396],
   "program-4":            [480, 396],
   "program-5":            [390, 396],   // 12.11.2026: hotellbilder, 5 i raden (127 x 132)
+  // 29.12.2026: hotellmosaikken (se .hotell-mosaikk i forslag-print.html)
+  "hotell-stor":          [987, 960],   // 329 x 320
+  "hotell-bred":          [987, 468],   // 329 x 156
+  "hotell-liten":         [482, 468],   // 160,5 x 156
+  "hotell-par":           [987, 960],   // 329 x 320
+  "hotell-hel":           [1599, 768],  // 666 x 320
+  "hotell-r3":            [651, 540],   // 216,7 x 180 (bilde 5-10, tre i raden)
+  "hotell-r2":            [987, 540],   // 329 x 180
+  "hotell-r1":            [1599, 432],  // 666 x 180
 };
+// Samme regel som hotellVariant() i forslag-print.html.
+function hotellRader(k) { return k <= 3 ? (k ? [k] : []) : k === 4 ? [2, 2] : k === 5 ? [3, 2] : [3, 3]; }
+function hotellVariant(i, n) {
+  const m = Math.min(n, 4);
+  if (i < 4) {
+    if (m <= 1) return "hotell-hel";
+    if (m === 2) return "hotell-par";
+    if (i === 0) return "hotell-stor";
+    if (m === 3 || i === 1) return "hotell-bred";
+    return "hotell-liten";
+  }
+  let j = i - 4;
+  for (const r of hotellRader(n - 4)) { if (j < r) return `hotell-r${r}`; j -= r; }
+  return "hotell-r3";
+}
 const PDF_BILDE_KVALITET = 85;
 // Kun bildebankens egne rasterfiler kan hentes gjennom bilderuten - aldri
 // vilkårlige objekter i bucketen (varianter/-mappen ligger utenfor
@@ -371,8 +395,8 @@ function pdfBildeVarianter(data, erTilbud, env) {
     perHotell.set(b.hotellopphold_id, (perHotell.get(b.hotellopphold_id) || []).concat([b]));
   });
   perHotell.forEach((liste) => {
-    const n = Math.min(5, Math.max(1, liste.length));
-    liste.forEach((b) => legg(`program-${n}`, b.bilde_url));
+    const valgt = liste.slice().sort((a, b) => (a.sortering ?? 0) - (b.sortering ?? 0)).slice(0, 10);
+    valgt.forEach((b, i) => legg(hotellVariant(i, valgt.length), b.bilde_url));
   });
   const perDag = new Map();
   bilder.filter((b) => b.kategori === "Program").forEach((b) => {

@@ -756,6 +756,8 @@ async function visHotelbedsBilder(h){
   if(plass <= 0){ status.textContent = `Bildebanken er full (maks ${HOTELL_BANK_BILDER_MAKS}). Fjern noen bilder først.`; return; }
   velger.appendChild(hbBildeVelger(data, {
     maks: plass,
+    // De ti beste foreslås (samme som når hotellet hentes i tilbudet).
+    forhandsvalgt: hbForeslatteBilder(data.bilder, Math.min(10, plass)),
     annet: ()=> visHotelbedsSok(h),
     onAvbryt: ()=>{ velger.innerHTML = ""; },
     onBruk: async (valgte, knapp)=>{
