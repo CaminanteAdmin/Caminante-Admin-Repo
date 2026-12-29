@@ -745,6 +745,87 @@ async function handlePdf(request, env) {
   });
 }
 
+
+// ---------- Hotelbeds (29.12.2026) ----------
+// Bare OK Reiser bruker dette: endepunktene er stengt (404) uten
+// HOTELBEDS: "ja" i wrangler.jsonc, og knappene vises bare med
+// FIRMA.moduler.hotelbeds. Caminante har ingen av delene.
+// Henter hotellbilder fra Hotelbeds Content API, slik at rådgiverne kan
+// velge bilder fra leverandøren i stedet for å lete på nettet. Nøklene
+// ligger som hemmeligheter i Cloudflare (HOTELBEDS_API_KEY og
+// HOTELBEDS_SECRET), aldri i nettleseren. HOTELBEDS_BASE er
+// https://api.test.hotelbeds.com (test) eller https://api.hotelbeds.com.
+const HOTELBEDS_FOTO = "https://photos.hotelbeds.com/giata";
+
+async function hotelbedsHeaders(env) {
+  const ts = Math.floor(Date.now() / 1000);
+  const data = new TextEncoder().encode(env.HOTELBEDS_API_KEY + env.HOTELBEDS_SECRET + ts);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  const sig = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return { "Api-key": env.HOTELBEDS_API_KEY, "X-Signature": sig, Accept: "application/json", "Accept-Encoding": "gzip" };
+}
+
+function hotelbedsMangler(env) {
+  return !env.HOTELBEDS_API_KEY || !env.HOTELBEDS_SECRET;
+}
+
+async function handleHotelbedsBilder(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (hotelbedsMangler(env)) return jsonSvar({ error: "Hotelbeds er ikke koblet til ennå - API-nøkkelen mangler i Cloudflare." }, 503);
+  const kode = new URL(request.url).searchParams.get("kode") || "";
+  if (!/^\d{1,9}$/.test(kode)) return jsonSvar({ error: "Hotelbeds-koden skal bare være tall." }, 400);
+  const base = env.HOTELBEDS_BASE || "https://api.test.hotelbeds.com";
+  let res;
+  try {
+    res = await fetch(`${base}/hotel-content-api/1.0/hotels/${kode}/details?language=ENG&useSecondaryLanguage=false`, { headers: await hotelbedsHeaders(env) });
+  } catch (err) {
+    return jsonSvar({ error: "Fikk ikke kontakt med Hotelbeds." }, 502);
+  }
+  if (res.status === 401 || res.status === 403) return jsonSvar({ error: "Hotelbeds godtok ikke API-nøkkelen." }, 502);
+  if (res.status === 404) return jsonSvar({ error: `Fant ikke hotell ${kode} hos Hotelbeds.` }, 404);
+  if (!res.ok) return jsonSvar({ error: `Hotelbeds svarte med feil ${res.status}.` }, 502);
+  const data = await res.json();
+  const h = data.hotel || {};
+  const bilder = (h.images || [])
+    .filter((b) => typeof b.path === "string" && /^[\w\/.-]+$/.test(b.path))
+    .sort((a, b) => (a.visualOrder ?? a.order ?? 0) - (b.visualOrder ?? b.order ?? 0))
+    .map((b) => ({
+      path: b.path,
+      type: b.imageTypeCode || "",
+      rom: b.roomType || b.roomCode || "",
+      liten: `${HOTELBEDS_FOTO}/bigger/${b.path}`,
+    }));
+  return jsonSvar({ navn: (h.name && h.name.content) || "", by: (h.city && h.city.content) || "", bilder });
+}
+
+// Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)
+// inn i hotellets mappe i bildebanken og returnerer adressen.
+async function handleHotelbedsKopier(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const path = String(body.path || "");
+  const prefix = slugFraKey("hoteller", String(body.slug || ""));
+  if (!prefix) return jsonSvar({ error: "Ugyldig hotellmappe." }, 400);
+  if (!/^[\w\/.-]+\.(jpg|jpeg|png)$/i.test(path) || path.includes("..")) return jsonSvar({ error: "Ugyldig bildeadresse." }, 400);
+  let res = null;
+  for (const str of ["xxl", "xl"]) {
+    const r = await fetch(`${HOTELBEDS_FOTO}/${str}/${path}`);
+    if (r.ok) { res = r; break; }
+  }
+  if (!res) return jsonSvar({ error: "Fant ikke bildet hos Hotelbeds." }, 404);
+  const type = (res.headers.get("Content-Type") || "image/jpeg").split(";")[0];
+  const ext = TILLATTE_TYPER[type];
+  if (!ext) return jsonSvar({ error: "Hotelbeds sendte ikke et bilde." }, 502);
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > MAX_BYTES) return jsonSvar({ error: "Bildet er for stort." }, 400);
+  const key = `${prefix}/${crypto.randomUUID()}.${ext}`;
+  await env.BILDEBANK.put(key, buf, { httpMetadata: { contentType: type } });
+  return jsonSvar({ key, url: `${env.R2_PUBLIC_BASE}/${key}` });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -774,6 +855,20 @@ export default {
       } else {
         resp = jsonSvar({ error: "Ukjent endepunkt." }, 404);
       }
+      return cors(resp, origin);
+    }
+
+    // Hotelbeds finnes bare der wrangler.jsonc har HOTELBEDS: "ja" (OK).
+    // Andre firma (Caminante) får 404, også om noen la inn nøkler.
+    if (url.pathname.startsWith("/api/hotelbeds/") && env.HOTELBEDS !== "ja") {
+      return cors(jsonSvar({ error: "Ukjent endepunkt." }, 404), origin);
+    }
+    if (url.pathname.startsWith("/api/hotelbeds/")) {
+      if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), origin);
+      let resp;
+      if (url.pathname === "/api/hotelbeds/bilder" && request.method === "GET") resp = await handleHotelbedsBilder(request, env);
+      else if (url.pathname === "/api/hotelbeds/kopier" && request.method === "POST") resp = await handleHotelbedsKopier(request, env);
+      else resp = jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
     }
 

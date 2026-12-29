@@ -183,6 +183,17 @@
   .upload-hint{ font-size:11.5px; color:var(--ink-muted); margin-bottom:10px; }
   .hotel-bilde-teller{ font-size:11.5px; font-weight:400; color:var(--ink-muted); }
   .hotel-img-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px; }
+  /* Hotelbeds-bildevelger (29.12.2026) */
+  .hb-rad{ display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .hb-status{ font-size:12px; color:var(--ink-muted); }
+  .hb-velger{ margin-top:12px; border:1px solid var(--hairline); border-radius:8px; padding:12px; background:var(--surface-1); }
+  .hb-velger-topp{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:12.5px; }
+  .hb-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:8px; max-height:460px; overflow:auto; }
+  .hb-bilde{ position:relative; border:2px solid transparent; border-radius:6px; overflow:hidden; cursor:pointer; background:var(--surface-2, #eee); }
+  .hb-bilde img{ width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
+  .hb-bilde span{ position:absolute; left:4px; bottom:4px; font-size:10px; background:rgba(0,0,0,.55); color:#fff; padding:1px 5px; border-radius:3px; }
+  .hb-bilde.valgt{ border-color:var(--blue, #0c5bd8); }
+  .hb-bilde.valgt::after{ content:"✓"; position:absolute; top:4px; right:6px; color:#fff; background:var(--blue, #0c5bd8); border-radius:50%; width:20px; height:20px; font-size:13px; display:flex; align-items:center; justify-content:center; }
   .hotel-img-card{ border:1px solid var(--hairline); border-radius:8px; overflow:hidden; background:var(--surface-1); }
   .hotel-img-card img{ width:100%; height:90px; object-fit:cover; display:block; background:var(--page); }
   .hotel-img-body{ padding:6px; display:flex; flex-direction:column; gap:5px; }
@@ -553,6 +564,7 @@ function renderProfile(id){
         <label>Kontaktperson</label><input id="f-kontaktperson" value="${escapeHtml(h.kontaktperson)}">
         <label>Telefon</label><input id="f-telefon" value="${escapeHtml(h.telefon)}">
         <label>E-post</label><input id="f-epost" value="${escapeHtml(h.epost)}">
+        ${FIRMA.moduler.hotelbeds ? `<label>Hotelbeds-kode</label><input id="f-hotelbeds" value="${escapeHtml(h.hotelbeds_kode)}" placeholder="F.eks. 1533 - står på hotellet hos Hotelbeds" inputmode="numeric">` : ""}
       </div>
     </div>
 
@@ -561,6 +573,11 @@ function renderProfile(id){
       <div class="upload-hint">Generelle bilder av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag. Ikke turspesifikke bilder (de lastes opp per forslag).</div>
       <div class="hotel-img-grid" id="hotelBildeGrid"></div>
       <input type="file" id="nyttHotelBildeFile" accept="image/*" multiple style="margin-top:10px;">
+      ${FIRMA.moduler.hotelbeds ? `<div class="hb-rad">
+        <button class="small-btn" id="hentHotelbedsBtn">Hent bilder fra Hotelbeds</button>
+        <span class="hb-status" id="hbStatus"></span>
+      </div>
+      <div id="hbVelger"></div>` : ""}
     </div>
 
     <div class="section">
@@ -587,6 +604,14 @@ function renderProfile(id){
   bind("f-beskrivelse","beskrivelse");
   bind("f-kontaktperson","kontaktperson"); bind("f-telefon","telefon"); bind("f-epost","epost");
   bind("f-prisniva","prisniva"); bind("f-kapasitet","kapasitet");
+  // Hotelbeds finnes bare hos firma med FIRMA.moduler.hotelbeds (OK).
+  if(FIRMA.moduler.hotelbeds) document.getElementById("f-hotelbeds").addEventListener("change", async (e)=>{
+    const v = e.target.value.replace(/\D/g, "") || null;
+    e.target.value = v || "";
+    h.hotelbeds_kode = v;
+    await updateHotell(h.id, { hotelbeds_kode: v });
+  });
+  if(FIRMA.moduler.hotelbeds) document.getElementById("hentHotelbedsBtn").addEventListener("click", ()=> hentHotelbedsBilder(h));
   document.getElementById("f-reisemaal").addEventListener("change", async (e)=>{
     await updateHotell(h.id, { reisemaal_id: e.target.value || null });
   });
@@ -645,6 +670,72 @@ function renderProfile(id){
     h.kommentarer.unshift({ ...data, forfatter_navn: (profile && profile.navn) || "" });
     document.getElementById("newCommentText").value = "";
     renderComments(h);
+  });
+}
+
+// Hotelbeds (29.12.2026): viser hotellets bilder hos Hotelbeds. Valgte
+// bilder kopieres av workeren inn i hotellets mappe i bildebanken og får
+// kilde «Hotelbeds», så de brukes videre som andre hotellbilder.
+const HB_TYPER = { GEN:"Generelt", HAB:"Rom", RES:"Restaurant", PIS:"Basseng", COM:"Fellesareal", BAR:"Bar", CON:"Konferanse", DEP:"Sport", PLA:"Strand", TER:"Terrasse", LOB:"Lobby", SPA:"Spa", OTR:"Annet" };
+async function hentHotelbedsBilder(h){
+  const status = document.getElementById("hbStatus");
+  const velger = document.getElementById("hbVelger");
+  const kode = (h.hotelbeds_kode || "").trim();
+  if(!kode){ status.textContent = "Fyll inn Hotelbeds-koden under Kontakt først."; return; }
+  const slug = slugifyBildebank(h.navn);
+  if(!slug){ status.textContent = "Fyll inn hotellnavnet først."; return; }
+  status.textContent = "Henter bilder fra Hotelbeds…";
+  velger.innerHTML = "";
+  let data;
+  try{
+    const headers = await bildebankAuthHeader();
+    const res = await fetch(`/api/hotelbeds/bilder?kode=${encodeURIComponent(kode)}`, { headers });
+    data = await res.json();
+    if(!res.ok) throw new Error(data.error || "Kunne ikke hente bilder.");
+  } catch(err){ status.textContent = err.message; return; }
+  if(!data.bilder.length){ status.textContent = `Hotelbeds har ingen bilder av ${data.navn || "hotellet"}.`; return; }
+  status.textContent = "";
+  const plass = () => HOTELL_BANK_BILDER_MAKS - h.bilder.length;
+  const valgt = new Set();
+  velger.innerHTML = `<div class="hb-velger">
+    <div class="hb-velger-topp"><span><b>${escapeHtml(data.navn || "")}</b>${data.by ? ", " + escapeHtml(data.by) : ""} - ${data.bilder.length} bilder. Klikk for å velge.</span>
+      <span><button class="small-btn" id="hbLeggTil" disabled>Legg til valgte</button> <button class="small-btn" id="hbLukk">Lukk</button></span></div>
+    <div class="hb-grid"></div></div>`;
+  const grid = velger.querySelector(".hb-grid"), leggTil = velger.querySelector("#hbLeggTil");
+  const oppdater = ()=>{ leggTil.disabled = !valgt.size; leggTil.textContent = valgt.size ? `Legg til ${valgt.size} valgte` : "Legg til valgte"; };
+  data.bilder.forEach(b=>{
+    const kort = document.createElement("div");
+    kort.className = "hb-bilde";
+    kort.innerHTML = `<img src="${escapeHtml(b.liten)}" loading="lazy" alt=""><span>${escapeHtml(HB_TYPER[b.type] || b.type || "")}</span>`;
+    kort.addEventListener("click", ()=>{
+      if(valgt.has(b)){ valgt.delete(b); kort.classList.remove("valgt"); }
+      else if(valgt.size >= plass()){ alert(`Bildebanken har plass til ${plass()} bilde${plass()===1?"":"r"} til (maks ${HOTELL_BANK_BILDER_MAKS}).`); return; }
+      else { valgt.add(b); kort.classList.add("valgt"); }
+      oppdater();
+    });
+    grid.appendChild(kort);
+  });
+  velger.querySelector("#hbLukk").addEventListener("click", ()=>{ velger.innerHTML = ""; });
+  leggTil.addEventListener("click", async ()=>{
+    leggTil.disabled = true;
+    const liste = [...valgt]; let feilet = 0;
+    for(const [i, b] of liste.entries()){
+      leggTil.textContent = `Legger til ${i+1} av ${liste.length}…`;
+      try{
+        const headers = { ...(await bildebankAuthHeader()), "Content-Type": "application/json" };
+        const res = await fetch("/api/hotelbeds/kopier", { method:"POST", headers, body: JSON.stringify({ path: b.path, slug }) });
+        const svar = await res.json();
+        if(!res.ok) throw new Error(svar.error || "Kunne ikke kopiere bildet.");
+        const { data: rad, error } = await window.sb.from("hotell_bilder").insert({
+          hotell_id: h.id, bilde_url: svar.url, sortering: h.bilder.length, kilde: "Hotelbeds",
+        }).select().single();
+        if(error) throw error;
+        h.bilder.push(rad);
+        renderHotelBilder(h);
+      } catch(err){ feilet++; console.error(err); }
+    }
+    velger.innerHTML = "";
+    status.textContent = feilet ? `${liste.length - feilet} av ${liste.length} bilder lagt til.` : `${liste.length} bilde${liste.length===1?"":"r"} lagt til fra Hotelbeds.`;
   });
 }
 

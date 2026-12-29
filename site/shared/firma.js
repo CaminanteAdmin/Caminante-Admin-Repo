@@ -35,6 +35,7 @@ window.FIRMA = {
   "moduler": {
     "skoler": false,
     "nesteSamtale": false,
+    "hotelbeds": false,
     "kalkyle": false
   },
   "meny": [
