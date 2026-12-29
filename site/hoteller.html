@@ -121,7 +121,7 @@
   .profile-panel{
     position:fixed;
     top:0; right:0; bottom:0;
-    width:min(520px, 100%);
+    width:min(max(520px, 60vw), 100%);   /* 29.12.2026: 60 % av skjermen (minst 520 px) */
     background:var(--surface-1);
     box-shadow:-8px 0 24px rgba(0,0,0,0.15);
     transform:translateX(100%);
@@ -171,6 +171,7 @@
     box-sizing:border-box;
   }
   .fact-grid textarea{ min-height:60px; resize:vertical; align-self:start; margin-top:2px; }
+  .fact-grid #f-beskrivelse{ min-height:120px; line-height:1.5; }   /* plass til hele beskrivelsen (ca. 370 tegn) */
   .stjerne-radio-group{ display:flex; gap:12px; flex-wrap:wrap; }
   .stjerne-radio-opt{ display:flex; align-items:center; gap:4px; font-size:13px; color:var(--ink-primary); cursor:pointer; width:auto; }
   .stjerne-radio-opt input{ width:auto; margin:0; }
@@ -193,7 +194,8 @@
   .egne-bilder-knapp{ font:inherit; font-size:12.5px; padding:0; border:0; background:none; color:var(--blue, #0c5bd8); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
   /* Lenken står under beskrivelsesfeltet, i feltkolonnen - ikke i
      etikettkolonnen, som ville forskjøvet resten av skjemaet. */
-  .ki-rad{ grid-column:2; margin-top:-4px; margin-bottom:4px; }
+  .ki-rad{ grid-column:2; margin-top:2px; margin-bottom:6px; }
+  .ki-knapp:disabled{ opacity:.6; cursor:default; }
   .egne-bilder-knapp:disabled{ color:var(--ink-muted); cursor:default; text-decoration:none; }
   .hb-sok{ display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-bottom:10px; }
   .hb-sok label{ display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--ink-muted); position:relative; }
@@ -548,7 +550,7 @@ function renderProfile(id){
           ${reisemaalOversikt.map(rm=>`<option value="${rm.id}" ${h.reisemaal_id===rm.id?"selected":""}>${escapeHtml(rm.navn)}${rm.land?` (${escapeHtml(rm.land)})`:""}</option>`).join("")}
         </select>
         <label>Beskrivelse${h.beskrivelse_utkast ? ' <span class="ki-merke">Utkast fra KI – les gjennom</span>' : ""}</label><textarea id="f-beskrivelse" placeholder="Generell, fri beskrivelse av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag">${escapeHtml(h.beskrivelse)}</textarea>
-        ${FIRMA.moduler.hotelbeds && h.hotelbeds_kode != null ? `<div class="hb-rad ki-rad"><button type="button" class="egne-bilder-knapp" id="kiBeskrivelseBtn">Lag ny beskrivelse med Claude</button><span class="hb-status" id="kiStatus"></span></div>` : ""}
+        ${FIRMA.moduler.hotelbeds && h.hotelbeds_kode != null ? `<div class="hb-rad ki-rad"><button type="button" class="small-btn ki-knapp" id="kiBeskrivelseBtn">✦ Lag ny beskrivelse med Claude</button><span class="hb-status" id="kiStatus"></span></div>` : ""}
         <label>Hotellegenskaper</label>
         <div class="egenskaper-wrap">
           ${HOTELLEGENSKAPER_OPTIONS.map((eg,i)=>`
@@ -561,7 +563,20 @@ function renderProfile(id){
     </div>
 
     <div class="section">
-      <h3>2. Kontakt</h3>
+      <h3>2. Bilder <span class="hotel-bilde-teller" id="hotelBildeTeller"></span></h3>
+      <div class="upload-hint">Generelle bilder av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag. Ikke turspesifikke bilder (de lastes opp per forslag).</div>
+      <div class="hotel-img-grid" id="hotelBildeGrid"></div>
+      <div class="hb-rad">
+        ${FIRMA.moduler.hotelbeds ? `<button type="button" class="hb-hovedknapp" id="hentHotelbedsBtn">Hent bilder fra Hotelbeds</button>` : ""}
+        <button type="button" class="small-btn" id="egneBilderBtn">${FIRMA.moduler.hotelbeds ? "Last opp egne bilder" : "Last opp bilder"}</button>
+        <input type="file" id="nyttHotelBildeFile" accept="image/*" multiple style="display:none">
+        ${FIRMA.moduler.hotelbeds ? `<span class="hb-status" id="hbStatus"></span>` : ""}
+      </div>
+      ${FIRMA.moduler.hotelbeds ? `<div id="hbVelger"></div>` : ""}
+    </div>
+
+    <div class="section">
+      <h3>3. Kontakt</h3>
       <div class="fact-grid">
         <label>Nettside</label><input id="f-nettside" value="${escapeHtml(h.nettside)}" placeholder="https://…">
         <label>Kontaktperson</label><input id="f-kontaktperson" value="${escapeHtml(h.kontaktperson)}">
@@ -569,19 +584,6 @@ function renderProfile(id){
         <label>E-post</label><input id="f-epost" value="${escapeHtml(h.epost)}">
         ${FIRMA.moduler.hotelbeds ? `<label>Hotelbeds-kode</label><input id="f-hotelbeds" value="${escapeHtml(h.hotelbeds_kode)}" placeholder="Fylles inn når du finner hotellet med «Hent bilder fra Hotelbeds»" inputmode="numeric">` : ""}
       </div>
-    </div>
-
-    <div class="section">
-      <h3>3. Bilder <span class="hotel-bilde-teller" id="hotelBildeTeller"></span></h3>
-      <div class="upload-hint">Generelle bilder av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag. Ikke turspesifikke bilder (de lastes opp per forslag).</div>
-      <div class="hotel-img-grid" id="hotelBildeGrid"></div>
-      <div class="hb-rad">
-        ${FIRMA.moduler.hotelbeds ? `<button type="button" class="hb-hovedknapp" id="hentHotelbedsBtn">Hent bilder fra Hotelbeds</button>` : ""}
-        <button type="button" class="${FIRMA.moduler.hotelbeds ? "egne-bilder-knapp" : "small-btn"}" id="egneBilderBtn">${FIRMA.moduler.hotelbeds ? "Last opp egne bilder" : "Last opp bilder"}</button>
-        <input type="file" id="nyttHotelBildeFile" accept="image/*" multiple style="display:none">
-        ${FIRMA.moduler.hotelbeds ? `<span class="hb-status" id="hbStatus"></span>` : ""}
-      </div>
-      ${FIRMA.moduler.hotelbeds ? `<div id="hbVelger"></div>` : ""}
     </div>
 
     <div class="section">
