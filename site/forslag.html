@@ -167,7 +167,6 @@
 
 <div class="toolbar">
   <input type="search" id="searchInput" placeholder="Søk på tittel, destinasjon eller kunde…">
-  <select id="filterStatus"><option value="">Alle statuser</option></select>
   <select id="filterKundetype"><option value="">Alle kundetyper</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newForslagBtn" data-f>+ Nytt {{tilbud}}</button>
@@ -184,11 +183,10 @@
         <tr>
           <th data-key="forslagsnummer">Nr. <span class="arrow"></span></th>
           <th data-key="tittel">Tittel / destinasjon <span class="arrow"></span></th>
-          <th data-key="kundetype">Kundetype <span class="arrow"></span></th>
+          <th data-key="kunde_visning">Kunde <span class="arrow"></span></th>
           <th data-key="fra_dato">Reiseperiode <span class="arrow"></span></th>
           <th data-key="antall_reisende">Antall <span class="arrow"></span></th>
           <th data-key="ansvarlig_navn">Rådgiver <span class="arrow"></span></th>
-          <th data-key="status">Status <span class="arrow"></span></th>
           <th data-key="sist_endret">Sist endret <span class="arrow"></span></th>
           <th style="width:1%;"></th>
         </tr>
@@ -265,8 +263,10 @@ function fornavn(navn){
 }
 function fmtSistEndret(d){
   if(!d) return "";
+  // Kort format (29.12.2026): «29.12.26 kl 11:30».
   const dt = new Date(d);
-  return dt.toLocaleDateString("nb-NO",{year:"numeric",month:"short",day:"numeric"}) + " kl. " + dt.toLocaleTimeString("nb-NO",{hour:"2-digit",minute:"2-digit"});
+  const to = n => String(n).padStart(2, "0");
+  return `${to(dt.getDate())}.${to(dt.getMonth()+1)}.${String(dt.getFullYear()).slice(2)} kl ${to(dt.getHours())}:${to(dt.getMinutes())}`;
 }
 
 /* ---------- Supabase-lasting ---------- */
@@ -311,7 +311,6 @@ function fillSelect(id, values, keepFirst){
     el.appendChild(o);
   });
 }
-fillSelect("filterStatus", STATUSER, true);
 fillSelect("filterKundetype", KUNDETYPER, true);
 
 function filteredForslag(){
@@ -354,11 +353,13 @@ function renderList(){
         <div class="forslag-tittel">${escapeHtml(f.tittel)}</div>
         <div class="forslag-sub">${escapeHtml(f.destinasjon)}</div>
       </td>
-      <td>${escapeHtml(f.kundetype)}</td>
+      <td>
+        <div>${escapeHtml(f.kunde_visning || "–")}</div>
+        <div class="forslag-sub">${escapeHtml(f.kundetype)}</div>
+      </td>
       <td>${escapeHtml(fmtPeriode(f))}</td>
       <td>${f.antall_reisende ?? ""}</td>
       <td title="${escapeHtml(f.ansvarlig_navn)}">${escapeHtml(fornavn(f.ansvarlig_navn))}</td>
-      <td>${statusChip(f.status)}</td>
       <td>${escapeHtml(fmtSistEndret(f.sist_endret))}</td>
       <td class="row-actions">
         <button class="icon-btn" data-action="dupliser" data-id="${f.id}" title="Dupliser ${FIRMA.tekst.tilbud}">
@@ -479,12 +480,11 @@ async function slettForslagRad(id){
 /* ---------- Verktøylinje ---------- */
 
 document.getElementById("searchInput").addEventListener("input", (e)=>{ state.search = e.target.value; renderList(); });
-document.getElementById("filterStatus").addEventListener("change", (e)=>{ state.status = e.target.value; renderList(); });
 document.getElementById("filterKundetype").addEventListener("change", (e)=>{ state.kundetype = e.target.value; renderList(); });
 document.getElementById("resetFilters").addEventListener("click", ()=>{
   state.search=""; state.status=""; state.kundetype="";
   document.getElementById("searchInput").value = "";
-  ["filterStatus","filterKundetype"].forEach(id=> document.getElementById(id).value = "");
+  document.getElementById("filterKundetype").value = "";
   renderList();
 });
 document.getElementById("newForslagBtn").addEventListener("click", createForslag);
