@@ -166,7 +166,7 @@
 </div>
 
 <div class="toolbar">
-  <input type="search" id="searchInput" placeholder="Søk på tittel, destinasjon eller kunde…">
+  <input type="search" id="searchInput" placeholder="Søk på kunde eller destinasjon…">
   <select id="filterKundetype"><option value="">Alle kundetyper</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newForslagBtn" data-f>+ Nytt {{tilbud}}</button>
@@ -182,8 +182,8 @@
       <thead>
         <tr>
           <th data-key="forslagsnummer">Nr. <span class="arrow"></span></th>
-          <th data-key="tittel">Tittel / destinasjon <span class="arrow"></span></th>
           <th data-key="kunde_visning">Kunde <span class="arrow"></span></th>
+          <th data-key="destinasjon">Destinasjon <span class="arrow"></span></th>
           <th data-key="fra_dato">Reiseperiode <span class="arrow"></span></th>
           <th data-key="antall_reisende">Antall <span class="arrow"></span></th>
           <th data-key="ansvarlig_navn">Rådgiver <span class="arrow"></span></th>
@@ -317,7 +317,7 @@ function filteredForslag(){
   let list = forslagListe.filter(f=>{
     if(state.search){
       const q = state.search.toLowerCase();
-      const hay = [f.tittel, f.destinasjon, f.kunde_visning].filter(Boolean).join(" ").toLowerCase();
+      const hay = [f.kunde_visning, f.destinasjon].filter(Boolean).join(" ").toLowerCase();
       if(!hay.includes(q)) return false;
     }
     if(state.status && f.status !== state.status) return false;
@@ -350,12 +350,12 @@ function renderList(){
     tr.innerHTML = `
       <td class="forslag-nr">${escapeHtml(f.forslagsnummer)}</td>
       <td>
-        <div class="forslag-tittel">${escapeHtml(f.tittel)}</div>
-        <div class="forslag-sub">${escapeHtml(f.destinasjon)}</div>
+        <div class="forslag-tittel">${escapeHtml(f.kunde_visning || "–")}</div>
+        <div class="forslag-sub">${escapeHtml(f.kundetype)}</div>
       </td>
       <td>
-        <div>${escapeHtml(f.kunde_visning || "–")}</div>
-        <div class="forslag-sub">${escapeHtml(f.kundetype)}</div>
+        <div>${escapeHtml(f.destinasjon || "–")}</div>
+        ${f.tittel && f.tittel !== f.destinasjon ? `<div class="forslag-sub">${escapeHtml(f.tittel)}</div>` : ""}
       </td>
       <td>${escapeHtml(fmtPeriode(f))}</td>
       <td>${f.antall_reisende ?? ""}</td>
