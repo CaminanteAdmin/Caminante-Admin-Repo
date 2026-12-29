@@ -1040,7 +1040,7 @@
                  (g-avreisested / avreisested) uendret, kun visningstekst. -->
             <div class="gi-field">
               <label for="g-avreisested">Avreiseflyplass</label>
-              <input type="text" id="g-avreisested">
+              <input type="text" id="g-avreisested" autocomplete="off" placeholder="Søk flyplass…">
             </div>
             <div class="gi-field span-full">
               <label class="g-datoer-label">Datoer</label>
@@ -2165,6 +2165,7 @@ function flyplassSok(inp, onValgt){
   boks.style.display = "none";
   inp.parentNode.style.position = "relative";
   inp.parentNode.appendChild(boks);
+  boks.style.left = inp.offsetLeft + "px";
   let treff = [], aktiv = -1;
   const lukk = ()=>{ boks.style.display = "none"; aktiv = -1; };
   const velg = r=>{ inp.value = `${r.by} (${r.kode})`; lukk(); onValgt(); };
@@ -2278,14 +2279,99 @@ function defaultFlightDato(kategori){
   return dato ? dato + "T00:00" : null;
 }
 
+// 29.12.2026: Avreiseflyplass i Reiseinfo bruker samme flyplassøk, og blir
+// Fra på første utreise-flight og Til på siste retur-flight - så sant de er
+// tomme eller fortsatt står på forrige avreiseflyplass (endres fritt).
+function brukAvreiseflyplass(gammel, ny){
+  ny = (ny || "").trim(); gammel = (gammel || "").trim();
+  if(!ny) return false;
+  const settFelt = (item, side)=>{
+    const ft = flyFraTil(item.fields);
+    const naa = side === "fra" ? ft[0] : ft[1];
+    if(naa && naa !== gammel) return false;
+    if(side === "fra") ft[0] = ny; else ft[1] = ny;
+    item.fields.fra_sted = ft[0] || null; item.fields.til_sted = ft[1] || null;
+    item.fields.beskrivelse = ft.filter(Boolean).join(" - ") || null;
+    return naa !== ny;
+  };
+  const ut = flightsInKategori("utreise")[0], ret = flightsInKategori("retur").slice(-1)[0];
+  let endret = false;
+  if(ut) endret = settFelt(ut, "fra") || endret;
+  if(ret) endret = settFelt(ret, "til") || endret;
+  return endret;
+}
+// 29.12.2026: Til på alle utreise-flights og Fra på første retur-flight er
+// forhåndsvalgt til reisemålets største flyplass - så sant feltet er tomt eller
+// fortsatt står på forrige reisemåls flyplass. Flyplassen finnes ved å søke på
+// reisemålets navn (ved «Kairo & Luxor» det første stedet) og krever at
+// bynavnet stemmer eksakt, så reisemål uten egen flyplass (f.eks. Cinque Terre)
+// ikke får en tilfeldig en.
+function destinasjonFlyplass(){
+  const f = state.forslag || {};
+  const r = f.reisemaal_id ? reisemaalOversikt.find(x=>x.id===f.reisemaal_id) : null;
+  if(!r || !r.navn) return "";
+  // Flyplassen må ligge i reisemålets land, så «York» (England) ikke gir York
+  // i USA og «Peru» ikke gir byen Peru i Indiana. Ukjent land: ingen sjekk.
+  const iso = LAND_ISO[flyNorm((r.land || "").trim())] || "";
+  for(const del of r.navn.split(/\s*(?:&|,|\/|\bog\b|–)\s*/)){
+    const t = flyplassTreff(del).find(x=> flyNorm(x.by) === flyNorm(del.trim()) && (!iso || x.land === iso));
+    if(t) return `${t.by} (${t.kode})`;
+  }
+  return "";
+}
+// Landnavn i Reisemål (norsk) -> ISO-kode i flyplasslisten.
+const LAND_ISO = Object.fromEntries(Object.entries({
+  "Norge":"NO","Sverige":"SE","Danmark":"DK","Finland":"FI","Island":"IS","Færøyene":"FO","Storbritannia":"GB","England":"GB","Skottland":"GB",
+  "Irland":"IE","Nederland":"NL","Belgia":"BE","Luxembourg":"LU","Frankrike":"FR","Tyskland":"DE","Sveits":"CH","Østerrike":"AT","Italia":"IT",
+  "Spania":"ES","Portugal":"PT","Malta":"MT","Hellas":"GR","Kypros":"CY","Tyrkia":"TR","Polen":"PL","Tsjekkia":"CZ","Slovakia":"SK","Ungarn":"HU",
+  "Estland":"EE","Latvia":"LV","Litauen":"LT","Kroatia":"HR","Slovenia":"SI","Montenegro":"ME","Albania":"AL","Serbia":"RS","Bulgaria":"BG",
+  "Romania":"RO","Egypt":"EG","Marokko":"MA","Tunisia":"TN","Israel":"IL","Jordan":"JO","De forente arabiske emirater":"AE","Qatar":"QA",
+  "Indonesia":"ID","Thailand":"TH","Vietnam":"VN","Japan":"JP","Kina":"CN","India":"IN","Sri Lanka":"LK","Maldivene":"MV","Peru":"PE",
+  "Brasil":"BR","Argentina":"AR","Chile":"CL","Mexico":"MX","Cuba":"CU","Canada":"CA","USA":"US","Sør-Afrika":"ZA","Kenya":"KE","Tanzania":"TZ",
+  "Australia":"AU","New Zealand":"NZ",
+}).map(([k, v])=> [flyNorm(k), v]));
+function brukDestinasjonFlyplass(gammel, ny){
+  ny = (ny || "").trim(); gammel = (gammel || "").trim();
+  if(!ny) return false;
+  let endret = false;
+  const sett = (item, side)=>{
+    const ft = flyFraTil(item.fields), i = side === "fra" ? 0 : 1;
+    if(ft[i] && ft[i] !== gammel) return;
+    if(ft[i] !== ny) endret = true;
+    ft[i] = ny;
+    item.fields.fra_sted = ft[0] || null; item.fields.til_sted = ft[1] || null;
+    item.fields.beskrivelse = ft.filter(Boolean).join(" - ") || null;
+  };
+  flightsInKategori("utreise").forEach(item=> sett(item, "til"));
+  const ret = flightsInKategori("retur")[0];
+  if(ret) sett(ret, "fra");
+  return endret;
+}
+(function(){
+  const inp = el("g-avreisested");
+  let forrige = "";
+  inp.addEventListener("focus", ()=>{ forrige = inp.value.trim(); });
+  const oppdater = ()=>{
+    const ny = inp.value.trim();
+    if(ny === forrige) return;
+    if(brukAvreiseflyplass(forrige, ny)){ renderTransport(); syncOgRenderInkludert(); }
+    forrige = ny;
+  };
+  inp.addEventListener("change", oppdater);
+  flyplassSok(inp, oppdater);
+})();
+
 function addFlight(kategori){
   const dato = defaultFlightDato(kategori);
   // 29.12.2026: en ny flight starter der den forrige i samme retning landet -
   // Fra er forhåndsutfylt med Til fra forrige flight (kan endres).
   const forrige = flightsInKategori(kategori).slice(-1)[0];
-  const fra = forrige ? (flyFraTil(forrige.fields)[1] || null) : null;
+  const fra = forrige ? (flyFraTil(forrige.fields)[1] || null)
+    : (kategori === "utreise" ? ((el("g-avreisested").value || "").trim() || null) : (destinasjonFlyplass() || null));
+  // Utreise: Til er destinasjonens største flyplass. Retur: Til er avreiseflyplassen.
+  const til = kategori === "utreise" ? (destinasjonFlyplass() || null) : ((el("g-avreisested").value || "").trim() || null);
   state.transport.push({ id:null, clientKey:newClientKey(), fields:{ kategori, sortering: state.transport.length, avreise_tidspunkt: dato, ankomst_tidspunkt: dato, bagasje_info: BAGASJE_STANDARD,
-    fra_sted: fra, beskrivelse: fra } });
+    fra_sted: fra, til_sted: til, beskrivelse: [fra, til].filter(Boolean).join(" - ") || null } });
   renderTransport();
   syncOgRenderInkludert();
 }
@@ -3632,7 +3718,9 @@ function velgReisemaalInn(id){
   // Siste rettingsrunde pkt 1: etter «Fjern» (reisemaal_id = null) skal en
   // ny kobling ikke rydde bort høydepunktene - bare et faktisk BYTTE gjør det.
   if(f.reisemaal_id && f.reisemaal_id !== r.id) state.hoydepunkter = [];
+  const gammelDest = destinasjonFlyplass();
   f.reisemaal_id = r.id;
+  if(brukDestinasjonFlyplass(gammelDest, destinasjonFlyplass())){ renderTransport(); syncOgRenderInkludert(); }
   f.om_reisemalet = r.om_reisemaalet || "";
   el("presReisemaalSok").value = "";
   el("presReisemaalWrap").style.display = "none";
@@ -4602,6 +4690,8 @@ function renderBilder(){
 function renderAll(){
   renderGrunninfo();
   renderProgram();
+  brukAvreiseflyplass(null, (state.forslag && state.forslag.avreisested) || "");
+  brukDestinasjonFlyplass(null, destinasjonFlyplass());
   renderTransport();
   renderHotell();
   renderPris();
