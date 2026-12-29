@@ -188,7 +188,7 @@
   .hb-status{ font-size:12px; color:var(--ink-muted); }
   .hotell-bruk{ margin-top:6px; }
   /* Bilder: «Hent bilder fra Hotelbeds» er hovedvalget, egne bilder under (29.12.2026) */
-  .hb-hovedknapp{ font:inherit; font-size:13.5px; font-weight:600; padding:8px 18px; border-radius:7px; border:1px solid var(--blue, #0c5bd8); background:var(--blue, #0c5bd8); color:#fff; cursor:pointer; }
+  .hb-hovedknapp{ font:inherit; font-size:12.5px; font-weight:600; padding:6px 13px; border-radius:6px; border:1px solid var(--blue, #0c5bd8); background:var(--blue, #0c5bd8); color:#fff; cursor:pointer; }
   .hb-hovedknapp:disabled{ opacity:.5; cursor:default; }
   .egne-bilder-knapp{ font:inherit; font-size:12.5px; padding:0; border:0; background:none; color:var(--blue, #0c5bd8); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
   .egne-bilder-knapp:disabled{ color:var(--ink-muted); cursor:default; text-decoration:none; }
@@ -281,8 +281,7 @@
         <tr>
           <th data-key="navn">Hotell <span class="arrow"></span></th>
           <th data-key="brukt">Har brukt hotellet <span class="arrow"></span></th>
-          <th data-key="prisniva">Prisnivå <span class="arrow"></span></th>
-          <th data-key="kapasitet">Kapasitet <span class="arrow"></span></th>
+          <th data-key="sist">Sist brukt <span class="arrow"></span></th>
           <th data-key="kontaktperson">Kontaktperson <span class="arrow"></span></th>
         </tr>
       </thead>
@@ -411,7 +410,7 @@ function filteredHotels(){
   list.sort((a,b)=>{
     let av = a[key], bv = b[key];
     if(key==="brukt"){ av = a.bruk ? a.bruk.antall : 0; bv = b.bruk ? b.bruk.antall : 0; }
-    if(key==="prisniva"){ av = PRISNIVAER.indexOf(a.prisniva||""); bv = PRISNIVAER.indexOf(b.prisniva||""); }
+    if(key==="sist"){ av = sistBrukt(a) || ""; bv = sistBrukt(b) || ""; }
     if(typeof av === "string") av = av.toLowerCase();
     if(typeof bv === "string") bv = bv.toLowerCase();
     if(av == null) av = "";
@@ -421,6 +420,14 @@ function filteredHotels(){
     return 0;
   });
   return list;
+}
+
+// Sist brukt = sist endret av tilbudene hotellet er brukt i (29.12.2026).
+function sistBrukt(h){ return h.bruk && h.bruk.tilbud[0] ? h.bruk.tilbud[0].dato : null; }
+function fmtDatoKort(d){
+  const t = new Date(d); if(isNaN(t)) return "";
+  const p = n=> String(n).padStart(2, "0");
+  return `${p(t.getDate())}.${p(t.getMonth()+1)}.${String(t.getFullYear()).slice(2)}`;
 }
 
 /* ---------- Rendering: list ---------- */
@@ -439,8 +446,7 @@ function renderList(){
         <div class="hotel-sub">${escapeHtml(sted)}</div>
       </td>
       <td>${h.bruk && h.bruk.radgivere.length ? escapeHtml(h.bruk.radgivere.join(", ")) : '<span class="hotel-sub">–</span>'}</td>
-      <td>${escapeHtml(h.prisniva)}</td>
-      <td>${escapeHtml(h.kapasitet)}</td>
+      <td>${sistBrukt(h) ? escapeHtml(fmtDatoKort(sistBrukt(h))) : '<span class="hotel-sub">–</span>'}</td>
       <td>${escapeHtml(h.kontaktperson)}</td>
     `;
     tr.addEventListener("click", ()=> openProfile(h.id));
@@ -538,9 +544,6 @@ function renderProfile(id){
           <option value="">Ikke knyttet til et reisemål</option>
           ${reisemaalOversikt.map(rm=>`<option value="${rm.id}" ${h.reisemaal_id===rm.id?"selected":""}>${escapeHtml(rm.navn)}${rm.land?` (${escapeHtml(rm.land)})`:""}</option>`).join("")}
         </select>
-        <label>Prisnivå</label>
-        <select id="f-prisniva">${PRISNIVAER.map(p=>`<option value="${p}" ${p===(h.prisniva||"")?"selected":""}>${p===""?"Ikke satt":p}</option>`).join("")}</select>
-        <label>Kapasitet</label><input id="f-kapasitet" value="${escapeHtml(h.kapasitet)}" placeholder="F.eks. 120 rom, sal opptil 250">
         <label>Beskrivelse</label><textarea id="f-beskrivelse" placeholder="Generell, fri beskrivelse av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag">${escapeHtml(h.beskrivelse)}</textarea>
         <label>Hotellegenskaper</label>
         <div class="egenskaper-wrap">
@@ -600,7 +603,6 @@ function renderProfile(id){
   bind("f-navn","navn"); bind("f-by","by"); bind("f-land","land"); bind("f-nettside","nettside");
   bind("f-beskrivelse","beskrivelse");
   bind("f-kontaktperson","kontaktperson"); bind("f-telefon","telefon"); bind("f-epost","epost");
-  bind("f-prisniva","prisniva"); bind("f-kapasitet","kapasitet");
   // Hotelbeds finnes bare hos firma med FIRMA.moduler.hotelbeds (OK).
   if(FIRMA.moduler.hotelbeds) document.getElementById("f-hotelbeds").addEventListener("change", async (e)=>{
     const v = e.target.value.replace(/\D/g, "") || null;
@@ -676,7 +678,8 @@ function renderProfile(id){
 async function hentHotelbedsBilder(h){
   const status = document.getElementById("hbStatus");
   if(!slugifyBildebank(h.navn)){ status.textContent = "Fyll inn hotellnavnet først."; return; }
-  if((h.hotelbeds_kode || "").trim()) return visHotelbedsBilder(h);
+  // hotelbeds_kode er et tall i databasen - gjøres alltid om til tekst.
+  if(String(h.hotelbeds_kode ?? "").trim()) return visHotelbedsBilder(h);
   return visHotelbedsSok(h);
 }
 
@@ -745,7 +748,7 @@ async function visHotelbedsBilder(h){
   status.textContent = "Henter bilder fra Hotelbeds…";
   velger.innerHTML = "";
   let data;
-  try{ data = await hbDetaljer(h.hotelbeds_kode.trim()); }
+  try{ data = await hbDetaljer(String(h.hotelbeds_kode).trim()); }
   catch(err){ status.textContent = err.message; return; }
   if(!data.bilder.length){ status.textContent = `Hotelbeds har ingen bilder av ${data.navn || "hotellet"}.`; return; }
   status.textContent = "";
@@ -854,8 +857,8 @@ function renderComments(h){
 
 function exportCsv(){
   const list = filteredHotels();
-  const headers = ["Navn","By","Land","Har brukt hotellet","Prisnivå","Kapasitet","Kontaktperson","Telefon","E-post","Nettside"];
-  const rows = list.map(h => [h.navn, h.by, h.land, h.bruk ? h.bruk.radgivere.join(", ") : "", h.prisniva, h.kapasitet, h.kontaktperson, h.telefon, h.epost, h.nettside]);
+  const headers = ["Navn","By","Land","Har brukt hotellet","Sist brukt","Kontaktperson","Telefon","E-post","Nettside"];
+  const rows = list.map(h => [h.navn, h.by, h.land, h.bruk ? h.bruk.radgivere.join(", ") : "", sistBrukt(h) ? fmtDatoKort(sistBrukt(h)) : "", h.kontaktperson, h.telefon, h.epost, h.nettside]);
   const csv = [headers, ...rows]
     .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
     .join("\r\n");

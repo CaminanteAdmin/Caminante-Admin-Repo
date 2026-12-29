@@ -2771,7 +2771,7 @@ function sokHotelbedsIDropdown(dd, query, item){
     try{ data = await hbSok(dest[0], q); }
     catch(err){ if(mitt === hbSokNr) seksjon().innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds</div><div class="hotell-opt hotell-opt-info hb-rad">${escapeHtml(err.message)}</div>`; return; }
     if(mitt !== hbSokNr) return;
-    const kjente = new Set(hotellOversikt.map(h=> h.hotelbeds_kode).filter(Boolean));
+    const kjente = new Set(hotellOversikt.map(h=> h.hotelbeds_kode).filter(Boolean).map(String));
     const treff = data.treff.filter(t=> !kjente.has(t.kode));
     const s = seksjon();
     if(!treff.length){
@@ -2790,7 +2790,7 @@ function sokHotelbedsIDropdown(dd, query, item){
 }
 
 async function velgHotelbedsInn(item, treff, rm, dest){
-  const finnes = hotellOversikt.find(h=> h.hotelbeds_kode === treff.kode);
+  const finnes = hotellOversikt.find(h=> h.hotelbeds_kode != null && String(h.hotelbeds_kode) === String(treff.kode));
   if(finnes) return velgHotellFraOversiktInn(item, finnes.id);
   const bak = document.createElement("div");
   bak.className = "hb-modal-bak";
