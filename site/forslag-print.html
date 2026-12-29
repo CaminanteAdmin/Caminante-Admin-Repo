@@ -1069,7 +1069,7 @@ async function main(){
   let side1 = brandbarHtml;
   if(f.hovedbilde_url) side1 += `<img class="hero-img" src="${esc(pdfBilde(f.hovedbilde_url, "hero"))}" alt="">`;
   side1 += `<div class="hero-text">
-    <div class="kicker">${dokType}</div>
+    <div class="kicker">${erTilbud ? "Reisetilbud" : dokType}</div>
     <h1${tittelPx !== TITTEL_PX ? ` style="font-size:${tittelPx}px"` : ""}>${esc(tittelTekst)}</h1>
     ${f.kunde_navn ? `<div class="utarbeidet">Utarbeidet for ${esc(f.kunde_navn)}${f.kontaktperson ? `, v/ ${esc(f.kontaktperson)}` : ""}</div>` : ""}
   </div>`;

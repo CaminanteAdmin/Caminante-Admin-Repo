@@ -219,6 +219,9 @@
     font-size:11.5px; font-weight:600; color:var(--ink-secondary);
     text-transform:uppercase; letter-spacing:0.03em; margin-bottom:6px;
   }
+  /* 29.12.2026: tømmer alle dagene (tittel, tekst og bilder) på én gang. */
+  .fp-tom-program{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--surface-1); color:#b04a4a; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .fp-tom-program:hover{ background:#fbeaea; border-color:#d03b3b; }
   .fp-program-melding{ font-size:13px; color:var(--ink-secondary); line-height:1.5; }
   .fp-program-bevart{
     background:#fdf4e3; border:1px solid #eddaaf; border-radius:10px;
@@ -1179,7 +1182,7 @@
        handling, ikke noe systemet gjør av seg selv. -->
   <div class="tab-panel" data-tab="program">
     <div class="card">
-      <div class="card-title">Program - dag for dag</div>
+      <div class="ki-tittel-rad"><div class="card-title">Program - dag for dag</div><button type="button" class="fp-tom-program" id="btnTomProgram" style="display:none;">Tøm programmet</button></div>
       <div class="field-hint" style="margin-bottom:12px;">Dagene følger datoene i Reiseinfo.</div>
       <div id="programHolder"></div>
       <button type="button" class="add-item-btn" id="btnNyDag" style="display:none;">+ Legg til dag</button>
@@ -3079,7 +3082,22 @@ function renderProgram(){
   });
 
   nyBtn.style.display = (N || omvendt) ? "none" : "";
+  el("btnTomProgram").style.display = state.dagsprogram.some(dagHarInnhold) ? "" : "none";
 }
+
+// Tømmer hele programmet: tittel, tekst og bilder på alle dagene. Dagene
+// selv blir stående (de følger datoene), men er tomme og vises ikke i PDF-en.
+el("btnTomProgram").addEventListener("click", ()=>{
+  if(state.dagsprogram.some(d=> programDagOpptatt.has(d.clientKey))){ alert("Programmet laster opp bilder. Vent til opplastingen er ferdig."); return; }
+  const dager = state.dagsprogram.filter(dagHarInnhold).length;
+  const bilder = state.bilder.filter(b=> b.fields.kategori === "Program").length;
+  if(!confirm(`Tømme programmet? Tittel og tekst på ${dager} dag${dager===1?"":"er"}${bilder ? ` og ${bilder} bilde${bilder===1?"":"r"}` : ""} fjernes. Det kan ikke angres.`)) return;
+  state.dagsprogram.forEach(d=>{ d.fields.overskrift = ""; d.fields.tekst = ""; });
+  state.bilder = state.bilder.filter(b=> b.fields.kategori !== "Program");
+  markerSkittenEtterOpplasting();
+  renderProgram();
+  oppdaterPdfVarsler();
+});
 
 // Manuell sletting (kun uten datoer): dagene etter rykker opp. Bildene på
 // dagen fjernes fra state - i basen forsvinner radene via cascade når dagen
