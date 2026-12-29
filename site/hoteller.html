@@ -700,7 +700,7 @@ async function lagKiBeskrivelse(h){
   if(knapp()) knapp().disabled = true;
   if(st()) st().textContent = "Skriver beskrivelse …";
   try{
-    const { tekst } = await hbKiBeskrivelse(h.hotelbeds_kode);
+    const { tekst } = await hbKiBeskrivelse(h.hotelbeds_kode, { navn: h.navn, by: h.by, land: h.land, beskrivelse: h.beskrivelse });
     await updateHotell(h.id, { beskrivelse: tekst, beskrivelse_utkast: true });
     if(st()) st().textContent = "";
   } catch(err){

@@ -90,7 +90,8 @@ const hbSok = (dest, q) => hbApi(`/api/hotelbeds/sok?dest=${encodeURIComponent(d
 const hbDetaljer = (kode) => hbApi(`/api/hotelbeds/bilder?kode=${encodeURIComponent(kode)}`);
 // KI-utkast til hotellbeskrivelse (29.12.2026), laget av workeren med Claude
 // ut fra Hotelbeds-innholdet. Gir { tekst } eller kaster feil med melding.
-const hbKiBeskrivelse = (kode) => hbApi("/api/hotelbeds/ki-beskrivelse", { kode: String(kode) });
+// reserve: { navn, by, land, beskrivelse } brukes hvis Hotelbeds ikke svarer.
+const hbKiBeskrivelse = (kode, reserve) => hbApi("/api/hotelbeds/ki-beskrivelse", { kode: String(kode ?? ""), ...(reserve || {}) });
 
 // Foreslår de beste bildene til et tilbud (29.12.2026): en fast miks som
 // selger et hotell - fasade/oversikt først (blir hovedbildet), så rom,

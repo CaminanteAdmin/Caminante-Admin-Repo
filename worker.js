@@ -876,7 +876,7 @@ async function hotelbedsDestinasjonHoteller(request, env, dest) {
   const hoteller = [];
   for (let fra = 1; fra < 20000; fra += 1000) {
     const res = await fetch(`${base}/hotel-content-api/1.0/hotels?destinationCode=${dest}&fields=code,name,categoryCode,address&language=ENG&useSecondaryLanguage=false&from=${fra}&to=${fra + 999}`, { headers: await hotelbedsHeaders(env) });
-    if (res.status === 429) throw new Error("Hotelbeds-kvoten for i dag er brukt opp. Prøv igjen i morgen.");
+    if (res.status === 429 || res.status === 403) throw new Error(res.status === 403 && !/quota/i.test(await res.text().catch(() => "")) ? "Hotelbeds godtok ikke API-nøkkelen." : "Hotelbeds-kvoten for i dag er brukt opp. Prøv igjen i morgen.");
     if (!res.ok) throw new Error(`Hotelbeds svarte med feil ${res.status}.`);
     const d = await res.json();
     for (const h of d.hotels || []) {
@@ -901,7 +901,12 @@ async function hotelbedsDetaljer(request, env, kode) {
   try {
     res = await fetch(`${base}/hotel-content-api/1.0/hotels/${kode}/details?language=NOR&useSecondaryLanguage=true`, { headers: await hotelbedsHeaders(env) });
   } catch (err) { throw Object.assign(new Error("Fikk ikke kontakt med Hotelbeds."), { status: 502 }); }
-  if (res.status === 401 || res.status === 403) throw Object.assign(new Error("Hotelbeds godtok ikke API-nøkkelen."), { status: 502 });
+  // Hotelbeds svarer 403 «Quota exceeded» når dagens kvote er brukt opp.
+  if (res.status === 403 || res.status === 401) {
+    const t = await res.text().catch(() => "");
+    if (/quota/i.test(t)) throw Object.assign(new Error("Hotelbeds-kvoten for i dag er brukt opp. Prøv igjen i morgen."), { status: 502, kvote: true });
+    throw Object.assign(new Error("Hotelbeds godtok ikke API-nøkkelen."), { status: 502 });
+  }
   if (res.status === 404) throw Object.assign(new Error(`Fant ikke hotell ${kode} hos Hotelbeds.`), { status: 404 });
   if (res.status === 429) throw Object.assign(new Error("Hotelbeds-kvoten for i dag er brukt opp. Prøv igjen i morgen."), { status: 502 });
   if (!res.ok) throw Object.assign(new Error(`Hotelbeds svarte med feil ${res.status}.`), { status: 502 });
@@ -980,14 +985,25 @@ async function handleKiHotellbeskrivelse(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
   if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "KI er ikke koblet til ennå - ANTHROPIC_API_KEY mangler i Cloudflare." }, 503);
-  if (hotelbedsMangler(env)) return jsonSvar({ error: "Hotelbeds er ikke koblet til ennå." }, 503);
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  // Grunnlaget er Hotelbeds-detaljene. Får vi ikke hentet dem (kvoten er
+  // brukt opp, eller hotellet finnes ikke der), brukes det admin selv sender
+  // med: navn, by, land og den nåværende beskrivelsen.
   const kode = String(body.kode || "");
-  if (!/^\d{1,9}$/.test(kode)) return jsonSvar({ error: "Hotellet mangler Hotelbeds-kode." }, 400);
-  let h;
-  try { h = await hotelbedsDetaljer(request, env, kode); }
-  catch (err) { return jsonSvar({ error: err.message }, err.status || 502); }
+  const reserve = {
+    name: { content: String(body.navn || "").slice(0, 200) },
+    city: { content: [body.by, body.land].filter(Boolean).join(", ").slice(0, 200) },
+    description: { content: String(body.beskrivelse || "").slice(0, 4000) },
+  };
+  let h = null;
+  if (/^\d{1,9}$/.test(kode) && !hotelbedsMangler(env)) {
+    try { h = await hotelbedsDetaljer(request, env, kode); } catch (err) { h = null; }
+  }
+  if (!h) {
+    if (!reserve.name.content || !reserve.description.content) return jsonSvar({ error: "Fikk ikke hentet hotellet fra Hotelbeds (kvoten kan være brukt opp for i dag), og hotellet har ingen beskrivelse å ta utgangspunkt i." }, 502);
+    h = reserve;
+  }
   let res;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
