@@ -3635,19 +3635,10 @@ function kiTilbudGrunnlag(felt){
       const x = h.fields; if(!x.hotellnavn) return;
       linjer.push(`Hotell: ${x.hotellnavn}${x.stjerner ? ` (${x.stjerner} stjerner)` : ""}${x.netter ? `, ${x.netter} netter` : ""}${x.maltider ? `, ${x.maltider}` : ""}${x.beskrivelse ? ` – ${x.beskrivelse}` : ""}`);
     });
-    state.dagsprogram.forEach(d=>{
-      const x = d.fields; if(!x.overskrift && !x.tekst) return;
-      linjer.push(`Program dag ${x.dagnummer}: ${x.overskrift || ""}${x.tekst ? ` – ${x.tekst}` : ""}`);
-    });
-    state.hoydepunkter.forEach(h=>{
-      const bank = hoydepunktBankOversikt.find(b=> b.id === h.fields.hoydepunkt_id);
-      const navn = h.fields.navn_override || (bank && bank.navn) || "";
-      const tekst = h.fields.korttekst_override || (bank && bank.korttekst) || "";
-      if(navn) linjer.push(`Høydepunkt: ${navn}${tekst ? ` – ${tekst}` : ""}`);
-    });
+    // Program, høydepunkter og «Turen inkluderer» sendes ikke (29.12.2026):
+    // tekstene skrives ofte før programmet er lagt, og Claude lar seg prege
+    // av alt den får se. Tekstene skal handle om reisemålet.
   }
-  const ink = (f.inkludert || []).filter(Boolean);
-  if(ink.length) linjer.push(`Inkludert: ${ink.join("; ")}`);
   if(felt === "om_reisen" && f.ingress && f.ingress.trim()) linjer.push(`Nåværende forsideinfo: ${f.ingress.trim()}`);
   return linjer.filter(Boolean).join("\n");
 }

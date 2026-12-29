@@ -1031,14 +1031,14 @@ async function handleKiHotellbeskrivelse(request, env) {
 
 // ---------- KI-tekster til gruppetilbud (29.12.2026) ----------
 // Utkast til Forsideinfo (ingress) og Om reisen, ut fra innholdet i
-// tilbudet. Editoren sender bare reiseinnhold: reisemål, datoer, antall,
-// gruppetype, hotell, program, høydepunkter og «inkludert». Ingen kundenavn
+// tilbudet. Editoren sender bare reisemål, datoer, antall, gruppetype, fly
+// og hotell - ikke program, høydepunkter eller «inkludert». Ingen kundenavn
 // eller kontaktpersoner. Stilen følger OKs egne «Muligheter i …»-tekster (ni eksempler fra Canva).
 const KI_TILBUD_FELLES = `Du skriver tekster til gruppetilbud fra reisebyrået OK Reiser (Norge), på norsk bokmål. Leserne er grupper: skoler, firma, lag, foreninger og familier.
 
 Regler:
 - Objektiv og konkret tone, som en erfaren reiserådgiver. Ikke rett teksten mot gruppetypen eller yrket til de reisende (ikke «perfekt for lærere»). Gruppetypen kan bare påvirke hva du vektlegger.
-- Fakta om hotellet, programmet og det som er inkludert skal komme fra grunnlaget. Ikke finn på klokkeslett, priser, avstander, restauranter eller aktiviteter som ikke står der.
+- Fakta om hotellet og reisen skal komme fra grunnlaget. Ikke finn på klokkeslett, priser, avstander eller fasiliteter som ikke står der.
 - Allment kjente severdigheter og kjennetegn ved reisemålet kan du nevne.
 - Ikke nevn priser, kontaktinformasjon, kundens navn eller at teksten er laget av KI.
 - Svar bare med selve teksten, uten overskrift, anførselstegn eller forklaring.`;
@@ -1072,7 +1072,7 @@ Skriv OM REISEN: den lengre salgsteksten på side 2 i tilbudet. Sikt mot {MAL}-{
 Bygg den slik OK Reiser gjør i sine «Muligheter i …»-tekster, men uten åpningen «Et N-netters opphold i …» - den står allerede i forsideinfoen på side 1. Begynn i stedet med det som tilsvarer avsnitt 2 i eksemplene. Står det en nåværende forsideinfo i grunnlaget, skal du ikke gjenta formuleringer eller detaljer fra den.
 1. Hva byen eller stedet byr på: kjente severdigheter og stemning.
 2. Hvor dere bor: hotellet og beliggenheten, ut fra grunnlaget.
-3. Hva gruppen kan gjøre, og hva vi kan organisere: utflukter, byvandringer, middager og dagsturer som er typiske for reisemålet. Teksten skrives ofte før programmet er lagt, og programmet kan endres, så den skal ikke bygge på programmet. Har tilbudet et program, kan du nevne én eller to av opplevelsene som eksempler, men ikke gå gjennom programmet.
+3. Hva gruppen kan gjøre, og hva vi kan organisere: utflukter, byvandringer, middager og dagsturer som er typiske for reisemålet. Teksten skrives før programmet er lagt, så den skal være generell og passe uansett hvilket program gruppen ender med.
 4. Avslutt gjerne med at vi skreddersyr opplevelsene etter gruppens ønsker.
 
 Tone og detaljnivå:
