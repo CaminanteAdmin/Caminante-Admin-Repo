@@ -485,6 +485,7 @@
 <script src="shared/supabase-client.js"></script>
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
+<script src="shared/standardtekster.js"></script>
 
 <header class="app-header">
   <div>
@@ -2707,10 +2708,13 @@ async function opprettForslagFraKalkyle(){
   }
   const destinasjon = strVal('m1_navn','') || '';
   const tittel = strVal('meta_navn','') || destinasjon || `Nytt ${FIRMA.tekst.tilbud}`;
+  // Vilkår, forbehold, veien videre og «Ikke inkludert» fra fanen Standardtekster.
+  const standard = await hentStandardtekster();
   const payload = {
+    ...standard,
     tittel,
     destinasjon,
-    kundetype: currentSkoleId ? 'Skole' : 'Annen gruppe',
+    kundetype: currentSkoleId ? 'Skole' : FIRMA.standardKundetype,
     ...(FIRMA.moduler.skoler ? { skole_id: currentSkoleId || null } : {}),
     // v: kunde_navn ble tidligere ikke satt her i det hele tatt - "Kundenavn"
     // fra kalkylen (meta_navn - samme felt brukes både som fritekst
@@ -2735,7 +2739,7 @@ async function opprettForslagFraKalkyle(){
     inkludert: bygInkludertFraKalkyle(gm1),
     // v: standard "Ikke inkludert"-punkter forhåndsutfylt - samme standardliste
     // som "+ Nytt forslag" i forslag.html, fritt redigerbare/slettbare etterpå.
-    ikke_inkludert: ["Øvrige måltider", "Reiseforsikring", "Eventuell tips til guide og sjåfør"],
+    ikke_inkludert: standard.ikke_inkludert,
     opprettet_av: currentUserId,
   };
   const { data, error } = await window.sb.from('forslag').insert(payload).select().single();

@@ -51,6 +51,10 @@ window.FIRMA = {
     {
       "label": "Personer",
       "href": "personer.html"
+    },
+    {
+      "label": "Standardtekster",
+      "href": "standardtekster.html"
     }
   ],
   "farger": {

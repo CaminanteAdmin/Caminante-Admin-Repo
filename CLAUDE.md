@@ -57,6 +57,8 @@ og melde feil på det OK faktisk bruker. Påmeldingsturer, bibelcamper, påmeldi
 priskalkulator er fjernet fra Caminante (`FIRMA.moduler.kalkyle = false` skjuler kalkylekoblingen i tilbudet), og det samme er EuroBonus og Scandic Bonusnetter (dataene ligger fortsatt
 i databasen). Caminante har ingen egen oversiktsside: `FIRMA.startside` er `forslag.html`, og
 `index.html` sender videre dit (se `firma-oppsett.js`).
+Standardtekstene for nye gruppetilbud redigeres i fanen Standardtekster (tabellen `standardtekster`,
+`sql/2026-12-29_standardtekster.sql`, lest via `shared/standardtekster.js`).
 
 - Ny side: legg `<script src="shared/firma.js"></script>` og `<script src="shared/firma-oppsett.js"></script>`
   rett etter `<title>`. Tilbuds- og kalkylesidene har `<meta name="firma-side" content="blaa">` foran,

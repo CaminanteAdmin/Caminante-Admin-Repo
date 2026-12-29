@@ -204,6 +204,7 @@
 <script src="shared/supabase-client.js"></script>
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
+<script src="shared/standardtekster.js"></script>
 <script>
 /* ---------- Referansedata ----------
    Status/kundetype er Postgres-enum (forslag_status/forslag_kundetype) siden
@@ -394,13 +395,16 @@ function standardTilbudsfrist(){
 }
 
 async function createForslag(){
+  // Standardtekstene (vilkår, forbehold, veien videre og «Ikke inkludert»)
+  // hentes fra fanen Standardtekster (shared/standardtekster.js) og er fritt
+  // redigerbare etterpå per gruppetilbud. Kundetypen er firmaets standard.
+  const standard = await hentStandardtekster();
   const { data, error } = await window.sb.from("forslag").insert({
+    ...standard,
     tittel: `Nytt ${FIRMA.tekst.tilbud}`,
+    kundetype: FIRMA.standardKundetype,
     opprettet_av: currentUserId,
     tilbudsfrist: standardTilbudsfrist(),
-    // v: standard "Ikke inkludert"-punkter forhåndsutfylt på alle nye
-    // forslag - fritt redigerbare/slettbare etterpå per forslag.
-    ikke_inkludert: ["Øvrige måltider", "Reiseforsikring", "Eventuell tips til guide og sjåfør"],
   }).select().single();
   if(error){ alert(`Kunne ikke opprette ${FIRMA.tekst.tilbud}: ` + error.message); return; }
   window.location.href = `forslag-editor.html?id=${encodeURIComponent(data.id)}`;
