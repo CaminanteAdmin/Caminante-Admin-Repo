@@ -2602,7 +2602,7 @@ function renderHotell(){
            avstand til feltradene over. -->
       <div class="egenskaper-wrap h-egenskaper-wrap" style="margin-top:20px; margin-bottom:14px;"></div>
       <div class="field-grid">
-        <label class="span-full">Hotellbeskrivelse${item.kiUtkast ? ' <span class="ki-merke">Utkast fra KI – les gjennom</span>' : ""}</label><textarea class="h-beskrivelse span-full">${escapeHtml(f.beskrivelse)}</textarea>
+        <label class="span-full">Hotellbeskrivelse${item.kiUtkast ? ' <span class="ki-merke">Skrevet av Claude – les gjennom</span>' : ""}</label><textarea class="h-beskrivelse span-full">${escapeHtml(f.beskrivelse)}</textarea>
         <div class="ordteller h-beskrivelse-teller span-full" style="margin-top:-6px;"></div>
         <label class="span-full">Intern kommentar</label><textarea class="h-prisinfo span-full">${escapeHtml(f.prisinfo)}</textarea>
       </div>

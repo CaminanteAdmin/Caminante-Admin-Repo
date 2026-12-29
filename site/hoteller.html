@@ -616,7 +616,7 @@ function renderProfile(id){
           ${reisemaalOversikt.map(rm=>`<option value="${rm.id}" ${h.reisemaal_id===rm.id?"selected":""}>${escapeHtml(rm.navn)}${rm.land?` (${escapeHtml(rm.land)})`:""}</option>`).join("")}
         </select>
         <label>Beskrivelse</label><textarea id="f-beskrivelse" placeholder="Generell, fri beskrivelse av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag">${escapeHtml(h.beskrivelse)}</textarea>
-        ${FIRMA.moduler.hotelbeds && h.hotelbeds_kode != null ? `<div class="hb-rad ki-rad"><button type="button" class="small-btn ki-knapp" id="kiBeskrivelseBtn">✦ Lag ny beskrivelse med Claude</button>${h.beskrivelse_utkast ? '<span class="ki-merke">Utkast fra Claude – les gjennom</span>' : ""}<span class="hb-status" id="kiStatus"></span></div>` : ""}
+        ${FIRMA.moduler.hotelbeds && h.hotelbeds_kode != null ? `<div class="hb-rad ki-rad"><button type="button" class="small-btn ki-knapp" id="kiBeskrivelseBtn">✦ Lag ny beskrivelse med Claude</button>${h.beskrivelse_utkast ? '<span class="ki-merke">Skrevet av Claude – les gjennom</span>' : ""}<span class="hb-status" id="kiStatus"></span></div>` : ""}
         <label>Hotellegenskaper</label>
         <div class="egenskaper-wrap">
           ${HOTELLEGENSKAPER_OPTIONS.map((eg,i)=>`
@@ -685,7 +685,7 @@ function renderProfile(id){
   });
   const kiBtn = document.getElementById("kiBeskrivelseBtn");
   if(kiBtn) kiBtn.addEventListener("click", ()=>{
-    if((h.beskrivelse || "").trim() && !h.beskrivelse_utkast && !confirm("Erstatte den nåværende beskrivelsen med et nytt utkast fra KI?")) return;
+    if((h.beskrivelse || "").trim() && !h.beskrivelse_utkast && !confirm("Erstatte den nåværende beskrivelsen med en ny beskrivelse fra Claude?")) return;
     lagKiBeskrivelse(h);
   });
   bind("f-kontaktperson","kontaktperson"); bind("f-telefon","telefon"); bind("f-epost","epost");
