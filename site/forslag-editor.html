@@ -575,6 +575,9 @@
      stedet for det vanlige 880px-taket alle andre faner har) - det var mye
      ledig plass til høyre i 50/50-oppsettet ved normal skjermbredde. */
   .tab-panel[data-tab="presentasjon"]{ max-width:none; }
+  .hp-bank-hint{ font-size:12px; color:var(--ink-muted); margin:0 0 8px; }
+  .hp-bank-chip[draggable="true"]{ cursor:grab; }
+  #hoydepunktList .item-block.hp-bytt{ outline:2px dashed var(--blue); outline-offset:2px; background:var(--card-bg); }
   .pres-tittel{ display:block; width:calc(666px + 26px); max-width:100%; font:inherit; font-size:15px; padding:8px 10px;
     border:1px solid var(--hairline); border-radius:6px; background:var(--surface-1); color:var(--ink-primary); }
   .pres-tittel:focus{ outline:none; border-color:var(--blue); }
@@ -3597,6 +3600,10 @@ function oppdaterPdfVarsler(erTilbud){
         : `Om reisen er for lang for side 2 - kort ned teksten med ca. ${linjerForMye} linje${linjerForMye===1?"":"r"}.`);
     }
   }
+  // 29.12.2026: forsiden har plass til nøyaktig fire høydepunkter (2 eller 3
+  // ser rart ut, flere blir for mye) - fire er obligatorisk.
+  if(state.hoydepunkter.length !== HOYDEPUNKT_ANTALL)
+    varsler.push(`Forsiden trenger ${HOYDEPUNKT_ANTALL} høydepunkter - ${FIRMA.tekst.tilbudet} har ${state.hoydepunkter.length}. Velg under Presentasjon.`);
   // 0/2/4-regelen for hotell- og programbilder (06.09.2026), både for
   // Reiseforslag og Tilbud. Eksisterende data med 1 eller 3 bilder endres
   // aldri i det stille - det stoppes her med tydelig beskjed.
@@ -3721,6 +3728,7 @@ function velgReisemaalInn(id){
   const gammelDest = destinasjonFlyplass();
   f.reisemaal_id = r.id;
   if(brukDestinasjonFlyplass(gammelDest, destinasjonFlyplass())){ renderTransport(); syncOgRenderInkludert(); }
+  autoVelgHoydepunkter();
   f.om_reisemalet = r.om_reisemaalet || "";
   el("presReisemaalSok").value = "";
   el("presReisemaalWrap").style.display = "none";
@@ -3830,13 +3838,20 @@ function renderHoydepunkter(){
   } else if(!tilgjengelig.length){
     bankRad.innerHTML = '<div class="hp-bank-tom">Alle høydepunkter fra banken er allerede lagt til.</div>';
   } else {
-    bankRad.innerHTML = '<div class="hp-bank-rad"></div>';
+    // 29.12.2026: et høydepunkt fra banken kan dras over et valgt høydepunkt
+    // for å bytte det ut. Med fire valgt er det eneste måten å legge til på.
+    const fullt = state.hoydepunkter.length >= HOYDEPUNKT_ANTALL;
+    bankRad.innerHTML = `<div class="hp-bank-hint">${fullt
+      ? `${HOYDEPUNKT_ANTALL} høydepunkter er valgt. Dra et høydepunkt herfra over et av dem under for å bytte det ut.`
+      : "Klikk for å legge til, eller dra over et valgt høydepunkt for å bytte det ut."}</div><div class="hp-bank-rad"></div>`;
     const rad = bankRad.querySelector(".hp-bank-rad");
     tilgjengelig.forEach(h=>{
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "hp-bank-chip";
-      chip.textContent = "+ " + h.navn;
+      chip.textContent = (fullt ? "⠿ " : "+ ") + h.navn;
+      chip.draggable = true;
+      chip.addEventListener("dragstart", e=>{ e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/hp-bank", h.id); e.dataTransfer.setData("text/plain", h.navn); });
       chip.addEventListener("click", ()=> leggTilHoydepunktFraBank(h.id));
       rad.appendChild(chip);
     });
@@ -3869,6 +3884,24 @@ function renderHoydepunkter(){
       </div>
     `;
     wrap.appendChild(card);
+    // 29.12.2026: slipp et høydepunkt fra banken her for å bytte ut dette.
+    // Plassen beholdes; tittel og tekst hentes fra banken, bildet nullstilles.
+    card.addEventListener("dragover", e=>{
+      if(!e.dataTransfer.types.includes("text/hp-bank")) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = "copy"; card.classList.add("hp-bytt");
+    });
+    card.addEventListener("dragleave", ()=> card.classList.remove("hp-bytt"));
+    card.addEventListener("drop", e=>{
+      const nyId = e.dataTransfer.getData("text/hp-bank");
+      card.classList.remove("hp-bytt");
+      if(!nyId) return;
+      e.preventDefault();
+      const ny = hoydepunktBankOversikt.find(h=>h.id===nyId);
+      if(!ny || state.hoydepunkter.some(h=>h.fields.hoydepunkt_id===nyId)) return;
+      Object.assign(f, { hoydepunkt_id:ny.id, navn_override: ny.navn || null, korttekst_override: ny.korttekst || null, valgt_bilde_id:null, bilde_url:null });
+      renderHoydepunkter();
+      renderBilder();
+    });
     // Pkt 13A: feltene viser og lagrer tilbudets EGEN tekst
     // (navn_override/korttekst_override). Banken røres aldri herfra.
     card.querySelector(".hp-navn-ov").addEventListener("change", e=>{ f.navn_override = e.target.value.slice(0, TEGN.hpNavn) || null; oppdaterPdfVarsler(); });
@@ -3897,10 +3930,32 @@ function renderHoydepunkter(){
   oppdaterPdfVarsler();
 }
 
+// 29.12.2026: fire høydepunkter per tilbud. Har tilbudet ingen, velges de fire
+// første fra reisemålets bank automatisk (ved åpning og ved bytte av
+// reisemål) - de kan fjernes og byttes ut.
+const HOYDEPUNKT_ANTALL = 4;
+function autoVelgHoydepunkter(){
+  if(state.hoydepunkter.length) return;
+  hoydepunktBankForValgtReisemaal().slice(0, HOYDEPUNKT_ANTALL).forEach(bank=>{
+    state.hoydepunkter.push({
+      id:null, clientKey:newClientKey(),
+      fields:{ hoydepunkt_id:bank.id, sortering: state.hoydepunkter.length,
+        navn_override: bank.navn || null, korttekst_override: bank.korttekst || null,
+        valgt_bilde_id:null, bilde_url:null },
+    });
+  });
+  // Lagres som en vanlig endring (autolagringen er klar litt etter innlasting).
+  if(state.hoydepunkter.length) setTimeout(markerSkittenEtterOpplasting, 3000);
+}
+
 function leggTilHoydepunktFraBank(hoydepunktId){
   // Pkt 13A: banken er mal - teksten kopieres inn som tilbudets egen ved
   // valg, og kan tilpasses lokalt etterpå.
   const bank = hoydepunktBankOversikt.find(h=>h.id===hoydepunktId);
+  if(state.hoydepunkter.length >= HOYDEPUNKT_ANTALL){
+    alert(`Det er allerede valgt ${HOYDEPUNKT_ANTALL} høydepunkter. Fjern ett for å bytte.`);
+    return;
+  }
   state.hoydepunkter.push({
     id:null, clientKey:newClientKey(),
     fields:{ hoydepunkt_id:hoydepunktId, sortering: state.hoydepunkter.length,
@@ -4695,6 +4750,7 @@ function renderAll(){
   renderProgram();
   brukAvreiseflyplass(null, (state.forslag && state.forslag.avreisested) || "");
   brukDestinasjonFlyplass(null, destinasjonFlyplass());
+  if(!renderAll.hpAuto){ renderAll.hpAuto = true; autoVelgHoydepunkter(); }
   renderTransport();
   renderHotell();
   renderPris();
