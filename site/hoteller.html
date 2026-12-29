@@ -544,7 +544,8 @@ function renderProfile(id){
           <option value="">Ikke knyttet til et reisemål</option>
           ${reisemaalOversikt.map(rm=>`<option value="${rm.id}" ${h.reisemaal_id===rm.id?"selected":""}>${escapeHtml(rm.navn)}${rm.land?` (${escapeHtml(rm.land)})`:""}</option>`).join("")}
         </select>
-        <label>Beskrivelse</label><textarea id="f-beskrivelse" placeholder="Generell, fri beskrivelse av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag">${escapeHtml(h.beskrivelse)}</textarea>
+        <label>Beskrivelse${h.beskrivelse_utkast ? ' <span class="ki-merke">Utkast fra KI – les gjennom</span>' : ""}</label><textarea id="f-beskrivelse" placeholder="Generell, fri beskrivelse av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag">${escapeHtml(h.beskrivelse)}</textarea>
+        ${FIRMA.moduler.hotelbeds && h.hotelbeds_kode != null ? `<div class="hb-rad" style="margin-top:4px;"><button type="button" class="egne-bilder-knapp" id="kiBeskrivelseBtn">Lag ny beskrivelse med KI</button><span class="hb-status" id="kiStatus"></span></div>` : ""}
         <label>Hotellegenskaper</label>
         <div class="egenskaper-wrap">
           ${HOTELLEGENSKAPER_OPTIONS.map((eg,i)=>`
@@ -601,7 +602,16 @@ function renderProfile(id){
     });
   };
   bind("f-navn","navn"); bind("f-by","by"); bind("f-land","land"); bind("f-nettside","nettside");
-  bind("f-beskrivelse","beskrivelse");
+  // Endrer man beskrivelsen, er den ikke lenger et ulest KI-utkast.
+  document.getElementById("f-beskrivelse").addEventListener("change", async (e)=>{
+    // beskrivelse_utkast finnes bare i OKs database (Hotelbeds/KI).
+    await updateHotell(h.id, FIRMA.moduler.hotelbeds ? { beskrivelse: e.target.value, beskrivelse_utkast: false } : { beskrivelse: e.target.value });
+  });
+  const kiBtn = document.getElementById("kiBeskrivelseBtn");
+  if(kiBtn) kiBtn.addEventListener("click", ()=>{
+    if((h.beskrivelse || "").trim() && !h.beskrivelse_utkast && !confirm("Erstatte den nåværende beskrivelsen med et nytt utkast fra KI?")) return;
+    lagKiBeskrivelse(h);
+  });
   bind("f-kontaktperson","kontaktperson"); bind("f-telefon","telefon"); bind("f-epost","epost");
   // Hotelbeds finnes bare hos firma med FIRMA.moduler.hotelbeds (OK).
   if(FIRMA.moduler.hotelbeds) document.getElementById("f-hotelbeds").addEventListener("change", async (e)=>{
@@ -683,6 +693,22 @@ async function hentHotelbedsBilder(h){
   return visHotelbedsSok(h);
 }
 
+// KI-utkast til beskrivelsen (29.12.2026) - se /api/hotelbeds/ki-beskrivelse.
+async function lagKiBeskrivelse(h){
+  const st = ()=> document.getElementById("kiStatus");
+  const knapp = ()=> document.getElementById("kiBeskrivelseBtn");
+  if(knapp()) knapp().disabled = true;
+  if(st()) st().textContent = "Skriver beskrivelse …";
+  try{
+    const { tekst } = await hbKiBeskrivelse(h.hotelbeds_kode);
+    await updateHotell(h.id, { beskrivelse: tekst, beskrivelse_utkast: true });
+    if(st()) st().textContent = "";
+  } catch(err){
+    if(st()) st().textContent = err.message;
+    if(knapp()) knapp().disabled = false;
+  }
+}
+
 async function visHotelbedsSok(h){
   const status = document.getElementById("hbStatus");
   const velger = document.getElementById("hbVelger");
@@ -736,6 +762,8 @@ async function visHotelbedsSok(h){
     h.hotelbeds_kode = kode;
     const felt = document.getElementById("f-hotelbeds"); if(felt) felt.value = kode;
     await updateHotell(h.id, { hotelbeds_kode: kode });
+    // Har hotellet ingen beskrivelse, lages et KI-utkast med en gang.
+    if(!(h.beskrivelse || "").trim()) lagKiBeskrivelse(h);
     await hbHuskDestinasjon(reisemaalOversikt.find(r=> r.id === h.reisemaal_id), dest && dest[0]);
     visHotelbedsBilder(h);
   });

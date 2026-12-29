@@ -2560,7 +2560,7 @@ function renderHotell(){
            avstand til feltradene over. -->
       <div class="egenskaper-wrap h-egenskaper-wrap" style="margin-top:20px; margin-bottom:14px;"></div>
       <div class="field-grid">
-        <label class="span-full">Hotellbeskrivelse</label><textarea class="h-beskrivelse span-full">${escapeHtml(f.beskrivelse)}</textarea>
+        <label class="span-full">Hotellbeskrivelse${item.kiUtkast ? ' <span class="ki-merke">Utkast fra KI – les gjennom</span>' : ""}</label><textarea class="h-beskrivelse span-full">${escapeHtml(f.beskrivelse)}</textarea>
         <div class="ordteller h-beskrivelse-teller span-full" style="margin-top:-6px;"></div>
         <label class="span-full">Intern kommentar</label><textarea class="h-prisinfo span-full">${escapeHtml(f.prisinfo)}</textarea>
       </div>
@@ -2595,7 +2595,7 @@ function renderHotell(){
     // tegngrense, samme teller som Presentasjon-feltene.
     const hBeskr = card.querySelector(".h-beskrivelse"), hTeller = card.querySelector(".h-beskrivelse-teller");
     refreshTegnteller(hBeskr, hTeller, TEGN.hotell);
-    hBeskr.addEventListener("input", ()=>{ f.beskrivelse = refreshTegnteller(hBeskr, hTeller, TEGN.hotell, false, true) || null; });
+    hBeskr.addEventListener("input", ()=>{ f.beskrivelse = refreshTegnteller(hBeskr, hTeller, TEGN.hotell, false, true) || null; if(item.kiUtkast){ item.kiUtkast = false; const m = card.querySelector(".ki-merke"); if(m) m.remove(); } });
     // v20: Hotellnavn, Netter, Romtype og Måltider kan alle påvirke den
     // auto-foreslåtte hotell-linjen i Inkludert - synk på nytt når en av dem
     // endres (Netter/Romtype har egne addEventListener-kall like ved siden
@@ -2815,7 +2815,8 @@ async function velgHotelbedsInn(item, treff, rm, dest){
         // Reisemålet settes bare når hotellet ligger i tilbudets egen destinasjon
         // (et Firenze-hotell på en Roma-tur skal ikke kobles til Roma).
         navn: treff.navn, by: data.by || "", land: (iRm ? rm.land : hbLandNavn(dest && dest[2])) || (rm && rm.land) || "", reisemaal_id: iRm ? rm.id : null,
-        stjerner: data.stjerner || treff.stjerner || null, beskrivelse: data.beskrivelse || null,
+        // Beskrivelsen er et KI-utkast (lages under), ikke Hotelbeds' egen tekst.
+        stjerner: data.stjerner || treff.stjerner || null, beskrivelse: null,
         nettside: data.nettside || "", hotelbeds_kode: treff.kode, status: "Research",
         prisniva: "", kapasitet: "", kontaktperson: "", telefon: "", epost: "", opprettet_av: currentUserId,
       }).select().single();
@@ -2824,6 +2825,12 @@ async function velgHotelbedsInn(item, treff, rm, dest){
       hotellOversikt.sort((a,b)=> (a.navn||"").localeCompare(b.navn||"", "nb"));
       const { nye, feilet } = await hbLeggBilderIHotell({ ...hotell, bilder: [] }, valgte, (i, n)=>{ knapp.textContent = `Henter bilde ${i} av ${n}…`; });
       hotellBankCache.set(hotell.id, nye);
+      knapp.textContent = "Skriver beskrivelse …";
+      try{
+        const { tekst } = await hbKiBeskrivelse(treff.kode);
+        const { error: e2 } = await window.sb.from("hoteller").update({ beskrivelse: tekst, beskrivelse_utkast: true }).eq("id", hotell.id);
+        if(!e2){ hotell.beskrivelse = tekst; hotell.beskrivelse_utkast = true; item.kiUtkast = true; }
+      } catch(err){ console.warn("KI-beskrivelse:", err.message); }
       if(iRm) await hbHuskDestinasjon(rm, dest && dest[0]);
       lukk();
       if(feilet) alert(`${feilet} av ${valgte.length} bilder kunne ikke hentes. Hotellet er opprettet med de øvrige.`);
@@ -2848,6 +2855,7 @@ async function velgHotellFraOversiktInn(item, id){
   f.sted = (reisemaal && reisemaal.navn) || null;
   f.land = h.land || null;
   f.beskrivelse = h.beskrivelse || null;
+  item.kiUtkast = !!(h.beskrivelse && h.beskrivelse_utkast);
   f.hotell_id = h.id;
   f.hotellegenskaper = (h.hotellegenskaper && h.hotellegenskaper.length) ? [...h.hotellegenskaper] : [];
   // v: Antall stjerner følger med fra hotelloversikten hvis satt der, ellers

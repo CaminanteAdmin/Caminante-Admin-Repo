@@ -88,6 +88,9 @@ async function hbApi(sti, body){
 }
 const hbSok = (dest, q) => hbApi(`/api/hotelbeds/sok?dest=${encodeURIComponent(dest)}&q=${encodeURIComponent(q)}`);
 const hbDetaljer = (kode) => hbApi(`/api/hotelbeds/bilder?kode=${encodeURIComponent(kode)}`);
+// KI-utkast til hotellbeskrivelse (29.12.2026), laget av workeren med Claude
+// ut fra Hotelbeds-innholdet. Gir { tekst } eller kaster feil med melding.
+const hbKiBeskrivelse = (kode) => hbApi("/api/hotelbeds/ki-beskrivelse", { kode: String(kode) });
 
 // Foreslår de beste bildene til et tilbud (29.12.2026): en fast miks som
 // selger et hotell - fasade/oversikt først (blir hovedbildet), så rom,
@@ -205,6 +208,7 @@ function escapeHtmlHb(s){
   .hb-bilde.valgt::after{ content:"✓"; position:absolute; top:4px; right:6px; color:#fff; background:var(--blue, #0c5bd8); border-radius:50%; width:20px; height:20px; font-size:13px; display:flex; align-items:center; justify-content:center; }
   .hb-status{ font-size:12px; color:var(--ink-muted); }
   .hb-stjerner{ color:#f7bb0a; font-size:12px; letter-spacing:1px; }
+  .ki-merke{ display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; background:#fff4d6; color:#7a5600; font-size:10.5px; font-weight:600; letter-spacing:.02em; text-transform:none; vertical-align:1px; }
   `;
   document.head.appendChild(st);
 })();

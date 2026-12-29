@@ -799,18 +799,9 @@ async function handleHotelbedsBilder(request, env) {
   if (hotelbedsMangler(env)) return jsonSvar({ error: "Hotelbeds er ikke koblet til ennå - API-nøkkelen mangler i Cloudflare." }, 503);
   const kode = new URL(request.url).searchParams.get("kode") || "";
   if (!/^\d{1,9}$/.test(kode)) return jsonSvar({ error: "Hotelbeds-koden skal bare være tall." }, 400);
-  const base = env.HOTELBEDS_BASE || "https://api.test.hotelbeds.com";
-  let res;
-  try {
-    res = await fetch(`${base}/hotel-content-api/1.0/hotels/${kode}/details?language=NOR&useSecondaryLanguage=true`, { headers: await hotelbedsHeaders(env) });
-  } catch (err) {
-    return jsonSvar({ error: "Fikk ikke kontakt med Hotelbeds." }, 502);
-  }
-  if (res.status === 401 || res.status === 403) return jsonSvar({ error: "Hotelbeds godtok ikke API-nøkkelen." }, 502);
-  if (res.status === 404) return jsonSvar({ error: `Fant ikke hotell ${kode} hos Hotelbeds.` }, 404);
-  if (!res.ok) return jsonSvar({ error: `Hotelbeds svarte med feil ${res.status}.` }, 502);
-  const data = await res.json();
-  const h = data.hotel || {};
+  let h;
+  try { h = await hotelbedsDetaljer(request, env, kode); }
+  catch (err) { return jsonSvar({ error: err.message }, err.status || 502); }
   // Stiene kommer med tidsstempel bak («…_001.jpg?20250116110523?…»),
   // som tas bort. Bildetypen ligger i type.code (GEN, HAB, RES …).
   const bilder = (h.images || [])
@@ -851,12 +842,37 @@ function hbNorm(t) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-async function hotelbedsDestinasjonHoteller(env, dest, ctx) {
+// Mellomlager i Supabase (29.12.2026): Cloudflares Cache API virker ikke
+// på workers.dev-adresser, så svarene lagres i tabellen hotelbeds_cache med
+// brukerens egen innlogging (RLS: innloggede). maks = alder i sekunder.
+function sbHeaders(request, env) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  return { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+}
+async function cacheHent(request, env, nokkel, maks) {
+  try {
+    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/hotelbeds_cache?nokkel=eq.${encodeURIComponent(nokkel)}&select=data,hentet`, { headers: sbHeaders(request, env) });
+    if (!res.ok) return null;
+    const [rad] = await res.json();
+    if (!rad || Date.now() - Date.parse(rad.hentet) > maks * 1000) return null;
+    return rad.data;
+  } catch (err) { return null; }
+}
+async function cacheLagre(request, env, nokkel, data) {
+  try {
+    await fetch(`${env.SUPABASE_URL}/rest/v1/hotelbeds_cache?on_conflict=nokkel`, {
+      method: "POST",
+      headers: { ...sbHeaders(request, env), Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ nokkel, data, hentet: new Date().toISOString() }),
+    });
+  } catch (err) { /* mellomlageret er bare en sparing - feil her stopper ingenting */ }
+}
+
+async function hotelbedsDestinasjonHoteller(request, env, dest) {
   const base = env.HOTELBEDS_BASE || "https://api.test.hotelbeds.com";
-  const nokkel = new Request(`https://hotelbeds-cache.invalid/v1/${encodeURIComponent(base)}/${dest}`);
-  const cache = caches.default;
-  const lagret = await cache.match(nokkel);
-  if (lagret) return lagret.json();
+  const nokkel = `dest:${base}:${dest}`;
+  const lagret = await cacheHent(request, env, nokkel, 7 * 86400);
+  if (lagret) return lagret;
   const hoteller = [];
   for (let fra = 1; fra < 20000; fra += 1000) {
     const res = await fetch(`${base}/hotel-content-api/1.0/hotels?destinationCode=${dest}&fields=code,name,categoryCode,address&language=ENG&useSecondaryLanguage=false&from=${fra}&to=${fra + 999}`, { headers: await hotelbedsHeaders(env) });
@@ -870,10 +886,28 @@ async function hotelbedsDestinasjonHoteller(env, dest, ctx) {
     }
     if ((d.hotels || []).length < 1000) break;
   }
-  const svar = new Response(JSON.stringify(hoteller), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=604800" } });
-  const lagre = cache.put(nokkel, svar.clone());
-  if (ctx && ctx.waitUntil) ctx.waitUntil(lagre); else await lagre;
+  await cacheLagre(request, env, nokkel, hoteller);
   return hoteller;
+}
+
+// Hotelldetaljer fra Hotelbeds (norsk når det finnes), mellomlagret i ett
+// døgn - brukes både av bildevelgeren og av KI-beskrivelsen.
+async function hotelbedsDetaljer(request, env, kode) {
+  const base = env.HOTELBEDS_BASE || "https://api.test.hotelbeds.com";
+  const nokkel = `detaljer:${base}:${kode}`;
+  const lagret = await cacheHent(request, env, nokkel, 86400);
+  if (lagret) return lagret;
+  let res;
+  try {
+    res = await fetch(`${base}/hotel-content-api/1.0/hotels/${kode}/details?language=NOR&useSecondaryLanguage=true`, { headers: await hotelbedsHeaders(env) });
+  } catch (err) { throw Object.assign(new Error("Fikk ikke kontakt med Hotelbeds."), { status: 502 }); }
+  if (res.status === 401 || res.status === 403) throw Object.assign(new Error("Hotelbeds godtok ikke API-nøkkelen."), { status: 502 });
+  if (res.status === 404) throw Object.assign(new Error(`Fant ikke hotell ${kode} hos Hotelbeds.`), { status: 404 });
+  if (res.status === 429) throw Object.assign(new Error("Hotelbeds-kvoten for i dag er brukt opp. Prøv igjen i morgen."), { status: 502 });
+  if (!res.ok) throw Object.assign(new Error(`Hotelbeds svarte med feil ${res.status}.`), { status: 502 });
+  const h = (await res.json()).hotel || {};
+  await cacheLagre(request, env, nokkel, h);
+  return h;
 }
 
 async function handleHotelbedsSok(request, env, ctx) {
@@ -886,7 +920,7 @@ async function handleHotelbedsSok(request, env, ctx) {
   if (!/^[A-Z0-9]{2,4}$/.test(dest)) return jsonSvar({ error: "Velg en destinasjon." }, 400);
   if (!ord.length) return jsonSvar({ error: "Skriv inn hotellnavnet." }, 400);
   let hoteller;
-  try { hoteller = await hotelbedsDestinasjonHoteller(env, dest, ctx); }
+  try { hoteller = await hotelbedsDestinasjonHoteller(request, env, dest); }
   catch (err) { return jsonSvar({ error: err.message }, 502); }
   // Alfabetisk, så det er lett å finne hotellet i listen. Navn som begynner
   // med det som er skrevet, kommer først.
@@ -895,6 +929,79 @@ async function handleHotelbedsSok(request, env, ctx) {
     .filter((h) => { const n = hbNorm(h.navn); return ord.every((o) => n.includes(o)); })
     .sort((a, b) => (hbNorm(b.navn).startsWith(start) - hbNorm(a.navn).startsWith(start)) || a.navn.localeCompare(b.navn));
   return jsonSvar({ antall: hoteller.length, totalt: alle.length, treff: alle.slice(0, 40) });
+}
+
+// ---------- KI-beskrivelse av hotell (29.12.2026) ----------
+// Lager et kort, nøkternt utkast til hotellbeskrivelse på norsk ut fra
+// Hotelbeds' innhold, med Claude (Anthropic API). Nøkkelen ligger som
+// hemmelighet (ANTHROPIC_API_KEY). Bare hotellinformasjon sendes - ingen
+// kundedata. Rådgiveren leser alltid gjennom før bruk.
+const KI_MODELL = "claude-opus-5-6";   // nyeste Opus 29.12.2026 - bytt her ved behov
+const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er voksne grupper: skoler, firma, lag og foreninger.
+
+Skriv 2-3 setninger på norsk bokmål, til sammen høyst 330 tegn. Beskriv:
+- hvor hotellet ligger og hva som er i nærheten (det viktigste for en reisende),
+- hotellets standard og stil,
+- det som er relevant for en gruppe (for eksempel restaurant, bar, takterrasse, basseng, møterom).
+
+Regler:
+- Nøktern og konkret tone. Ingen superlativer eller reklamespråk («fantastisk», «perfekt», «unik», «stilig», «enestående»).
+- Bare fakta som står i grunnlaget. Ikke gjett avstander, antall rom eller fasiliteter.
+- Ikke nevn koronatiltak, rengjøringsprotokoller, priser, rabatter, sjekk-inn-tider eller betalingsmåter.
+- Ikke nevn stjerner (de vises separat), og ikke gjenta hotellnavnet i første ord.
+- Svar bare med selve beskrivelsen, uten overskrift, anførselstegn eller forklaring.`;
+
+function kiGrunnlag(h) {
+  const tekst = (x) => (x && x.content) || "";
+  const kat = /^(\d)/.exec((h.category && h.category.code) || h.categoryCode || "");
+  // Betalingskort og tekniske felt er støy; tall tas med («Totalt antall rom: 117»).
+  const stoy = /american express|jcb|diners|mastercard|visa|maestro|innsjekking|utsjekking|mobiltelefon|samtaler|røykvarsler/i;
+  const fasiliteter = [...new Set((h.facilities || []).map((f) => {
+    const t = tekst(f.description); if (!t || stoy.test(t)) return "";
+    if (f.number != null) return `${t}: ${f.number}`;
+    if (f.indLogic === false || f.indYesOrNo === false) return "";
+    return t;
+  }).filter(Boolean))].slice(0, 60);
+  const naer = (h.interestPoints || []).map((p) => `${p.poiName}${p.distance ? ` (${p.distance} m)` : ""}`).slice(0, 20);
+  const steder = (h.terminals || []).map((t) => `${tekst(t.name) || t.terminalCode}${t.distance ? ` (${t.distance} km)` : ""}`).slice(0, 5);
+  return [
+    `Hotell: ${tekst(h.name)}`,
+    kat ? `Kategori: ${kat[1]} stjerner` : "",
+    `By/område: ${tekst(h.city)}${h.zone && h.zone.name ? `, ${h.zone.name}` : ""}`,
+    `Adresse: ${tekst(h.address)}`,
+    naer.length ? `I nærheten: ${naer.join("; ")}` : "",
+    steder.length ? `Flyplass/stasjon: ${steder.join("; ")}` : "",
+    fasiliteter.length ? `Fasiliteter: ${fasiliteter.join("; ")}` : "",
+    `Hotellets egen beskrivelse (kan være overdreven eller utdatert): ${tekst(h.description).slice(0, 4000)}`,
+  ].filter(Boolean).join("\n");
+}
+
+async function handleKiHotellbeskrivelse(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "KI er ikke koblet til ennå - ANTHROPIC_API_KEY mangler i Cloudflare." }, 503);
+  if (hotelbedsMangler(env)) return jsonSvar({ error: "Hotelbeds er ikke koblet til ennå." }, 503);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const kode = String(body.kode || "");
+  if (!/^\d{1,9}$/.test(kode)) return jsonSvar({ error: "Hotellet mangler Hotelbeds-kode." }, 400);
+  let h;
+  try { h = await hotelbedsDetaljer(request, env, kode); }
+  catch (err) { return jsonSvar({ error: err.message }, err.status || 502); }
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: 400, system: KI_INSTRUKS, messages: [{ role: "user", content: kiGrunnlag(h) }] }),
+    });
+  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med KI-tjenesten." }, 502); }
+  if (res.status === 401) return jsonSvar({ error: "KI-tjenesten godtok ikke API-nøkkelen." }, 502);
+  if (!res.ok) return jsonSvar({ error: `KI-tjenesten svarte med feil ${res.status}.` }, 502);
+  const d = await res.json();
+  const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
+  if (!tekst) return jsonSvar({ error: "KI-tjenesten ga ikke noe svar." }, 502);
+  return jsonSvar({ tekst });
 }
 
 // Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)
@@ -966,6 +1073,7 @@ export default {
       let resp;
       if (url.pathname === "/api/hotelbeds/bilder" && request.method === "GET") resp = await handleHotelbedsBilder(request, env);
       else if (url.pathname === "/api/hotelbeds/sok" && request.method === "GET") resp = await handleHotelbedsSok(request, env, ctx);
+      else if (url.pathname === "/api/hotelbeds/ki-beskrivelse" && request.method === "POST") resp = await handleKiHotellbeskrivelse(request, env);
       else if (url.pathname === "/api/hotelbeds/kopier" && request.method === "POST") resp = await handleHotelbedsKopier(request, env);
       else resp = jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
