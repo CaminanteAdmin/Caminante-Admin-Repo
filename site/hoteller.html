@@ -186,12 +186,6 @@
   /* Hotelbeds-bildevelger (29.12.2026) */
   .hb-rad{ display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
   .hb-status{ font-size:12px; color:var(--ink-muted); }
-  .hb-velger{ margin-top:12px; border:1px solid var(--hairline); border-radius:8px; padding:12px; background:var(--surface-1); }
-  .hb-velger-topp{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:12.5px; }
-  .hb-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:8px; max-height:460px; overflow:auto; }
-  .hb-bilde{ position:relative; border:2px solid transparent; border-radius:6px; overflow:hidden; cursor:pointer; background:var(--surface-2, #eee); }
-  .hb-bilde img{ width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
-  .hb-bilde span{ position:absolute; left:4px; bottom:4px; font-size:10px; background:rgba(0,0,0,.55); color:#fff; padding:1px 5px; border-radius:3px; }
   .hb-sok{ display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-bottom:10px; }
   .hb-sok label{ display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--ink-muted); position:relative; }
   .hb-sok input{ font-size:13px; padding:7px 9px; }
@@ -204,9 +198,6 @@
   .hb-treff-rad{ padding:8px 10px; border:1px solid var(--hairline); border-radius:6px; cursor:pointer; font-size:13px; background:#fff; }
   .hb-treff-rad:hover{ border-color:var(--blue, #0c5bd8); }
   .hb-treff-rad div{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
-  .hb-stjerner{ color:#f7bb0a; font-size:12px; letter-spacing:1px; }
-  .hb-bilde.valgt{ border-color:var(--blue, #0c5bd8); }
-  .hb-bilde.valgt::after{ content:"✓"; position:absolute; top:4px; right:6px; color:#fff; background:var(--blue, #0c5bd8); border-radius:50%; width:20px; height:20px; font-size:13px; display:flex; align-items:center; justify-content:center; }
   .hotel-img-card{ border:1px solid var(--hairline); border-radius:8px; overflow:hidden; background:var(--surface-1); }
   .hotel-img-card img{ width:100%; height:90px; object-fit:cover; display:block; background:var(--page); }
   .hotel-img-body{ padding:6px; display:flex; flex-direction:column; gap:5px; }
@@ -303,6 +294,7 @@
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
 <script src="shared/bildebank.js"></script>
+<script src="shared/hotelbeds.js"></script>
 <script>
 /* ---------- Reference data ---------- */
 
@@ -686,63 +678,8 @@ function renderProfile(id){
   });
 }
 
-// Hotelbeds (29.12.2026): viser hotellets bilder hos Hotelbeds. Valgte
-// bilder kopieres av workeren inn i hotellets mappe i bildebanken og får
-// kilde «Hotelbeds», så de brukes videre som andre hotellbilder.
-const HB_TYPER = { GEN:"Generelt", HAB:"Rom", RES:"Restaurant", PIS:"Basseng", COM:"Fellesareal", BAR:"Bar", CON:"Konferanse", DEP:"Sport", PLA:"Strand", TER:"Terrasse", LOB:"Lobby", SPA:"Spa", OTR:"Annet" };
-// Navnesøk (29.12.2026): rådgiveren finner hotellet ved å skrive navnet,
-// i stedet for å lete opp koden. Destinasjonen gjettes ut fra reisemålet
-// eller byen (Roma = ROE) og huskes på reisemålet når den er valgt én gang.
-const HB_ALIAS = { roma:"rome", kobenhavn:"copenhagen", athen:"athens", lisboa:"lisbon", praha:"prague", munchen:"munich", brussel:"brussels", firenze:"florence", venezia:"venice", napoli:"naples", milano:"milan", sevilla:"seville", wien:"vienna", warszawa:"warsaw", krakow:"krakow", gdansk:"gdansk", marrakech:"marrakech", malaga:"malaga", bilbao:"vizcaya bilbao", "san sebastian":"guipuzcoa san sebastian", alicante:"alicante costa blanca", porto:"porto and north of portugal", amsterdam:"amsterdam and vicinity", goteborg:"gothenburg", stockholm:"stockholm", "las palmas":"gran canaria", torino:"turin", genova:"genoa", moskva:"moscow", istanbul:"istanbul", kairo:"cairo", hurghada:"hurghada", reykjavik:"reykjavik", edinburgh:"edinburgh", nice:"nice", london:"london" };
-const HB_LAND = { italia:"IT", danmark:"DK", spania:"ES", frankrike:"FR", hellas:"GR", polen:"PL", malta:"MT", marokko:"MA", estland:"EE", latvia:"LV", litauen:"LT", nederland:"NL", finland:"FI", storbritannia:"UK", england:"UK", skottland:"UK", wales:"UK", belgia:"BE", osterrike:"AT", tyskland:"DE", tsjekkia:"CZ", portugal:"PT", norge:"NO", sverige:"SE", irland:"IE", kroatia:"HR", ungarn:"HU", island:"IS", sveits:"CH", tyrkia:"TR", egypt:"EG", usa:"US", kypros:"CY", slovenia:"SI", montenegro:"ME" };
-function hbNorm(t){
-  return String(t || "").toLowerCase().replace(/ø/g,"o").replace(/æ/g,"ae").replace(/å/g,"a")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-}
-let hbDestLaster = null;
-function lastHbDestinasjoner(){
-  if(window.HB_DESTINASJONER) return Promise.resolve();
-  if(!hbDestLaster) hbDestLaster = new Promise((ok, feil)=>{
-    const sc = document.createElement("script");
-    sc.src = "shared/hotelbeds-destinasjoner.js"; sc.onload = ok; sc.onerror = ()=> feil(new Error("Fant ikke destinasjonslisten."));
-    document.head.appendChild(sc);
-  });
-  return hbDestLaster;
-}
-function hbDestTreff(q, land){
-  let n = hbNorm(q); if(!n) return [];
-  n = HB_ALIAS[n] || n;   // «Praha» finner Prague, «København» Copenhagen
-  const iso = HB_LAND[hbNorm(land)] || "";
-  return window.HB_DESTINASJONER.map(d=>{
-    const dn = hbNorm(d[1]);
-    const grad = dn === n ? 0 : dn.startsWith(n) ? 1 : (" " + dn).includes(" " + n) ? 2 : dn.includes(n) ? 3 : 9;
-    return { d, grad: grad + (iso && d[2] !== iso ? 4 : 0) };
-  }).filter(x=> x.grad < 9).sort((a,b)=> a.grad - b.grad || a.d[1].length - b.d[1].length).slice(0, 8).map(x=> x.d);
-}
-function hbGjettDestinasjon(h){
-  const rm = reisemaalOversikt.find(r=> r.id === h.reisemaal_id);
-  if(rm && rm.hotelbeds_destinasjon){
-    const d = window.HB_DESTINASJONER.find(x=> x[0] === rm.hotelbeds_destinasjon);
-    if(d) return d;
-  }
-  const land = h.land || (rm && rm.land) || "";
-  const kandidater = [h.by, ...(rm ? rm.navn.split(/\s*(?:&|,|\/|\bog\b|–)\s*/) : [])].filter(Boolean);
-  for(const k of kandidater){
-    const n = hbNorm(k);
-    const treff = hbDestTreff(HB_ALIAS[n] || n, land);
-    if(treff.length && hbNorm(treff[0][1]) === hbNorm(HB_ALIAS[n] || n)) return treff[0];
-  }
-  return null;
-}
-
-async function hbApi(sti){
-  const headers = await bildebankAuthHeader();
-  const res = await fetch(sti, { headers });
-  const data = await res.json();
-  if(!res.ok) throw new Error(data.error || "Noe gikk galt hos Hotelbeds.");
-  return data;
-}
-
+// Hotelbeds (29.12.2026): finn hotellet ved navn og velg bilder. Felles
+// funksjoner ligger i shared/hotelbeds.js (også brukt i tilbudet).
 async function hentHotelbedsBilder(h){
   const status = document.getElementById("hbStatus");
   if(!slugifyBildebank(h.navn)){ status.textContent = "Fyll inn hotellnavnet først."; return; }
@@ -755,7 +692,8 @@ async function visHotelbedsSok(h){
   const velger = document.getElementById("hbVelger");
   status.textContent = "";
   try{ await lastHbDestinasjoner(); } catch(err){ status.textContent = err.message; return; }
-  let dest = hbGjettDestinasjon(h);
+  const rmH = reisemaalOversikt.find(r=> r.id === h.reisemaal_id);
+  let dest = hbGjettDestinasjon({ by: h.by, land: h.land, reisemaal: rmH });
   velger.innerHTML = `<div class="hb-velger">
     <div class="hb-velger-topp"><b>Finn hotellet hos Hotelbeds</b><button class="small-btn" id="hbLukk">Lukk</button></div>
     <div class="hb-sok">
@@ -773,7 +711,7 @@ async function visHotelbedsSok(h){
     const treff = hbDestTreff(destInp.value, h.land);
     destListe.innerHTML = treff.map((d,i)=> `<div class="hb-forslag-rad${i?"":" aktiv"}" data-kode="${escapeHtml(d[0])}">${escapeHtml(d[1])} <span>${escapeHtml(d[2])}</span></div>`).join("");
   });
-  const velgDest = (kode)=>{ dest = window.HB_DESTINASJONER.find(x=> x[0] === kode) || null; destListe.innerHTML = ""; visDest(); sok(); navnInp.focus(); };
+  const velgDest = (kode)=>{ dest = hbDestinasjon(kode); destListe.innerHTML = ""; visDest(); sok(); navnInp.focus(); };
   destListe.addEventListener("mousedown", e=>{ const r = e.target.closest(".hb-forslag-rad"); if(r){ e.preventDefault(); velgDest(r.dataset.kode); } });
   destInp.addEventListener("keydown", e=>{
     if((e.key === "Enter" || e.key === "Tab") && destListe.firstElementChild){ e.preventDefault(); velgDest(destListe.firstElementChild.dataset.kode); }
@@ -787,7 +725,7 @@ async function visHotelbedsSok(h){
     const mitt = ++sokNr;
     treffBoks.innerHTML = '<div class="hb-status">Søker…</div>';
     let data;
-    try{ data = await hbApi(`/api/hotelbeds/sok?dest=${encodeURIComponent(dest[0])}&q=${encodeURIComponent(q)}`); }
+    try{ data = await hbSok(dest[0], q); }
     catch(err){ if(mitt === sokNr) treffBoks.innerHTML = `<div class="hb-status">${escapeHtml(err.message)}</div>`; return; }
     if(mitt !== sokNr) return;
     if(!data.treff.length){ treffBoks.innerHTML = `<div class="hb-status">Ingen treff blant ${data.antall} hoteller i ${escapeHtml(dest[1])}. Prøv færre eller andre ord.</div>`; return; }
@@ -801,11 +739,7 @@ async function visHotelbedsSok(h){
     h.hotelbeds_kode = kode;
     const felt = document.getElementById("f-hotelbeds"); if(felt) felt.value = kode;
     await updateHotell(h.id, { hotelbeds_kode: kode });
-    const rm = reisemaalOversikt.find(r=> r.id === h.reisemaal_id);
-    if(rm && dest && rm.hotelbeds_destinasjon !== dest[0] && "hotelbeds_destinasjon" in rm){
-      const { error } = await window.sb.from("reisemaal").update({ hotelbeds_destinasjon: dest[0] }).eq("id", rm.id);
-      if(!error) rm.hotelbeds_destinasjon = dest[0];
-    }
+    await hbHuskDestinasjon(reisemaalOversikt.find(r=> r.id === h.reisemaal_id), dest && dest[0]);
     visHotelbedsBilder(h);
   });
   if(dest) sok(); else destInp.focus();
@@ -814,60 +748,27 @@ async function visHotelbedsSok(h){
 async function visHotelbedsBilder(h){
   const status = document.getElementById("hbStatus");
   const velger = document.getElementById("hbVelger");
-  const kode = (h.hotelbeds_kode || "").trim();
-  const slug = slugifyBildebank(h.navn);
-  if(!slug){ status.textContent = "Fyll inn hotellnavnet først."; return; }
   status.textContent = "Henter bilder fra Hotelbeds…";
   velger.innerHTML = "";
   let data;
-  try{
-    data = await hbApi(`/api/hotelbeds/bilder?kode=${encodeURIComponent(kode)}`);
-  } catch(err){ status.textContent = err.message; return; }
+  try{ data = await hbDetaljer(h.hotelbeds_kode.trim()); }
+  catch(err){ status.textContent = err.message; return; }
   if(!data.bilder.length){ status.textContent = `Hotelbeds har ingen bilder av ${data.navn || "hotellet"}.`; return; }
   status.textContent = "";
-  const plass = () => HOTELL_BANK_BILDER_MAKS - h.bilder.length;
-  const valgt = new Set();
-  velger.innerHTML = `<div class="hb-velger">
-    <div class="hb-velger-topp"><span><b>${escapeHtml(data.navn || "")}</b>${data.by ? ", " + escapeHtml(data.by) : ""} - ${data.bilder.length} bilder. Klikk for å velge.</span>
-      <span><button class="small-btn" id="hbAnnet">Feil hotell? Søk på nytt</button> <button class="small-btn" id="hbLeggTil" disabled>Legg til valgte</button> <button class="small-btn" id="hbLukk">Lukk</button></span></div>
-    <div class="hb-grid"></div></div>`;
-  const grid = velger.querySelector(".hb-grid"), leggTil = velger.querySelector("#hbLeggTil");
-  const oppdater = ()=>{ leggTil.disabled = !valgt.size; leggTil.textContent = valgt.size ? `Legg til ${valgt.size} valgte` : "Legg til valgte"; };
-  data.bilder.forEach(b=>{
-    const kort = document.createElement("div");
-    kort.className = "hb-bilde";
-    kort.innerHTML = `<img src="${escapeHtml(b.liten)}" loading="lazy" alt=""><span>${escapeHtml(HB_TYPER[b.type] || b.type || "")}</span>`;
-    kort.addEventListener("click", ()=>{
-      if(valgt.has(b)){ valgt.delete(b); kort.classList.remove("valgt"); }
-      else if(valgt.size >= plass()){ alert(`Bildebanken har plass til ${plass()} bilde${plass()===1?"":"r"} til (maks ${HOTELL_BANK_BILDER_MAKS}).`); return; }
-      else { valgt.add(b); kort.classList.add("valgt"); }
-      oppdater();
-    });
-    grid.appendChild(kort);
-  });
-  velger.querySelector("#hbLukk").addEventListener("click", ()=>{ velger.innerHTML = ""; });
-  velger.querySelector("#hbAnnet").addEventListener("click", ()=> visHotelbedsSok(h));
-  leggTil.addEventListener("click", async ()=>{
-    leggTil.disabled = true;
-    const liste = [...valgt]; let feilet = 0;
-    for(const [i, b] of liste.entries()){
-      leggTil.textContent = `Legger til ${i+1} av ${liste.length}…`;
-      try{
-        const headers = { ...(await bildebankAuthHeader()), "Content-Type": "application/json" };
-        const res = await fetch("/api/hotelbeds/kopier", { method:"POST", headers, body: JSON.stringify({ path: b.path, slug }) });
-        const svar = await res.json();
-        if(!res.ok) throw new Error(svar.error || "Kunne ikke kopiere bildet.");
-        const { data: rad, error } = await window.sb.from("hotell_bilder").insert({
-          hotell_id: h.id, bilde_url: svar.url, sortering: h.bilder.length, kilde: "Hotelbeds",
-        }).select().single();
-        if(error) throw error;
-        h.bilder.push(rad);
-        renderHotelBilder(h);
-      } catch(err){ feilet++; console.error(err); }
-    }
-    velger.innerHTML = "";
-    status.textContent = feilet ? `${liste.length - feilet} av ${liste.length} bilder lagt til.` : `${liste.length} bilde${liste.length===1?"":"r"} lagt til fra Hotelbeds.`;
-  });
+  const plass = HOTELL_BANK_BILDER_MAKS - h.bilder.length;
+  if(plass <= 0){ status.textContent = `Bildebanken er full (maks ${HOTELL_BANK_BILDER_MAKS}). Fjern noen bilder først.`; return; }
+  velger.appendChild(hbBildeVelger(data, {
+    maks: plass,
+    annet: ()=> visHotelbedsSok(h),
+    onAvbryt: ()=>{ velger.innerHTML = ""; },
+    onBruk: async (valgte, knapp)=>{
+      const { nye, feilet } = await hbLeggBilderIHotell(h, valgte, (i, n)=>{ knapp.textContent = `Legger til ${i} av ${n}…`; });
+      h.bilder.push(...nye);
+      renderHotelBilder(h);
+      velger.innerHTML = "";
+      status.textContent = feilet ? `${nye.length} av ${valgte.length} bilder lagt til.` : `${nye.length} bilde${nye.length===1?"":"r"} lagt til fra Hotelbeds.`;
+    },
+  }));
 }
 
 function renderHotelBilder(h){

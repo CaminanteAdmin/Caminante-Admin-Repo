@@ -778,7 +778,7 @@ async function handleHotelbedsBilder(request, env) {
   const base = env.HOTELBEDS_BASE || "https://api.test.hotelbeds.com";
   let res;
   try {
-    res = await fetch(`${base}/hotel-content-api/1.0/hotels/${kode}/details?language=ENG&useSecondaryLanguage=false`, { headers: await hotelbedsHeaders(env) });
+    res = await fetch(`${base}/hotel-content-api/1.0/hotels/${kode}/details?language=NOR&useSecondaryLanguage=true`, { headers: await hotelbedsHeaders(env) });
   } catch (err) {
     return jsonSvar({ error: "Fikk ikke kontakt med Hotelbeds." }, 502);
   }
@@ -799,7 +799,20 @@ async function handleHotelbedsBilder(request, env) {
       rom: b.roomType || b.roomCode || "",
       liten: `${HOTELBEDS_FOTO}/bigger/${b.path}`,
     }));
-  return jsonSvar({ navn: (h.name && h.name.content) || "", by: (h.city && h.city.content) || "", bilder });
+  // Norsk beskrivelse når Hotelbeds har den (ellers engelsk), stjerner fra
+  // kategorikoden («4EST» = 4), adresse og nettside - brukes når hotellet
+  // opprettes fra tilbudet.
+  const kat = /^(\d)/.exec((h.category && h.category.code) || h.categoryCode || "");
+  const tittel = (t) => String(t || "").toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
+  return jsonSvar({
+    navn: (h.name && h.name.content) || "",
+    by: tittel(h.city && h.city.content),
+    stjerner: kat ? Number(kat[1]) : null,
+    adresse: (h.address && h.address.content) || "",
+    nettside: h.web ? (/^https?:\/\//.test(h.web) ? h.web : "https://" + h.web) : "",
+    beskrivelse: (h.description && h.description.content) || "",
+    bilder,
+  });
 }
 
 // Navnesøk (29.12.2026): hotellene i én destinasjon hentes fra Hotelbeds

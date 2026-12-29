@@ -718,6 +718,14 @@
   .hotell-opt, .reisemaal-opt{ padding:7px 10px; font-size:13px; cursor:pointer; }
   .hotell-opt:hover, .reisemaal-opt:hover{ background:var(--page); }
   .hotell-opt .hotell-opt-sub, .reisemaal-opt .reisemaal-opt-sub{ font-size:11.5px; color:var(--ink-muted); }
+  /* Hotelbeds i hotellsøket (29.12.2026) */
+  .hotell-opt-overskrift{ padding:7px 10px 3px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-muted); border-top:1px solid var(--card-border); cursor:default; }
+  .hotell-opt-overskrift:first-child{ border-top:0; }
+  .hotell-opt.hotell-opt-info{ cursor:default; color:var(--ink-muted); font-size:12px; }
+  .hb-modal-bak{ position:fixed; inset:0; background:rgba(0,20,40,.35); z-index:50; display:flex; align-items:flex-start; justify-content:center; padding:60px 20px; overflow:auto; }
+  .hb-modal{ background:var(--surface-1); border-radius:10px; width:min(900px, 100%); padding:6px 16px 16px; box-shadow:0 12px 40px rgba(0,0,0,.2); }
+  .hb-modal .hb-velger{ border:0; padding:8px 0 0; }
+  .hb-modal-info{ font-size:12.5px; color:var(--ink-secondary); margin:12px 0 0; }
 
   .img-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; margin-bottom:0; }
   .img-card{ border:1px solid var(--card-border); border-radius:8px; overflow:hidden; background:var(--surface-1); }
@@ -1372,6 +1380,8 @@
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
 <script src="shared/bildevelger.js"></script>
+<script src="shared/bildebank.js"></script>
+<script src="shared/hotelbeds.js"></script>
 <script src="shared/pdf-nedlasting.js"></script>
 <script src="shared/flyplasser.js"></script>
 <!-- pdf-maal.js har versjon i adressen (cache-busting) - bump ?v= sammen med
@@ -2635,11 +2645,13 @@ function renderHotellOversiktDropdown(dd, query, item){
   if(!hotellOversikt.length){
     dd.innerHTML = '<div class="hotell-opt" style="cursor:default;">Ingen hoteller registrert</div>';
     dd.style.display = "block";
+    if(FIRMA.moduler.hotelbeds) sokHotelbedsIDropdown(dd, query, item);
     return;
   }
   if(!matches.length){
     dd.innerHTML = '<div class="hotell-opt" style="cursor:default;">Ingen treff</div>';
     dd.style.display = "block";
+    if(FIRMA.moduler.hotelbeds) sokHotelbedsIDropdown(dd, query, item);
     return;
   }
   dd.innerHTML = matches.map(h=>{
@@ -2653,6 +2665,99 @@ function renderHotellOversiktDropdown(dd, query, item){
       velgHotellFraOversiktInn(item, row.dataset.id);
     });
   });
+  if(FIRMA.moduler.hotelbeds) sokHotelbedsIDropdown(dd, query, item);
+}
+
+/* ---------- Hotelbeds i hotellsøket (29.12.2026) ----------
+   Skriver man minst tre bokstaver, søkes det også hos Hotelbeds i tilbudets
+   reisemål. Velger man et treff, opprettes hotellet i hotelloversikten med
+   stjerner, norsk beskrivelse og de bildene man velger - og legges rett inn
+   i tilbudet. Finnes hotellet fra før (samme Hotelbeds-kode), brukes det. */
+let hbSokTidsur = null, hbSokNr = 0;
+function sokHotelbedsIDropdown(dd, query, item){
+  clearTimeout(hbSokTidsur);
+  const q = (query || "").trim();
+  if(hbNorm(q).length < 3) return;
+  const mitt = ++hbSokNr;
+  const sokefelt = dd.parentElement && dd.parentElement.querySelector(".h-oversikt-sok");
+  const seksjon = ()=>{
+    // Har man forlatt søkefeltet, skal svaret ikke åpne listen igjen.
+    if(sokefelt && document.activeElement !== sokefelt) return document.createElement("div");
+    let s = dd.querySelector(".hb-seksjon");
+    if(!s){ s = document.createElement("div"); s.className = "hb-seksjon"; dd.appendChild(s); }
+    // «Ingen treff» fra hotelloversikten er unødvendig når Hotelbeds har treff.
+    dd.querySelectorAll(".hotell-opt:not([data-id]):not(.hb-rad)").forEach(x=>{ if(x.parentElement === dd) x.remove(); });
+    dd.style.display = "block";
+    return s;
+  };
+  hbSokTidsur = setTimeout(async ()=>{
+    try{ await lastHbDestinasjoner(); } catch(err){ return; }
+    const rm = reisemaalOversikt.find(r=> r.id === state.forslag.reisemaal_id);
+    const dest = hbGjettDestinasjon({ by: "", land: rm && rm.land, reisemaal: rm });
+    if(mitt !== hbSokNr) return;
+    if(!dest){
+      seksjon().innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds</div><div class="hotell-opt hotell-opt-info hb-rad">${rm ? `Fant ikke ${escapeHtml(rm.navn)} hos Hotelbeds. Søk opp hotellet i Hoteller i stedet.` : "Velg reisemål under Reiseinfo for å søke hos Hotelbeds."}</div>`;
+      return;
+    }
+    seksjon().innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds – ${escapeHtml(dest[1])}</div><div class="hotell-opt hotell-opt-info hb-rad">Søker…</div>`;
+    let data;
+    try{ data = await hbSok(dest[0], q); }
+    catch(err){ if(mitt === hbSokNr) seksjon().innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds</div><div class="hotell-opt hotell-opt-info hb-rad">${escapeHtml(err.message)}</div>`; return; }
+    if(mitt !== hbSokNr) return;
+    const kjente = new Set(hotellOversikt.map(h=> h.hotelbeds_kode).filter(Boolean));
+    const treff = data.treff.filter(t=> !kjente.has(t.kode));
+    const s = seksjon();
+    if(!treff.length){
+      s.innerHTML = data.treff.length ? "" : `<div class="hotell-opt-overskrift">Fra Hotelbeds – ${escapeHtml(dest[1])}</div><div class="hotell-opt hotell-opt-info hb-rad">Ingen treff.</div>`;
+      return;
+    }
+    s.innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds – ${escapeHtml(dest[1])}</div>` + treff.slice(0, 10).map(t=>
+      `<div class="hotell-opt hb-rad" data-hb="${escapeHtml(t.kode)}">${escapeHtml(t.navn)} ${t.stjerner ? `<span class="hb-stjerner">${"★".repeat(t.stjerner)}</span>` : ""}<div class="hotell-opt-sub">${escapeHtml(t.adresse)}</div></div>`).join("");
+    s.querySelectorAll("[data-hb]").forEach(row=> row.addEventListener("mousedown", e=>{
+      e.preventDefault();
+      dd.style.display = "none";
+      velgHotelbedsInn(item, treff.find(t=> t.kode === row.dataset.hb), rm, dest);
+    }));
+  }, 350);
+}
+
+async function velgHotelbedsInn(item, treff, rm, dest){
+  const finnes = hotellOversikt.find(h=> h.hotelbeds_kode === treff.kode);
+  if(finnes) return velgHotellFraOversiktInn(item, finnes.id);
+  const bak = document.createElement("div");
+  bak.className = "hb-modal-bak";
+  bak.innerHTML = `<div class="hb-modal"><p class="hb-modal-info">Henter ${escapeHtml(treff.navn)} fra Hotelbeds…</p></div>`;
+  document.body.appendChild(bak);
+  const modal = bak.firstElementChild;
+  const lukk = ()=> bak.remove();
+  bak.addEventListener("mousedown", e=>{ if(e.target === bak) lukk(); });
+  let data;
+  try{ data = await hbDetaljer(treff.kode); }
+  catch(err){ modal.innerHTML = `<p class="hb-modal-info">${escapeHtml(err.message)}</p><p><button type="button" class="hb-knapp">Lukk</button></p>`; modal.querySelector("button").onclick = lukk; return; }
+  const foreslatt = hbForeslatteBilder(data.bilder, HOTELL_BILDER_MAKS);
+  modal.innerHTML = `<p class="hb-modal-info">Hotellet legges i hotelloversikten med stjerner, beskrivelse og bildene du velger. De ${HOTELL_BILDER_MAKS} første brukes i tilbudet; resten ligger i hotellets bildebank. Alt kan endres etterpå.</p>`;
+  modal.appendChild(hbBildeVelger({ ...data, navn: treff.navn }, {
+    maks: 20, forhandsvalgt: foreslatt, brukTekst: "Opprett hotellet med", avbrytTekst: "Avbryt",
+    onAvbryt: lukk,
+    onBruk: async (valgte, knapp)=>{
+      knapp.textContent = "Oppretter hotellet…";
+      const { data: hotell, error } = await window.sb.from("hoteller").insert({
+        navn: treff.navn, by: data.by || "", land: (rm && rm.land) || "", reisemaal_id: (rm && rm.id) || null,
+        stjerner: data.stjerner || treff.stjerner || null, beskrivelse: data.beskrivelse || null,
+        nettside: data.nettside || "", hotelbeds_kode: treff.kode, status: "Research",
+        prisniva: "", kapasitet: "", kontaktperson: "", telefon: "", epost: "", opprettet_av: currentUserId,
+      }).select().single();
+      if(error){ alert("Kunne ikke opprette hotellet: " + error.message); knapp.disabled = false; return; }
+      hotellOversikt.push(hotell);
+      hotellOversikt.sort((a,b)=> (a.navn||"").localeCompare(b.navn||"", "nb"));
+      const { nye, feilet } = await hbLeggBilderIHotell({ ...hotell, bilder: [] }, valgte, (i, n)=>{ knapp.textContent = `Henter bilde ${i} av ${n}…`; });
+      hotellBankCache.set(hotell.id, nye);
+      await hbHuskDestinasjon(rm, dest && dest[0]);
+      lukk();
+      if(feilet) alert(`${feilet} av ${valgte.length} bilder kunne ikke hentes. Hotellet er opprettet med de øvrige.`);
+      velgHotellFraOversiktInn(item, hotell.id);
+    },
+  }));
 }
 // v21c: async - hotellets bildebank hentes nå på forespørsel (se
 // hentHotellBank()) i stedet for å alltid ligge klar i minnet fra
