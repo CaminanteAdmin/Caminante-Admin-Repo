@@ -217,8 +217,9 @@
   .ki-rad .ki-merke{ display:inline-flex; align-items:center; margin-left:0; padding:0 11px; border-radius:7px; font-size:11.5px; vertical-align:middle; }
   /* Claude-knappen: hoverfargen til vanlige knapper (--page) som fast farge,
      og linjefargen (--hairline, litt mørkere) ved hover. */
-  .ki-knapp{ background:var(--page); border-color:var(--hairline); color:var(--ink-primary, var(--ink-secondary)); }
-  .ki-knapp:hover:not(:disabled){ background:var(--hairline); }
+  /* Claude-knappene har --hairline som farge og blir lysere ved hover (29.12.2026). */
+  .ki-knapp{ background:var(--hairline); border-color:var(--hairline); color:var(--ink-primary, var(--ink-secondary)); }
+  .ki-knapp:hover:not(:disabled){ background:var(--page); border-color:var(--hairline); }
   .ki-knapp:disabled{ opacity:.6; cursor:default; }
   .egne-bilder-knapp:disabled{ color:var(--ink-muted); cursor:default; text-decoration:none; }
   .hb-sok{ display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-bottom:10px; }
