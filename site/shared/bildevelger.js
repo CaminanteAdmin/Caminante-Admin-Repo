@@ -105,7 +105,7 @@
          (f.eks. et fullbreddes dagskort senere). En kaller som vil ha den
          smalere, setter fortsatt sin egen, snevrere ramme rundt. */
       .bv-slot{
-        background:rgba(42,120,214,0.09); border:1.5px solid var(--blue,#2a78d6);
+        background:var(--bv-valgt-bg, rgba(42,120,214,0.09)); border:1.5px solid var(--blue,#2a78d6);
         border-radius:10px; padding:12px; display:flex; flex-direction:column;
         max-width:280px;
       }

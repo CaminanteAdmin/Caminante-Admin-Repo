@@ -1,10 +1,8 @@
 :root{
-  --surface-1:#fcfcfb;
-  --page:#f4f3ef;
+  /* --surface-1, --page og --hairline kommer fra shared/firma.js */
   --ink-primary:#0b0b0b;
   --ink-secondary:#52514e;
   --ink-muted:#898781;
-  --hairline:#e1e0d9;
   --border:rgba(11,11,11,0.10);
   --good:#0ca30c;
   /* --accent kommer fra shared/firma.js */

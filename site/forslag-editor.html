@@ -23,8 +23,7 @@
      samme måte som i kalkulatoren (primærknapper + kort). */
   :root{
     /* --blue og --blue-dark kommer fra shared/firma.js */
-    --card-bg:#eaf2fb;
-    --card-border:#a9c9ec;
+    /* --card-bg og --card-border kommer fra shared/firma.js */
   }
   /* v4: Vidar presiserte at det er SIDEN bak de blå kortene som skal være
      hvit (den var grålig via shared/style.css sin body{background:var(--page)},
@@ -181,12 +180,12 @@
     font-weight:600;
     border:1.5px solid var(--blue);
     border-radius:7px;
-    background:#eaf3fd;
+    background:var(--knapp-lys, #eaf3fd);
     color:var(--blue-dark);
     cursor:pointer;
     white-space:nowrap;
   }
-  .tab-nav-arrow-btn:hover{ background:#d9eafc; }
+  .tab-nav-arrow-btn:hover{ background:var(--knapp-lys-hover, #d9eafc); }
   .tab-nav-arrow-btn[hidden]{ display:none; }
 
   .tab-panel{ display:none; padding:20px 24px 60px; max-width:880px; }

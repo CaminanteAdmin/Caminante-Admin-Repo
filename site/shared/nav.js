@@ -35,8 +35,8 @@
       .cam-sidebar{
         position:fixed; top:0; left:0; bottom:0;
         width:${CAM_SIDEBAR_WIDTH}px;
-        background:#fcfcfb;
-        border-right:1px solid #e1e0d9;
+        background:var(--nav-bg, #fcfcfb);
+        border-right:1px solid var(--nav-kant, #e1e0d9);
         display:flex; flex-direction:column;
         z-index:15;
         transform:translateX(-100%);
@@ -48,7 +48,7 @@
       .cam-sidebar.cam-open{ transform:translateX(0); }
       .cam-sidebar-brand{
         padding:16px 18px 14px;
-        border-bottom:1px solid #e1e0d9;
+        border-bottom:1px solid var(--nav-kant, #e1e0d9);
       }
       .cam-sidebar-brand .cam-company{
         font-weight:650; font-size:14.5px; color:#0b0b0b; display:block;
@@ -71,7 +71,7 @@
         border-left:2.5px solid transparent;
         cursor:pointer;
       }
-      a.cam-nav-item:hover{ background:#f4f3ef; }
+      a.cam-nav-item:hover{ background:var(--nav-hover, #f4f3ef); }
       .cam-nav-item.cam-active{
         border-left-color:${FIRMA.farger.navAktiv};
         background:${FIRMA.farger.navAktivBg};
@@ -87,7 +87,7 @@
         text-transform:uppercase;
         letter-spacing:0.03em;
         color:#b3b1a9;
-        border:1px solid #e1e0d9;
+        border:1px solid var(--nav-kant, #e1e0d9);
         border-radius:20px;
         padding:1.5px 6px;
         white-space:nowrap;
@@ -96,8 +96,8 @@
         display:none;
         position:fixed; top:7px; left:12px;
         width:34px; height:34px;
-        border:1px solid #e1e0d9; border-radius:8px;
-        background:#fcfcfb;
+        border:1px solid var(--nav-kant, #e1e0d9); border-radius:8px;
+        background:var(--nav-bg, #fcfcfb);
         font-size:16px; line-height:1;
         align-items:center; justify-content:center;
         cursor:pointer;

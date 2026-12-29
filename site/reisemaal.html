@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reisemål – {{adminNavn}}</title>
+<meta name="firma-side" content="blaa">
 <script src="shared/firma.js"></script>
 <script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
@@ -53,7 +54,7 @@
     border-color:var(--accent);
   }
   .toolbar button:hover{ background:var(--page); }
-  .toolbar button.action.primary:hover{ background:#123d75; }
+  .toolbar button.action.primary:hover{ background:var(--knapp-hover, #123d75); }
   .count-pill{
     font-size:12.5px;
     color:var(--ink-muted);
@@ -94,7 +95,7 @@
   tbody td{ padding:8px 8px; border-bottom:1px solid var(--hairline); vertical-align:middle; }
   tbody tr{ cursor:pointer; }
   tbody tr:hover{ background:var(--page); }
-  tbody tr.selected{ background:#eaf1fb; }
+  tbody tr.selected{ background:var(--rad-valgt, #eaf1fb); }
   .rm-name{ font-weight:600; }
   .rm-sub{ font-size:11.5px; color:var(--ink-muted); }
   .rm-flag{ width:20px; height:14px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:6px; border:1px solid var(--hairline); }
@@ -226,6 +227,7 @@
   .delete-rm:hover{ background:#fbeaea; border-color:#d03b3b; }
   .load-msg{ padding:40px 24px; color:var(--ink-muted); font-size:13px; }
 </style>
+<link rel="stylesheet" href="shared/blaa-stil.css">
 </head>
 <body>
 

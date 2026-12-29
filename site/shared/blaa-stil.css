@@ -1,0 +1,34 @@
+/* Felles kortstil (OK: hvit/blå, Caminante: krem/sand), samme som Gruppetilbud (forslag.html), 29.12.2026.
+   Lastes ETTER sidens egen <style> på Reisemål, Hoteller, Personer og
+   Standardtekster, og overstyrer bare utseendet: hvit side, blå kant på
+   kortene, blåtonet tabellhode og radhover, blå primærknapper.
+   Sidene har <meta name="firma-side" content="blaa">, så --blue og
+   --blue-dark kommer fra shared/firma.js (firmaets farger). */
+/* --card-bg og --card-border kommer fra shared/firma.js */
+body{ background:var(--surface-1); }
+
+.main{ padding:20px 24px 32px; }
+.list-panel{
+  border:1px solid var(--card-border);
+  border-radius:10px;
+  padding:16px;
+}
+.list-panel h2{ margin-bottom:12px; }
+
+thead th{
+  padding:10px 10px;
+  background:var(--card-bg);
+  border-bottom:1px solid var(--card-border);
+}
+thead th:first-child{ border-top-left-radius:6px; }
+thead th:last-child{ border-top-right-radius:6px; }
+tbody td{ padding:11px 10px; }
+tbody tr:hover{ background:var(--card-bg); }
+tbody tr.selected{ background:var(--card-bg); }
+
+.toolbar button.action.primary{
+  background:var(--blue);
+  border-color:var(--blue);
+  color:#fff;
+}
+.toolbar button.action.primary:hover{ background:var(--blue-dark); }

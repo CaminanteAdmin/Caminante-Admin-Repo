@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Standardtekster – {{adminNavn}}</title>
+<meta name="firma-side" content="blaa">
 <script src="shared/firma.js"></script>
 <script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
@@ -16,19 +17,25 @@
   får plass i PDF-en. Et linjeskift teller som ett tegn.
 -->
 <style>
-  .innhold{ max-width:820px; margin:0 auto; padding:24px 24px 60px; }
+  .innhold{ max-width:980px; padding:20px 24px 60px; }
   .innhold h1{ font-size:20px; margin:0 0 6px; }
-  .ingress{ font-size:13.5px; color:var(--ink-secondary); margin:0 0 22px; line-height:1.5; }
+  .ingress{ font-size:13.5px; color:var(--ink-secondary); margin:0 0 20px; line-height:1.5; max-width:720px; }
   .kort{
-    background:var(--surface-1); border:1px solid var(--hairline); border-radius:var(--radius);
-    padding:16px 18px; margin-bottom:14px;
+    background:var(--surface-1); border:1px solid var(--card-border); border-radius:10px;
+    padding:16px 18px; margin-bottom:16px;
   }
-  .kort h2{ font-size:14.5px; margin:0 0 2px; }
+  .kort h2{
+    font-size:13px; font-weight:650; margin:0 0 2px; color:var(--ink-secondary);
+    text-transform:uppercase; letter-spacing:0.03em;
+  }
   .kort .forklaring{ font-size:12px; color:var(--ink-muted); margin:0 0 8px; }
+  /* Feltet vokser med teksten (se tilpassHoyde), så man slipper å rulle i boksen. */
   .kort textarea{
-    width:100%; min-height:90px; padding:9px 10px; font:inherit; font-size:13.5px; line-height:1.45;
-    border:1px solid var(--hairline); border-radius:8px; background:#fff; color:var(--ink-primary); resize:vertical;
+    display:block; width:100%; min-height:70px; padding:10px 12px; font:inherit; font-size:14px; line-height:1.5;
+    border:1px solid var(--hairline); border-radius:8px; background:#fff; color:var(--ink-primary);
+    resize:none; overflow:hidden;
   }
+  .kort textarea:focus{ outline:none; border-color:var(--blue); box-shadow:0 0 0 3px var(--card-bg); }
   .kort textarea.for-lang{ border-color:#c0392b; }
   .kort .bunn{ display:flex; align-items:center; gap:12px; margin-top:8px; font-size:12px; color:var(--ink-muted); flex-wrap:wrap; }
   .kort .teller.for-lang{ color:#c0392b; font-weight:600; }
@@ -36,12 +43,14 @@
   .kort .status.lagret{ color:var(--good); }
   .kort .status.feil{ color:#c0392b; }
   .kort button{
-    padding:6px 14px; border:1px solid var(--accent); border-radius:8px; background:var(--accent);
-    color:#fff; font-size:12.5px; cursor:pointer;
+    padding:7px 14px; border:1px solid var(--blue); border-radius:8px; background:var(--blue);
+    color:#fff; font-size:13px; cursor:pointer;
   }
-  .kort button:disabled{ opacity:.4; cursor:default; }
-  .load-msg{ padding:30px 24px; color:var(--ink-muted); font-size:13px; }
+  .kort button:hover{ background:var(--blue-dark); }
+  .kort button:disabled{ opacity:.4; cursor:default; background:var(--blue); }
+  .load-msg{ padding:30px 0; color:var(--ink-muted); font-size:13px; }
 </style>
+<link rel="stylesheet" href="shared/blaa-stil.css">
 </head>
 <body>
 
@@ -142,7 +151,10 @@ function tegnKort(r, navn){
     knapp.disabled = !endret || !!feil;
     if(endret){ status.textContent = "Ikke lagret"; status.className = "status"; }
   }
-  ta.addEventListener("input", oppdater);
+  function tilpassHoyde(){ ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }
+  ta.addEventListener("input", () => { tilpassHoyde(); oppdater(); });
+  window.addEventListener("resize", tilpassHoyde);
+  requestAnimationFrame(tilpassHoyde);
   knapp.addEventListener("click", async () => {
     knapp.disabled = true;
     status.textContent = "Lagrer…"; status.className = "status";

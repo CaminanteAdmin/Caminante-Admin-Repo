@@ -2,6 +2,7 @@
 // Dette er den ENESTE filen i site/ som skal være forskjellig fra OK Admin.
 // Alt annet (sidene, shared/*.js, worker.js) er felles kode.
 // Caminante har bare modulene OK bruker og vedlikeholder (besluttet 29.12.2026).
+// Admin-sidene har krem/sand/lysebrun stil (OK er hvit/blå), besluttet 29.12.2026.
 // Startsiden er Gruppetilbud (ingen egen oversiktsside).
 // Merk: RGF-logoen er kun satt inn for visuell test, og org.nr. er fiktivt
 // - begge må bekreftes før forslag sendes til kunder.
@@ -58,15 +59,28 @@ window.FIRMA = {
     }
   ],
   "farger": {
-    "blueDark": "#184f95",
-    "navAktiv": "#184f95",
-    "navAktivBg": "#eef3f9",
+    "blueDark": "#63501f",
+    "navAktiv": "#8a6d3b",
+    "navAktivBg": "#f4ead9",
     "css": {
-      "--accent": "#184f95"
+      "--accent": "#8a6d3b",
+      "--surface-1": "#fffbf4",
+      "--page": "#f6eee1",
+      "--hairline": "#e7dac4",
+      "--card-bg": "#f4ead9",
+      "--card-border": "#d6c09b",
+      "--nav-bg": "#fbf5ea",
+      "--nav-kant": "#e7dac4",
+      "--nav-hover": "#f4ead9",
+      "--knapp-hover": "#63501f",
+      "--knapp-lys": "#f4ead9",
+      "--knapp-lys-hover": "#ead9bf",
+      "--rad-valgt": "#f4ead9",
+      "--bv-valgt-bg": "rgba(138,109,59,0.10)"
     },
     "blaa": {
-      "--blue": "#2a78d6",
-      "--blue-dark": "#184f95"
+      "--blue": "#8a6d3b",
+      "--blue-dark": "#63501f"
     }
   },
   "supabase": {
