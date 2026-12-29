@@ -561,7 +561,11 @@
   /* Pkt 6 / siste rettingsrunde pkt 2: antall netter regnes av datoene og
      vises som subtil grå tekst på samme linje, rett etter utsjekk. */
   /* KI-tekster (29.12.2026): knapp + merke under Forsideinfo og Om reisen. */
-  .ki-tekst-rad{ display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap; }
+  /* Knappen står til høyre for kortets overskrift (29.12.2026). */
+  .ki-tittel-rad{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .ki-tittel-rad .card-title{ margin-bottom:0; }
+  .ki-tittel-rad{ margin-bottom:16px; }
+  .ki-tekst-rad{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .ki-tekst-rad:empty{ display:none; }
   .ki-tekst-knapp{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--page); color:var(--ink-primary, var(--ink-secondary)); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
   .ki-tekst-knapp:hover:not(:disabled){ background:var(--hairline); }
@@ -1246,12 +1250,11 @@
         </div>
       </div>
       <div class="card">
-        <div class="card-title">Forsideinfo</div>
+        <div class="ki-tittel-rad"><div class="card-title">Forsideinfo</div><div class="ki-tekst-rad" data-ki-felt="ingress"></div></div>
         <textarea id="pres-ingress" class="pres-textarea pdf-bredde pres-ingress" placeholder="Kort introduksjon til reisen"></textarea>
         <div class="ordteller-rad pdf-bredde-rad">
           <div class="ordteller" id="pres-ingress-teller"></div>
         </div>
-        <div class="ki-tekst-rad" data-ki-felt="ingress"></div>
       </div>
       <!-- Høydepunkter plukkes fra det koblede reisemålets høydepunktbank
            (reisemaal_hoydepunkter). Pkt 13A: banken er en MAL - ved valg
@@ -1266,12 +1269,11 @@
         <button type="button" class="btn-small-add" id="hpNyttBtn">+ Opprett nytt høydepunkt i banken</button>
       </div>
       <div class="card">
-        <div class="card-title">Om reisen</div>
+        <div class="ki-tittel-rad"><div class="card-title">Om reisen</div><div class="ki-tekst-rad" data-ki-felt="om_reisen"></div></div>
         <textarea id="pres-omreisen" class="pres-textarea pdf-bredde pres-omreisen" placeholder="Salgsteksten om reisen. Blank linje gir nytt avsnitt."></textarea>
         <div class="ordteller-rad pdf-bredde-rad">
           <div class="ordteller" id="pres-omreisen-teller"></div>
         </div>
-        <div class="ki-tekst-rad" data-ki-felt="om_reisen"></div>
       </div>
       <!-- Tekstene som hører til REISEFORSLAGET. Tilbudets forbehold er et
            eget felt under Vilkår og frister - to forskjellige tekster. -->

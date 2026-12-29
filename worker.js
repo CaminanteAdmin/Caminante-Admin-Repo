@@ -1198,6 +1198,60 @@ async function handleKiTilbudstekst(request, env) {
   }
 }
 
+// ---------- KI-høydepunkter til reisemål (29.12.2026) ----------
+// Forslag til høydepunktbanken i Reisemål-registeret: enten en liste nye
+// høydepunkter (modus "forslag") eller kort tekst til ett (modus "tekst").
+// Høydepunktene vises som kort på forsiden av tilbudet: navn maks 20 tegn
+// på én linje, kort tekst maks 120 tegn.
+const KI_HOYDEPUNKT = `Du lager høydepunkter for et reisemål til gruppetilbud fra reisebyrået OK Reiser (Norge), på norsk bokmål. Et høydepunkt er et konkret sted eller en opplevelse på reisemålet som vises som et lite kort med bilde på forsiden av tilbudet.
+
+- Navn: høyst 20 tegn, slik det er kjent for norske reisende (f.eks. «Pantheon», «Trastevere», «Vatikanmuseene», «Pasta- og pizzakurs»). Ikke skriv bynavnet i navnet hvis det ikke er en del av stedets navn.
+- Kort tekst: én eller to korte setninger, 80-120 tegn, aldri over 120. Konkret og fristende: hva man ser eller opplever der. Ingen tomme superlativer («fantastisk», «unik», «enestående»).
+- Bare steder og opplevelser som faktisk finnes på reisemålet eller i rimelig dagstur-avstand. Ikke finn på åpningstider, priser eller avstander.
+- Bland gjerne kjente severdigheter, nabolag, mat og drikke og dagsturer, slik at det er noe for ulike grupper.`;
+
+async function handleKiHoydepunkter(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const kort = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const sted = [kort(body.navn, 100), kort(body.by, 100), kort(body.land, 100)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+  if (!sted) return jsonSvar({ error: "Reisemålet mangler navn." }, 400);
+  const finnes = (Array.isArray(body.eksisterende) ? body.eksisterende : []).map((v) => kort(v, 40)).filter(Boolean).slice(0, 40);
+  const modus = body.modus === "tekst" ? "tekst" : "forslag";
+  const hpNavn = kort(body.hoydepunkt, 40);
+  if (modus === "tekst" && !hpNavn) return jsonSvar({ error: "Høydepunktet mangler navn." }, 400);
+  const melding = modus === "tekst"
+    ? `Reisemål: ${sted}\nHøydepunkt: ${hpNavn}\n\nSkriv den korte teksten til dette høydepunktet. Svar bare med teksten.`
+    : `Reisemål: ${sted}\n${finnes.length ? `Høydepunkter som allerede finnes (ikke foreslå disse eller nesten like): ${finnes.join("; ")}\n` : ""}\nForeslå 8 høydepunkter. Svar bare med JSON, uten forklaring: [{"navn":"…","korttekst":"…"}, …]`;
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: modus === "tekst" ? 300 : 1500, system: KI_HOYDEPUNKT, messages: [{ role: "user", content: melding }] }),
+    });
+  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
+  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
+  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  const d = await res.json();
+  const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
+  if (modus === "tekst") {
+    const tekst = svar.replace(/^["«»]+|["«»]+$/g, "").replace(/\s+/g, " ").trim();
+    if (!tekst) return jsonSvar({ error: "Claude ga ikke noe svar." }, 502);
+    return jsonSvar({ korttekst: tekst.length > 120 ? tekst.slice(0, 120).replace(/\s+\S*$/, "") : tekst });
+  }
+  let liste;
+  try { liste = JSON.parse(svar.slice(svar.indexOf("["), svar.lastIndexOf("]") + 1)); } catch (err) { liste = null; }
+  if (!Array.isArray(liste)) return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
+  const sett = new Set(finnes.map((v) => v.toLowerCase()));
+  const forslag = liste.map((h) => ({ navn: kort(h && h.navn, 20), korttekst: kort(h && h.korttekst, 120) }))
+    .filter((h) => h.navn && h.korttekst && !sett.has(h.navn.toLowerCase()));
+  return jsonSvar({ forslag });
+}
+
 // Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)
 // inn i hotellets mappe i bildebanken og returnerer adressen.
 async function handleHotelbedsKopier(request, env) {
@@ -1258,9 +1312,10 @@ export default {
     }
 
     // KI-tekster til tilbud: bare der ANTHROPIC_API_KEY finnes (OK).
-    if (url.pathname === "/api/ki/tilbudstekst") {
+    if (url.pathname === "/api/ki/tilbudstekst" || url.pathname === "/api/ki/hoydepunkter") {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), origin);
-      const resp = request.method === "POST" ? await handleKiTilbudstekst(request, env) : jsonSvar({ error: "Ukjent endepunkt." }, 404);
+      const handler = url.pathname === "/api/ki/tilbudstekst" ? handleKiTilbudstekst : handleKiHoydepunkter;
+      const resp = request.method === "POST" ? await handler(request, env) : jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
     }
 

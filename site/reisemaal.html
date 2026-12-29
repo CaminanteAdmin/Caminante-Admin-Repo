@@ -189,6 +189,24 @@
   .hp-bilde-hint{ font-size:11.5px; color:var(--ink-muted); }
   .hp-ny-btn{ font-size:12.5px; padding:7px 12px; border:1px solid var(--hairline); border-radius:7px; background:var(--surface-1); color:var(--ink-secondary); cursor:pointer; }
   .hp-ny-btn:hover{ background:var(--page); }
+  /* Claude-forslag til høydepunktbanken (29.12.2026), bare FIRMA.moduler.ki. */
+  .hp-knapper{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .hp-ki-btn{ background:var(--page); font-weight:600; color:var(--ink-primary, var(--ink-secondary)); }
+  .hp-ki-btn:hover:not(:disabled){ background:var(--hairline); }
+  .hp-ki-btn:disabled, .hp-ki-tekst:disabled{ opacity:.6; cursor:default; }
+  .hp-ki-status{ font-size:12px; color:var(--ink-muted); }
+  .hp-ki-status.feil{ color:#b3261e; }
+  .hp-ki-forslag{ margin-top:12px; border:1px solid var(--hairline); border-radius:8px; padding:12px; background:var(--page); }
+  .hp-ki-forslag-tittel{ font-size:12.5px; font-weight:600; margin-bottom:8px; }
+  .hp-ki-rad{ display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--hairline); cursor:pointer; font-size:12.5px; }
+  .hp-ki-rad:first-of-type{ border-top:none; }
+  .hp-ki-rad input{ margin-top:2px; flex:none; }
+  .hp-ki-rad b{ display:block; }
+  .hp-ki-rad span{ color:var(--ink-secondary); }
+  .hp-ki-handlinger{ display:flex; gap:10px; margin-top:10px; }
+  .hp-card-bunn{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .hp-ki-tekst{ font-size:11.5px; padding:3px 9px; border:1px solid var(--hairline); border-radius:6px; background:var(--page); color:var(--ink-primary, var(--ink-secondary)); cursor:pointer; font-weight:600; }
+  .hp-ki-tekst:hover:not(:disabled){ background:var(--hairline); }
 
   .comment-item{
     padding:10px 0;
@@ -528,7 +546,11 @@ function renderProfile(id){
       <h3>4. Høydepunkter</h3>
       <div class="upload-hint">Gjenbrukbare salgspunkter for Forslag-PDF-en (side 1) - navn, kort tekst og bilder hentet fra reisemålets bildebank over. Anbefalt: minst 4 stk, slik at det er noe å velge blant i Forslag.</div>
       <div id="hpListWrap"></div>
-      <button class="hp-ny-btn" id="nyttHoydepunktBtn">+ Nytt høydepunkt</button>
+      <div class="hp-knapper">
+        <button class="hp-ny-btn" id="nyttHoydepunktBtn">+ Nytt høydepunkt</button>
+        ${FIRMA.moduler.ki ? '<button class="hp-ny-btn hp-ki-btn" id="kiHoydepunktBtn">✦ Foreslå høydepunkter med Claude</button><span class="hp-ki-status" id="kiHpStatus"></span>' : ""}
+      </div>
+      <div id="kiHpForslag"></div>
     </div>
 
     <div class="section">
@@ -600,6 +622,8 @@ function renderProfile(id){
 
   renderHoydepunkter(r);
   document.getElementById("nyttHoydepunktBtn").addEventListener("click", ()=> createHoydepunkt(r));
+  const kiHpBtn = document.getElementById("kiHoydepunktBtn");
+  if(kiHpBtn) kiHpBtn.addEventListener("click", ()=> kiForeslaHoydepunkter(r, kiHpBtn));
 
   renderComments(r);
   document.getElementById("addCommentBtn").addEventListener("click", async ()=>{
@@ -718,7 +742,10 @@ function renderHoydepunkter(r){
         <button class="hp-delete">Slett</button>
       </div>
       <textarea class="hp-korttekst" maxlength="120" placeholder="Kort tekst (maks 120 tegn, ca. 15-20 ord)…">${escapeHtml(h.korttekst)}</textarea>
-      <div class="hp-bilde-hint">Bilde til dette høydepunktet velges per forslag, i Bilder-fanen i Forslag-editoren.</div>
+      <div class="hp-card-bunn">
+        ${FIRMA.moduler.ki ? '<button class="hp-ki-tekst" type="button">✦ Lag tekst med Claude</button>' : ""}
+        <div class="hp-bilde-hint">Bilde til dette høydepunktet velges per forslag, i Bilder-fanen i Forslag-editoren.</div>
+      </div>
     `;
     wrap.appendChild(card);
 
@@ -728,11 +755,68 @@ function renderHoydepunkter(r){
     card.querySelector(".hp-navn").addEventListener("change", (e)=> updateHoydepunkt(r, h, { navn: e.target.value.slice(0,20) || "Uten navn" }));
     card.querySelector(".hp-korttekst").addEventListener("change", (e)=> updateHoydepunkt(r, h, { korttekst: e.target.value.replace(/\s*\n\s*/g, " ").slice(0,120) || null }));
     card.querySelector(".hp-delete").addEventListener("click", ()=> deleteHoydepunkt(r, h));
+    const kiTekst = card.querySelector(".hp-ki-tekst");
+    if(kiTekst) kiTekst.addEventListener("click", ()=> kiHoydepunktTekst(r, h, card, kiTekst));
     const oppBtn = card.querySelector(".hp-opp");
     const nedBtn = card.querySelector(".hp-ned");
     if(!oppBtn.disabled) oppBtn.addEventListener("click", ()=> bytteHoydepunktRekkefolge(r, sorted, idx, idx-1));
     if(!nedBtn.disabled) nedBtn.addEventListener("click", ()=> bytteHoydepunktRekkefolge(r, sorted, idx, idx+1));
   });
+}
+
+/* ---------- Claude: høydepunkter (29.12.2026) ----------
+   Workeren (/api/ki/hoydepunkter) spør Claude. Bare reisemålets navn, by,
+   land og navnene på eksisterende høydepunkter sendes. */
+async function kiHoydepunktApi(body){
+  const headers = await bildebankAuthHeader();
+  const res = await fetch("/api/ki/hoydepunkter", { method:"POST", headers:{ ...headers, "Content-Type":"application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(()=> ({}));
+  if(!res.ok) throw new Error(data.error || "Noe gikk galt hos Claude.");
+  return data;
+}
+async function kiForeslaHoydepunkter(r, knapp){
+  const status = document.getElementById("kiHpStatus"), boks = document.getElementById("kiHpForslag");
+  knapp.disabled = true; status.className = "hp-ki-status"; status.textContent = "Claude tenker …"; boks.innerHTML = "";
+  try{
+    const d = await kiHoydepunktApi({ modus:"forslag", navn:r.navn, by:r.by, land:r.land, eksisterende: r.hoydepunkter.map(h=> h.navn) });
+    status.textContent = "";
+    if(!d.forslag || !d.forslag.length){ status.textContent = "Claude fant ingen nye forslag."; return; }
+    // De første som trengs for å nå fire høydepunkter er krysset av.
+    const trengs = Math.max(0, 4 - r.hoydepunkter.length);
+    boks.innerHTML = `<div class="hp-ki-forslag">
+      <div class="hp-ki-forslag-tittel">Forslag fra Claude – kryss av for dem du vil legge i banken</div>
+      ${d.forslag.map((h, i)=> `<label class="hp-ki-rad"><input type="checkbox" data-i="${i}" ${i < trengs ? "checked" : ""}><div><b>${escapeHtml(h.navn)}</b><span>${escapeHtml(h.korttekst)}</span></div></label>`).join("")}
+      <div class="hp-ki-handlinger"><button class="small-btn" type="button" id="kiHpLeggTil">Legg til valgte</button><button class="hp-ny-btn" type="button" id="kiHpAvbryt">Avbryt</button></div>
+    </div>`;
+    document.getElementById("kiHpAvbryt").addEventListener("click", ()=>{ boks.innerHTML = ""; });
+    document.getElementById("kiHpLeggTil").addEventListener("click", async (e)=>{
+      const valgte = [...boks.querySelectorAll("input[type=checkbox]:checked")].map(c=> d.forslag[+c.dataset.i]);
+      if(!valgte.length){ boks.innerHTML = ""; return; }
+      e.target.disabled = true;
+      let sortering = r.hoydepunkter.length ? Math.max(...r.hoydepunkter.map(h=>h.sortering)) + 1 : 0;
+      const rader = valgte.map(h=> ({ reisemaal_id: r.id, navn: h.navn, korttekst: h.korttekst, sortering: sortering++, opprettet_av: currentUserId }));
+      const { data, error } = await window.sb.from("reisemaal_hoydepunkter").insert(rader).select();
+      if(error){ alert("Kunne ikke legge til høydepunktene: " + error.message); e.target.disabled = false; return; }
+      r.hoydepunkter.push(...(data || []));
+      boks.innerHTML = "";
+      renderHoydepunkter(r);
+    });
+  } catch(err){
+    status.className = "hp-ki-status feil"; status.textContent = err.message || "Noe gikk galt.";
+  } finally { knapp.disabled = false; }
+}
+async function kiHoydepunktTekst(r, h, card, knapp){
+  const ta = card.querySelector(".hp-korttekst");
+  const navn = card.querySelector(".hp-navn").value.trim();
+  if(!navn || navn === "Nytt høydepunkt"){ alert("Skriv navnet på høydepunktet først."); return; }
+  if(ta.value.trim() && !confirm(`Erstatte teksten til «${navn}» med en ny tekst fra Claude?`)) return;
+  knapp.disabled = true; const forrige = knapp.textContent; knapp.textContent = "Claude skriver …";
+  try{
+    const d = await kiHoydepunktApi({ modus:"tekst", navn:r.navn, by:r.by, land:r.land, hoydepunkt:navn });
+    ta.value = d.korttekst;
+    await updateHoydepunkt(r, h, { korttekst: d.korttekst });
+  } catch(err){ alert(err.message || "Noe gikk galt."); }
+  finally { knapp.disabled = false; knapp.textContent = forrige; }
 }
 
 async function createHoydepunkt(r){
