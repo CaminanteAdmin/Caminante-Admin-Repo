@@ -2485,7 +2485,7 @@ function renderHotell(){
       </div>
       <div class="h-oversikt-wrap" style="display:none; position:relative;">
         <input type="text" class="h-oversikt-sok" placeholder="Søk hotellnavn eller by…" autocomplete="off">
-        <div class="h-oversikt-dropdown" style="display:none; position:absolute; z-index:6; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--card-border); border-radius:6px; max-height:240px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
+        <div class="h-oversikt-dropdown" style="display:none; position:absolute; z-index:6; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--card-border); border-radius:6px; max-height:360px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
       </div>
       <!-- v7: tre kv-rader fra venstre mot høyre, jf. ønsket rekkefølge:
            Hotellnavn/Stjerner/Netter, Reisemål/Datoer, Land/Standard
@@ -2711,7 +2711,8 @@ function sokHotelbedsIDropdown(dd, query, item){
       s.innerHTML = data.treff.length ? "" : `<div class="hotell-opt-overskrift">Fra Hotelbeds – ${escapeHtml(dest[1])}</div><div class="hotell-opt hotell-opt-info hb-rad">Ingen treff.</div>`;
       return;
     }
-    s.innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds – ${escapeHtml(dest[1])}</div>` + treff.slice(0, 10).map(t=>
+    const flere = (data.totalt || data.treff.length) > data.treff.length;
+    s.innerHTML = `<div class="hotell-opt-overskrift">Fra Hotelbeds – ${escapeHtml(dest[1])} · ${data.totalt || treff.length} treff</div>` + (flere ? `<div class="hotell-opt hotell-opt-info hb-rad">Viser de ${data.treff.length} første. Skriv flere ord for å snevre inn.</div>` : "") + treff.map(t=>
       `<div class="hotell-opt hb-rad" data-hb="${escapeHtml(t.kode)}">${escapeHtml(t.navn)} ${t.stjerner ? `<span class="hb-stjerner">${"★".repeat(t.stjerner)}</span>` : ""}<div class="hotell-opt-sub">${escapeHtml(t.adresse)}</div></div>`).join("");
     s.querySelectorAll("[data-hb]").forEach(row=> row.addEventListener("mousedown", e=>{
       e.preventDefault();

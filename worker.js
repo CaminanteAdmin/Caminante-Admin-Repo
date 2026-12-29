@@ -864,11 +864,13 @@ async function handleHotelbedsSok(request, env, ctx) {
   let hoteller;
   try { hoteller = await hotelbedsDestinasjonHoteller(env, dest, ctx); }
   catch (err) { return jsonSvar({ error: err.message }, 502); }
-  const treff = hoteller
+  // Alfabetisk, så det er lett å finne hotellet i listen. Navn som begynner
+  // med det som er skrevet, kommer først.
+  const start = ord.join(" ");
+  const alle = hoteller
     .filter((h) => { const n = hbNorm(h.navn); return ord.every((o) => n.includes(o)); })
-    .sort((a, b) => a.navn.length - b.navn.length)
-    .slice(0, 25);
-  return jsonSvar({ antall: hoteller.length, treff });
+    .sort((a, b) => (hbNorm(b.navn).startsWith(start) - hbNorm(a.navn).startsWith(start)) || a.navn.localeCompare(b.navn));
+  return jsonSvar({ antall: hoteller.length, totalt: alle.length, treff: alle.slice(0, 40) });
 }
 
 // Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)

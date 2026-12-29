@@ -729,7 +729,8 @@ async function visHotelbedsSok(h){
     catch(err){ if(mitt === sokNr) treffBoks.innerHTML = `<div class="hb-status">${escapeHtml(err.message)}</div>`; return; }
     if(mitt !== sokNr) return;
     if(!data.treff.length){ treffBoks.innerHTML = `<div class="hb-status">Ingen treff blant ${data.antall} hoteller i ${escapeHtml(dest[1])}. Prøv færre eller andre ord.</div>`; return; }
-    treffBoks.innerHTML = data.treff.map(t=> `<div class="hb-treff-rad" data-kode="${escapeHtml(t.kode)}"><b>${escapeHtml(t.navn)}</b> ${t.stjerner ? `<span class="hb-stjerner">${"★".repeat(t.stjerner)}</span>` : ""}<div>${escapeHtml(t.adresse)}</div></div>`).join("");
+    const flere = (data.totalt || data.treff.length) > data.treff.length;
+    treffBoks.innerHTML = `<div class="hb-status">${data.totalt || data.treff.length} treff${flere ? ` – viser de ${data.treff.length} første. Skriv flere ord for å snevre inn.` : ""}</div>` + data.treff.map(t=> `<div class="hb-treff-rad" data-kode="${escapeHtml(t.kode)}"><b>${escapeHtml(t.navn)}</b> ${t.stjerner ? `<span class="hb-stjerner">${"★".repeat(t.stjerner)}</span>` : ""}<div>${escapeHtml(t.adresse)}</div></div>`).join("");
   }
   navnInp.addEventListener("input", ()=>{ clearTimeout(tidsur); tidsur = setTimeout(sok, 350); });
   navnInp.addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); clearTimeout(tidsur); sok(); } });
