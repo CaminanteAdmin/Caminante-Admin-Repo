@@ -802,6 +802,62 @@ async function handleHotelbedsBilder(request, env) {
   return jsonSvar({ navn: (h.name && h.name.content) || "", by: (h.city && h.city.content) || "", bilder });
 }
 
+// Navnesøk (29.12.2026): hotellene i én destinasjon hentes fra Hotelbeds
+// og mellomlagres i Cloudflare i 7 dager, så et søk vanligvis ikke bruker
+// noen kall (testnøkkelen har 50 kall i døgnet). Søket ser bort fra
+// store/små bokstaver og aksenter, og ø/æ/å er lik o/ae/a («Kødbyen» =
+// «Kodbyen»). Alle ordene i søket må finnes i navnet.
+function hbNorm(t) {
+  return String(t || "").toLowerCase()
+    .replace(/ø/g, "o").replace(/æ/g, "ae").replace(/å/g, "a")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+async function hotelbedsDestinasjonHoteller(env, dest, ctx) {
+  const base = env.HOTELBEDS_BASE || "https://api.test.hotelbeds.com";
+  const nokkel = new Request(`https://hotelbeds-cache.invalid/v1/${encodeURIComponent(base)}/${dest}`);
+  const cache = caches.default;
+  const lagret = await cache.match(nokkel);
+  if (lagret) return lagret.json();
+  const hoteller = [];
+  for (let fra = 1; fra < 20000; fra += 1000) {
+    const res = await fetch(`${base}/hotel-content-api/1.0/hotels?destinationCode=${dest}&fields=code,name,categoryCode,address&language=ENG&useSecondaryLanguage=false&from=${fra}&to=${fra + 999}`, { headers: await hotelbedsHeaders(env) });
+    if (res.status === 429) throw new Error("Hotelbeds-kvoten for i dag er brukt opp. Prøv igjen i morgen.");
+    if (!res.ok) throw new Error(`Hotelbeds svarte med feil ${res.status}.`);
+    const d = await res.json();
+    for (const h of d.hotels || []) {
+      const navn = (h.name && h.name.content) || "";
+      const kat = /^(\d)/.exec(h.categoryCode || "");
+      hoteller.push({ kode: String(h.code), navn, stjerner: kat ? Number(kat[1]) : null, adresse: (h.address && h.address.content) || "" });
+    }
+    if ((d.hotels || []).length < 1000) break;
+  }
+  const svar = new Response(JSON.stringify(hoteller), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=604800" } });
+  const lagre = cache.put(nokkel, svar.clone());
+  if (ctx && ctx.waitUntil) ctx.waitUntil(lagre); else await lagre;
+  return hoteller;
+}
+
+async function handleHotelbedsSok(request, env, ctx) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (hotelbedsMangler(env)) return jsonSvar({ error: "Hotelbeds er ikke koblet til ennå - API-nøkkelen mangler i Cloudflare." }, 503);
+  const url = new URL(request.url);
+  const dest = (url.searchParams.get("dest") || "").toUpperCase();
+  const ord = hbNorm(url.searchParams.get("q")).split(" ").filter(Boolean);
+  if (!/^[A-Z0-9]{2,4}$/.test(dest)) return jsonSvar({ error: "Velg en destinasjon." }, 400);
+  if (!ord.length) return jsonSvar({ error: "Skriv inn hotellnavnet." }, 400);
+  let hoteller;
+  try { hoteller = await hotelbedsDestinasjonHoteller(env, dest, ctx); }
+  catch (err) { return jsonSvar({ error: err.message }, 502); }
+  const treff = hoteller
+    .filter((h) => { const n = hbNorm(h.navn); return ord.every((o) => n.includes(o)); })
+    .sort((a, b) => a.navn.length - b.navn.length)
+    .slice(0, 25);
+  return jsonSvar({ antall: hoteller.length, treff });
+}
+
 // Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)
 // inn i hotellets mappe i bildebanken og returnerer adressen.
 async function handleHotelbedsKopier(request, env) {
@@ -870,6 +926,7 @@ export default {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), origin);
       let resp;
       if (url.pathname === "/api/hotelbeds/bilder" && request.method === "GET") resp = await handleHotelbedsBilder(request, env);
+      else if (url.pathname === "/api/hotelbeds/sok" && request.method === "GET") resp = await handleHotelbedsSok(request, env, ctx);
       else if (url.pathname === "/api/hotelbeds/kopier" && request.method === "POST") resp = await handleHotelbedsKopier(request, env);
       else resp = jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
