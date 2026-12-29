@@ -948,7 +948,7 @@ async function handleHotelbedsSok(request, env, ctx) {
 // Hotelbeds' innhold, med Claude (Anthropic API). Nøkkelen ligger som
 // hemmelighet (ANTHROPIC_API_KEY). Bare hotellinformasjon sendes - ingen
 // kundedata. Rådgiveren leser alltid gjennom før bruk.
-const KI_MODELL = "claude-fable-5-2";   // TEST 29.12.2026: Fable 5.2 (Opus 5.6 = "claude-opus-5-6") - bytt her ved behov
+const KI_MODELL = "claude-fable-5-2";   // Fable 5.2 fra 29.12.2026 (testet mot Opus 5.6 = "claude-opus-5-6") - bytt her ved behov
 // Romslig tak: nyere modeller kan bruke en del tokens på å tenke før de svarer.
 // Selve tekstene er korte, så det er bare taket som er høyt, ikke kostnaden.
 const KI_MAKS_TOKENS = 8000;
