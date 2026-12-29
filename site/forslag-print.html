@@ -488,7 +488,13 @@
   .footer .venstre{ text-align:left; }
   .footer .liten{ font-size:10.5px; color:var(--footer-liten); max-width:440px; line-height:1.5; white-space:pre-wrap; }
   .footer .liten-stjerne{ color:var(--gold); }
-  .footer .selskapsinfo{ font-size:10px; color:var(--footer-selskap); margin-top:8px; }
+  /* 29.12.2026: formalia nederst til venstre på siste side(r): RGF-logo,
+     firmanavn, adresse, org.nr. og ev. IATA-nr. (FIRMA.selskap). */
+  .footer .formalia{ display:flex; align-items:flex-end; gap:18px; margin-top:12px; }
+  .footer .liten + .formalia{ margin-top:14px; }
+  .footer .venstre > .formalia:first-child{ margin-top:0; }
+  .footer .selskapsinfo{ font-size:10px; line-height:1.45; color:var(--footer-selskap); max-width:420px; }
+  .footer .formalia .rgf-logo{ height:44px; }
   .footer .hoyre{ display:flex; flex-direction:row; align-items:center; gap:18px; flex:none; }
   .footer .logo{ height:58px; width:auto; display:block; flex:none; }
   .footer .rgf-logo{ height:36px; width:auto; display:block; flex:none; }
@@ -997,8 +1003,11 @@ async function main(){
 
   const selskapsinfoDeler = [
     FIRMA.selskap.navn,
-    CAMINANTE_ORGNR ? `Org.nr. ${CAMINANTE_ORGNR}` : null,
     CAMINANTE_ADRESSE || null,
+    CAMINANTE_ORGNR ? `Org.nr. ${CAMINANTE_ORGNR}` : null,
+    (FIRMA.selskap && FIRMA.selskap.iata) ? `IATA-nr. ${FIRMA.selskap.iata}` : null,
+    FIRMA.selskap.telefon ? `Tlf. ${FIRMA.selskap.telefon}` : null,
+    FIRMA.selskap.epost || null,
   ].filter(Boolean);
 
 
@@ -1547,9 +1556,13 @@ async function main(){
     return `<div class="footer">
       <div class="venstre">
         ${forbehold ? `<div class="liten"><span class="liten-stjerne">*</span> ${nl2br(forbehold)}</div>` : ""}
+        ${FIRMA.moduler.pdfFormalia ? `<div class="formalia">
+          <div class="selskapsinfo">${selskapsinfoDeler.map(d=> `<div>${esc(d)}</div>`).join("")}</div>
+          ${RGF_LOGO_DATAURI ? `<img class="rgf-logo" src="${RGF_LOGO_DATAURI}" alt="Reisegarantifondet">` : ""}
+        </div>` : ""}
       </div>
       <div class="hoyre">
-        ${RGF_LOGO_DATAURI ? `<img class="rgf-logo" src="${RGF_LOGO_DATAURI}" alt="Reisegarantifondet">` : ""}
+        ${!FIRMA.moduler.pdfFormalia && RGF_LOGO_DATAURI ? `<img class="rgf-logo" src="${RGF_LOGO_DATAURI}" alt="Reisegarantifondet">` : ""}
         <img class="logo" src="${LOGO_DATAURI}" alt="${FIRMA.tekst.merke}">
       </div>
     </div>`;
