@@ -509,7 +509,14 @@ async function hentForslagData(env, token, id) {
     hoydepunktBildeBank = rmBilder;
     reisemaalLand = (rm[0] && rm[0].land) || null;
   }
-  return { f, transportRows, hotellRows, bildeRows, hpRows, dagRows, ansvarligNavn, ansvarligTelefon, ansvarligEpost, hoydepunktBank, hoydepunktBildeBank, reisemaalLand };
+  // Malen for linjen under prisen (Standardtekster). Feiler oppslaget, bruker
+  // forslag-print.html den faste teksten.
+  let prisAntallMal = null;
+  try {
+    const st = await sbHent(env, token, `standardtekster?nokkel=eq.pris_antall_tekst&select=tekst`);
+    if (st[0]) prisAntallMal = st[0].tekst;
+  } catch (err) { prisAntallMal = null; }
+  return { f, transportRows, hotellRows, bildeRows, hpRows, dagRows, ansvarligNavn, ansvarligTelefon, ansvarligEpost, hoydepunktBank, hoydepunktBildeBank, reisemaalLand, prisAntallMal };
 }
 
 // Statiske filer leses fra ASSETS. Med standard html_handling kan

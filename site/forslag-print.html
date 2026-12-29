@@ -879,6 +879,13 @@ async function hentData(){
     window.sb.from("forslag_hoydepunkter").select("*").eq("forslag_id", id).order("sortering"),
     window.sb.from("forslag_dagsprogram").select("*").eq("forslag_id", id).order("dagnummer"),
   ]);
+  // Malen for linjen under prisen (Standardtekster, 29.12.2026). Mangler
+  // raden, brukes den faste teksten (se prisAntallLinje).
+  let prisAntallMal = null;
+  try{
+    const { data: st } = await window.sb.from("standardtekster").select("tekst").eq("nokkel", "pris_antall_tekst").maybeSingle();
+    if(st) prisAntallMal = st.tekst;
+  } catch(err){ prisAntallMal = null; }
   if(e0 || !f){ el("loadMsg").textContent = "Fant ikke dette forslaget."; return; }
 
   let ansvarligNavn = null;
@@ -916,7 +923,15 @@ async function hentData(){
     reisemaalLand = rmRow && rmRow.land;
   }
   return { f, transportRows, hotellRows, bildeRows, hpRows, dagRows, ansvarligNavn, ansvarligTelefon, ansvarligEpost,
-           hoydepunktBank, hoydepunktBildeBank, reisemaalLand, erTilbud: params.get("type") === "tilbud" };
+           hoydepunktBank, hoydepunktBildeBank, reisemaalLand, prisAntallMal, erTilbud: params.get("type") === "tilbud" };
+}
+
+// Linjen under prisen: malen fra Standardtekster («pris_antall_tekst») med
+// {antall} byttet ut. Tom mal eller tomt antall = ingen linje.
+function prisAntallLinje(antall, mal){
+  if(!antall) return null;
+  const m = mal == null ? "Basert på min. {antall} betalende deltakere" : String(mal);
+  return m.trim() ? esc(m.replaceAll("{antall}", String(antall))) : null;
 }
 
 async function main(){
@@ -1509,7 +1524,7 @@ async function main(){
         </div>
         <div class="pris-detalj">
           ${[
-            f.pris_antall_personer ? `Basert på min. ${f.pris_antall_personer} betalende deltakere` : null,
+            prisAntallLinje(f.pris_antall_personer, data.prisAntallMal),
             f.enkeltromstillegg ? `Enkeltromstillegg kr ${formatKr(f.enkeltromstillegg)},-` : null,
             f.kursgrunnlag || null,
           ].filter(Boolean).join("<br>")}
