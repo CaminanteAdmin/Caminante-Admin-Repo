@@ -560,6 +560,15 @@
   .h-datoer-pair{ display:flex; gap:6px; align-items:center; }
   /* Pkt 6 / siste rettingsrunde pkt 2: antall netter regnes av datoene og
      vises som subtil grå tekst på samme linje, rett etter utsjekk. */
+  /* KI-tekster (29.12.2026): knapp + merke under Forsideinfo og Om reisen. */
+  .ki-tekst-rad{ display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap; }
+  .ki-tekst-rad:empty{ display:none; }
+  .ki-tekst-knapp{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--page); color:var(--ink-primary, var(--ink-secondary)); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .ki-tekst-knapp:hover:not(:disabled){ background:var(--hairline); }
+  .ki-tekst-knapp:disabled{ opacity:.6; cursor:default; }
+  .ki-tekst-rad .ki-merke{ display:inline-flex; align-items:center; height:28px; margin-left:0; padding:0 11px; border-radius:7px; font-size:11.5px; vertical-align:middle; }
+  .ki-tekst-status{ font-size:12px; color:var(--ink-muted); }
+  .ki-tekst-status.feil{ color:#b3261e; }
   .h-netter-vis{ font-size:12px; color:var(--ink-muted); white-space:nowrap; margin-left:4px; }
   .h-datoer-pair input{ width:128px; }
   .h-head-actions{ display:flex; align-items:center; gap:12px; }
@@ -1242,6 +1251,7 @@
         <div class="ordteller-rad pdf-bredde-rad">
           <div class="ordteller" id="pres-ingress-teller"></div>
         </div>
+        <div class="ki-tekst-rad" data-ki-felt="ingress"></div>
       </div>
       <!-- Høydepunkter plukkes fra det koblede reisemålets høydepunktbank
            (reisemaal_hoydepunkter). Pkt 13A: banken er en MAL - ved valg
@@ -1261,6 +1271,7 @@
         <div class="ordteller-rad pdf-bredde-rad">
           <div class="ordteller" id="pres-omreisen-teller"></div>
         </div>
+        <div class="ki-tekst-rad" data-ki-felt="om_reisen"></div>
       </div>
       <!-- Tekstene som hører til REISEFORSLAGET. Tilbudets forbehold er et
            eget felt under Vilkår og frister - to forskjellige tekster. -->
@@ -3593,6 +3604,99 @@ function refreshTegnteller(ta, teller, maks, ingenLinjeskift, kapp, linjeskiftVe
 function kobleTegnteller(taId, tellerId, maks, ingenLinjeskift, linjeskiftVekt){
   el(taId).addEventListener("input", ()=> refreshTegnteller(el(taId), el(tellerId), maks, ingenLinjeskift, true, linjeskiftVekt));
 }
+/* ---------- KI-tekster: Forsideinfo og Om reisen (29.12.2026) ----------
+   Claude skriver et utkast ut fra innholdet i tilbudet (via workeren,
+   /api/ki/tilbudstekst). Bare der FIRMA.moduler.ki er på (OK). Ingen
+   kundenavn eller kontaktpersoner sendes - bare gruppetypen. */
+function kiTilbudGrunnlag(felt){
+  collectFieldsFromForm();
+  const f = state.forslag;
+  const rm = f.reisemaal_id ? reisemaalOversikt.find(r=> r.id === f.reisemaal_id) : null;
+  const netter = (f.fra_dato && f.til_dato) ? Math.round((new Date(f.til_dato) - new Date(f.fra_dato)) / 86400000) : null;
+  const t = reisetype();
+  const linjer = [
+    `Reisetype: ${t === "kun_fly" ? "kun fly (gruppebilletter)" : t === "uten_fly" ? "uten fly (landprogram)" : "pakkereise"}`,
+    `Tittel: ${f.destinasjon || ""}`,
+    rm ? `Reisemål: ${rm.navn}${rm.land ? ", " + rm.land : ""}` : "",
+    f.fra_dato ? `Datoer: ${f.fra_dato} til ${f.til_dato || "?"}${netter ? ` (${netter} netter)` : ""}` : "",
+    f.antall_reisende ? `Antall reisende: ${f.antall_reisende}` : "",
+    f.kundetype ? `Gruppetype: ${f.kundetype}` : "",
+  ];
+  if(t !== "uten_fly"){
+    const fly = state.transport.filter(x=> x.fields.kategori === "utreise" || x.fields.kategori === "retur")
+      .map(x=> `${x.fields.kategori}: ${x.fields.beskrivelse || ""}`).filter(x=> !/: $/.test(x));
+    if(f.avreisested) linjer.push(`Avreiseflyplass: ${f.avreisested}`);
+    if(fly.length) linjer.push(`Fly: ${fly.join("; ")}`);
+  }
+  if(t !== "kun_fly"){
+    state.hotellopphold.forEach(h=>{
+      const x = h.fields; if(!x.hotellnavn) return;
+      linjer.push(`Hotell: ${x.hotellnavn}${x.stjerner ? ` (${x.stjerner} stjerner)` : ""}${x.netter ? `, ${x.netter} netter` : ""}${x.maltider ? `, ${x.maltider}` : ""}${x.beskrivelse ? ` – ${x.beskrivelse}` : ""}`);
+    });
+    state.dagsprogram.forEach(d=>{
+      const x = d.fields; if(!x.overskrift && !x.tekst) return;
+      linjer.push(`Program dag ${x.dagnummer}: ${x.overskrift || ""}${x.tekst ? ` – ${x.tekst}` : ""}`);
+    });
+    state.hoydepunkter.forEach(h=>{
+      const bank = hoydepunktBankOversikt.find(b=> b.id === h.fields.hoydepunkt_id);
+      const navn = h.fields.navn_override || (bank && bank.navn) || "";
+      const tekst = h.fields.korttekst_override || (bank && bank.korttekst) || "";
+      if(navn) linjer.push(`Høydepunkt: ${navn}${tekst ? ` – ${tekst}` : ""}`);
+    });
+  }
+  const ink = (f.inkludert || []).filter(Boolean);
+  if(ink.length) linjer.push(`Inkludert: ${ink.join("; ")}`);
+  if(felt === "om_reisen" && f.ingress && f.ingress.trim()) linjer.push(`Nåværende forsideinfo: ${f.ingress.trim()}`);
+  return linjer.filter(Boolean).join("\n");
+}
+// Hvor mange tegn Om reisen kan ha med galleriet som er valgt (side 2).
+function omReisenMaksTegn(){
+  const galleri = reisetype() === "kun_fly" ? 0 : state.bilder.filter(b=> b.fields.kategori==="Destinasjon" && !b.fields.er_hovedbilde && !b.fields.er_avslutningsbilde).length;
+  const budsjett = omReisenTekstBudsjettPx(galleri);
+  const prove = "Byen byr på en unik blanding av arkitektur og kulturarv, med kjente severdigheter og en historisk gamleby. ".repeat(8).trim();
+  const tegnPerPx = prove.length / omReisenHoydePx(prove);
+  // 4 avsnitt gir ekstra luft; 10 % sikkerhet.
+  return Math.max(300, Math.min(TEGN.omReisen, Math.floor((budsjett - 4 * 21) * tegnPerPx * 0.9)));
+}
+const KI_FELT = {
+  ingress:   { ta:"pres-ingress",  teller:"pres-ingress-teller",  maks: ()=> TEGN.ingress, navn:"forsideinfoen" },
+  om_reisen: { ta:"pres-omreisen", teller:"pres-omreisen-teller", maks: omReisenMaksTegn,   navn:"Om reisen-teksten" },
+};
+const kiUtkastFelt = new Set();
+function renderKiTekstRader(){
+  document.querySelectorAll(".ki-tekst-rad").forEach(rad=>{
+    if(!FIRMA.moduler.ki){ rad.innerHTML = ""; return; }
+    const felt = rad.dataset.kiFelt;
+    rad.innerHTML = `<button type="button" class="ki-tekst-knapp">✦ Lag ny tekst med Claude</button>`
+      + (kiUtkastFelt.has(felt) ? '<span class="ki-merke">Skrevet av Claude – les gjennom</span>' : "")
+      + '<span class="ki-tekst-status"></span>';
+    rad.querySelector(".ki-tekst-knapp").addEventListener("click", ()=> lagKiTekst(felt, rad));
+  });
+}
+async function lagKiTekst(felt, rad){
+  const k = KI_FELT[felt], ta = el(k.ta);
+  if(ta.value.trim() && !kiUtkastFelt.has(felt) && !confirm(`Erstatte ${k.navn} med en ny tekst fra Claude?`)) return;
+  const knapp = rad.querySelector(".ki-tekst-knapp"), status = rad.querySelector(".ki-tekst-status");
+  knapp.disabled = true; status.className = "ki-tekst-status"; status.textContent = "Claude skriver …";
+  try{
+    const maks = k.maks();
+    const d = await hbApi("/api/ki/tilbudstekst", { felt, maks, grunnlag: kiTilbudGrunnlag(felt) });
+    ta.value = d.tekst;
+    kiUtkastFelt.add(felt);
+    ta.dispatchEvent(new Event("input", { bubbles:true }));   // teller, PDF-varsler og autolagring
+    kiUtkastFelt.add(felt);   // input-hendelsen over fjerner merket - sett det igjen
+    renderKiTekstRader();
+  } catch(err){
+    status.className = "ki-tekst-status feil"; status.textContent = err.message || "Noe gikk galt.";
+    knapp.disabled = false;
+  }
+}
+Object.entries(KI_FELT).forEach(([felt, k])=>{
+  // Endrer man teksten selv, er den ikke lenger et ulest utkast.
+  el(k.ta).addEventListener("input", e=>{ if(e.isTrusted && kiUtkastFelt.delete(felt)) renderKiTekstRader(); });
+});
+renderKiTekstRader();
+
 kobleTegnteller("pres-ingress","pres-ingress-teller",TEGN.ingress);   // linjeskift tillatt (pkt 15)
 el("pres-ingress").addEventListener("input", oppdaterPdfVarsler);
 el("pres-omreisen").addEventListener("input", oppdaterPdfVarsler);

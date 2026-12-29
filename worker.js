@@ -1029,6 +1029,175 @@ async function handleKiHotellbeskrivelse(request, env) {
   return jsonSvar({ tekst });
 }
 
+// ---------- KI-tekster til gruppetilbud (29.12.2026) ----------
+// Utkast til Forsideinfo (ingress) og Om reisen, ut fra innholdet i
+// tilbudet. Editoren sender bare reiseinnhold: reisemål, datoer, antall,
+// gruppetype, hotell, program, høydepunkter og «inkludert». Ingen kundenavn
+// eller kontaktpersoner. Stilen følger OKs egne «Muligheter i …»-tekster (ni eksempler fra Canva).
+const KI_TILBUD_FELLES = `Du skriver tekster til gruppetilbud fra reisebyrået OK Reiser (Norge), på norsk bokmål. Leserne er grupper: skoler, firma, lag, foreninger og familier.
+
+Regler:
+- Objektiv og konkret tone, som en erfaren reiserådgiver. Ikke rett teksten mot gruppetypen eller yrket til de reisende (ikke «perfekt for lærere»). Gruppetypen kan bare påvirke hva du vektlegger.
+- Fakta om hotellet, programmet og det som er inkludert skal komme fra grunnlaget. Ikke finn på klokkeslett, priser, avstander, restauranter eller aktiviteter som ikke står der.
+- Allment kjente severdigheter og kjennetegn ved reisemålet kan du nevne.
+- Ikke nevn priser, kontaktinformasjon, kundens navn eller at teksten er laget av KI.
+- Svar bare med selve teksten, uten overskrift, anførselstegn eller forklaring.`;
+
+const KI_INGRESS = `${KI_TILBUD_FELLES}
+
+Skriv FORSIDEINFO: den korte introduksjonen på forsiden av tilbudet, 2-3 setninger. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}. Den skal gjøre leseren lysten på reisen.
+
+- Begynn alltid med turlengde, sted og måned: «Et 4-netters opphold i Roma i mars …» (antall netter og måned regner du ut fra datoene). Fortsett setningen med hva det gir eller hvorfor tidspunktet er fint.
+- Skriv så om reisemålet og stemningen, gjerne preget av årstiden: konkrete steder, lukter, smaker og øyeblikk.
+- Ikke list opp hotell, fly, måltider eller det som er inkludert - det står ellers i tilbudet. Passer det naturlig, kan én opplevelse fra programmet nevnes som stemning, ikke som punkt.
+- Ingen tomme superlativer («fantastisk», «unik», «enestående»). Det fristende skal komme fra konkrete detaljer.
+- Ikke si noe om været som ikke stemmer for årstiden.
+
+Eksempler på tone (andre tilbud):
+
+Et 4-netters opphold i Roma i mars er en fin anledning til å oppleve byen før turistsesongen tar til. Dagene er milde og lyse, køene ved Pantheon og Trevi-fontenen er korte, og kveldene avsluttes ved et langbord i Trastevere. Overalt ligger 2000 år med historie rett utenfor døren.
+
+Et 4-netters opphold i Athen i oktober gir dere sommervarme uten sommerens hete. Akropolis tårner over byen, og i smugene i Plaka og Monastiraki lukter det grillet souvlaki og nystekt brød. Kveldene er fortsatt lune, gjerne på en takterrasse med utsikt mot Parthenon.
+
+Et 3-netters opphold i Kraków i desember gir dere julestemning i en av Europas best bevarte middelalderbyer. Julemarkedet fyller det store markedstorget, gløgg damper fra bodene, og fra Mariakirken spilles trompetsignalet hver time. Kveldene hører hjemme i kjellerbarene i Kazimierz.
+
+Et 4-netters opphold i Eastbourne i mai gir dere engelsk kystidyll når den er på sitt grønneste. Strandpromenaden og den viktorianske piren ligger rett utenfor døren, og like utenfor byen reiser de kritthvite klippene ved Seven Sisters seg mot Den engelske kanal.`;
+
+const KI_OM_REISEN = `${KI_TILBUD_FELLES}
+
+Skriv OM REISEN: den lengre salgsteksten på side 2 i tilbudet. Sikt mot {MAL}-{MAKS} tegn inkludert mellomrom, aldri mer enn {MAKS}, så siden blir fylt. Har grunnlaget lite å fortelle om, er det bedre å stoppe litt før enn å fylle med tomme ord. Teksten deles i 3-4 avsnitt med en blank linje mellom avsnittene.
+
+Bygg den slik OK Reiser gjør i sine «Muligheter i …»-tekster, men uten åpningen «Et N-netters opphold i …» - den står allerede i forsideinfoen på side 1. Begynn i stedet med det som tilsvarer avsnitt 2 i eksemplene. Står det en nåværende forsideinfo i grunnlaget, skal du ikke gjenta formuleringer eller detaljer fra den.
+1. Hva byen eller stedet byr på: kjente severdigheter og stemning.
+2. Hvor dere bor: hotellet og beliggenheten, ut fra grunnlaget.
+3. Har tilbudet et program, beskriv det som faktisk er lagt inn. Har det ikke det, skriv hva vi kan organisere (utflukter, byvandringer, middager).
+4. Avslutt gjerne med at vi skreddersyr opplevelsene etter gruppens ønsker.
+
+Er reisetypen «kun fly», skriv om reisemålet og flyreisen, ikke om hotell eller program. Er den «uten fly», ikke nevn fly.
+
+Eksempler på OK Reisers stil, fra ni tidligere tilbud. Bruk dem for tone og oppbygning, ikke kopier formuleringer ordrett:
+
+Et 3-netters opphold i Kraków gir en perfekt kombinasjon av historie, kultur og sjarmerende byliv, med mulighet for utflukter til både verdenskjente severdigheter og stemningsfulle nabolag.
+
+Byen byr på ikoniske opplevelser som det store markedstorget Rynek Główny med Tøyhallen og Mariakirken, Wawel-slottet med utsikt over elven Wisła, og det gamle jødiske kvarteret Kazimierz med koselige kafeer, restauranter og et levende uteliv.
+
+Dere bor komfortabelt på Hotel Indigo Kraków – Old Town, et stilfullt boutiquehotell i en vakker 1800-tallsbygning. Fra hotellet er det kort vei til byens historiske høydepunkter.
+
+Vi kan også organisere utflukter som guidede byvandringer, matopplevelser med polske spesialiteter eller dagsturer til Wieliczka saltgruve, Auschwitz-Birkenau eller fjellbyen Zakopane. Vi skreddersyr med andre ord en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
+
+---
+
+Et 4-netters opphold i Eastbourne gir en perfekt kombinasjon av klassisk engelsk småbyidyll, dramatisk natur og spennende dagsturer, med mulighet for utflukter til både livlige Brighton og storbyen London.
+
+Byen byr på flotte opplevelser som den lange strandpromenaden med den viktorianske piren og musikkpaviljongen, og den storslåtte kystnaturen ved Beachy Head og Seven Sisters i nasjonalparken South Downs, med sine kritthvite klipper.
+
+Dere bor komfortabelt på The Grand Hotel Eastbourne, et elegant 5-stjerners hotell i en storslått viktoriansk bygning rett ved sjøen. Fra hotellet er det kort vei til strandpromenaden, sentrum og turstiene langs kysten.
+
+Vi kan også organisere utflukter som dagstur til Brighton, rundt en halvtime unna, med Royal Pavilion, Brighton Palace Pier og de sjarmerende smugene i The Lanes. Det er også enkelt å ta toget til London, rundt halvannen time unna, for sightseeing, shopping, en musikal i West End eller en kveld i storbyen. Vi skreddersyr med andre ord en blanding av kultur, historie, natur, mat & drikke og sosiale opplevelser etter deres ønsker.
+
+---
+
+Et 3-netters opphold i Barcelona gir mulighet til å forlenge sommeren med noen intense og innholdsrike dager i en av Europas mest spennende storbyer.
+
+Barcelona har alt. Her finner man Gaudís fantastiske arkitektur, de trange smugene i Gotisk kvarter, yrende markeder og tapasbarer, og samtidig har man direkte tilgang til Middelhavet og en lang strandpromenade.
+
+Hotellet ligger i Vila Olímpica, en kort spasertur fra stranden og ca. 20 minutters gange fra gamlebyen. T-banen går rett utenfor døren, så resten av byen er også lett tilgjengelig.
+
+Vi hjelper dere med middager, byvandringer og besøk til steder som Sagrada Família og Park Güell, samt utflukter til Montserrat eller en dagstur til Sitges om det er ønskelig. Vi skreddersyr med andre ord en blanding av storby, kultur, mat og drikke og sosiale opplevelser etter deres ønsker.
+
+---
+
+Et 3-netters opphold i Málaga gir mulighet til å forlenge sommeren med noen gode dager i Andalusias livlige hovedstad ved havet.
+
+Málaga er en by full av kontraster. Her finner man maurisk historie i Alcazaba og Gibralfaro, elegante handlegater som Calle Larios, Picassos fødeby og et yrende tapasmiljø. Samtidig har man stranden og havnepromenaden bare noen minutter unna.
+
+Hotellet ligger sentralt ved elven Guadalmedina. Det er ca. 10 minutters gange til gamlebyen, katedralen og havnen, og det sjarmerende Atarazanas-markedet ligger rett rundt hjørnet. På taket har hotellet et utendørsbasseng.
+
+Vi hjelper dere med middager og byvandringer i Málaga, samt utflukter til de hvite landsbyene Nerja og Frigiliana, til Ronda eller en dagstur til Alhambra i Granada om det er ønskelig. Vi skreddersyr med andre ord en blanding av storby, kultur, mat og drikke og sosiale opplevelser etter deres ønsker.
+
+---
+
+Et 3-netters opphold i Salzburg gir en flott kombinasjon av kultur, historie og naturopplevelser i en sjarmerende og oversiktlig europeisk by.
+
+Salzburg byr på en unik blanding av barokk arkitektur og rik kulturarv, med kjente severdigheter som Hohensalzburg Fortress og den historiske gamlebyen som står på UNESCOs verdensarvliste. Byen passer godt for grupper som ønsker en kompakt destinasjon med kort avstand til severdigheter, restauranter, kafeer og butikker.
+
+Fra Salzburg er det også gode muligheter for dagsturer til Alpene og naturskjønne områder som Salzkammergut, hvor man kan oppleve innsjøer, fjellandskap og idylliske landsbyer – alt innen komfortabel reiseavstand.
+
+Vi hjelper dere gjerne med å sette sammen et program med en god balanse mellom kultur, historie, mat & drikke og naturopplevelser – tilpasset gruppens ønsker og tempo.
+
+---
+
+Et 3-netters opphold i Reykjavik gir en spennende kombinasjon av storslått natur, islandsk kultur og hyggelig byliv, med mulighet for å oppleve noen av Islands mest spektakulære severdigheter.
+
+Verdens nordligste hovedstad byr på en sjarmerende atmosfære med fargerike hus, spennende arkitektur, koselige kafeer og et godt utvalg av restauranter.
+
+Reykjavik er også et perfekt utgangspunkt for å utforske Islands unike natur. Med tre netter får dere god tid til å kombinere spennende naturopplevelser med sosialt samvær, gode måltider og tid til å utforske byen på egen hånd.
+
+Vi hjelper dere å sette sammen en variert reise med en blanding av natur, kultur, matopplevelser og hyggelige sosiale aktiviteter etter deres ønsker.
+
+---
+
+Et 4-netters opphold i Athen gir en perfekt kombinasjon av historie, kultur og pulserende byliv, med mulighet for utflukter til både antikke severdigheter og hyggelige nabolag. Byen byr på ikoniske opplevelser som Akropolis og Akropolismuseet, samt livlige områder med restauranter, shopping og gresk atmosfære.
+
+Dere bor komfortabelt på Herodion Hotel, et stilfullt hotell med sentral beliggenhet rett ved Akropolis. Her får dere moderne fasiliteter, smakfulle rom og en flott takterrasse med utsikt over byens mest kjente landemerker.
+
+Fra hotellet er det kort vei til ulike greske historiske høydepunkter, og vi kan også organisere utflukter som guidede turer, matopplevelser eller dagsturer til nærliggende øyer som Hydra eller Aegina. Vi skreddersyr med andre ord en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
+
+---
+
+Et 3-netters opphold i Podstrana gir en herlig kombinasjon av avslapning ved sjøen og nærhet til den historiske byen Split. Podstrana er kjent for sine lange strender, krystallklart vann og rolige atmosfære, samtidig som man har flotte restauranter og strandbarer i nærområdet.
+
+Her bor man idyllisk til med direkte adgang til Adriaterhavet, med kort vei inn til Split hvor man kan oppleve severdigheter som Diokletians palass og den livlige gamlebyen. Området egner seg også godt for utflukter til øyer, båtturer eller aktiviteter langs kysten, f.eks. til den vakre kystbyen Makarska. Selve Podstrana er et lite sted, så vi anbefaler organiserte turer på dagene.
+
+Vi skreddersyr en blanding av kultur, historie, mat & drikke og sosiale opplevelser etter deres ønsker.
+
+---
+
+En uke på Gran Canaria gir en perfekt kombinasjon av sol og varme midt i vinterhalvåret, en variert natur og spennende dagsturer, fra sanddyner og fjellandsbyer til den livlige hovedstaden Las Palmas.
+
+Øya byr på flotte opplevelser som de store sanddynene i Maspalomas, den sjarmerende fiskelandsbyen Puerto de Mogán og det dramatiske fjellandskapet i innlandet med Roque Nublo, et av øyas mest kjente landemerker.
+
+Dere bor komfortabelt på Gloria Palace San Agustín Thalasso & Hotel, et 4-stjerners hotell i rolige San Agustín, kort vei fra stranden. Hotellet har et av Europas største talassosentre, flere basseng og takterrasse med havutsikt.
+
+Vi kan også organisere utflukter, for eksempel en dagstur til Las Palmas. Der kan dere oppleve den historiske gamlebyen Vegueta, Columbus' hus og den lange bystranden Las Canteras. Vi skreddersyr med andre ord en blanding av kultur, natur, avslapning, mat & drikke og sosiale opplevelser etter deres ønsker.`;
+
+async function handleKiTilbudstekst(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const felt = body.felt === "om_reisen" ? "om_reisen" : body.felt === "ingress" ? "ingress" : null;
+  if (!felt) return jsonSvar({ error: "Ukjent felt." }, 400);
+  const maks = Math.max(150, Math.min(felt === "ingress" ? 350 : 1500, parseInt(body.maks, 10) || 0));
+  const grunnlag = String(body.grunnlag || "").slice(0, 12000);
+  if (!grunnlag.trim()) return jsonSvar({ error: "Tilbudet har for lite innhold." }, 400);
+  // Målet er å fylle plassen: 85-100 % av grensen.
+  const mal = Math.floor(maks * 0.85);
+  const system = (felt === "ingress" ? KI_INGRESS : KI_OM_REISEN).replaceAll("{MAKS}", String(maks)).replaceAll("{MAL}", String(mal));
+  const meldinger = [{ role: "user", content: grunnlag }];
+  // Claude teller tegn unøyaktig. Blir teksten for lang, bes den én gang om
+  // å korte ned til under grensen.
+  for (let forsok = 0; forsok < 2; forsok++) {
+    let res;
+    try {
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: KI_MODELL, max_tokens: felt === "ingress" ? 400 : 1400, system, messages: meldinger }),
+      });
+    } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
+    if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
+    if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+    const d = await res.json();
+    const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
+    if (!tekst) return jsonSvar({ error: "Claude ga ikke noe svar." }, 502);
+    if (tekst.length <= maks || forsok === 1) return jsonSvar({ tekst });
+    meldinger.push({ role: "assistant", content: tekst },
+      { role: "user", content: `Teksten ble ${tekst.length} tegn, men grensen er ${maks}. Skriv den på nytt med mellom ${mal} og ${maks} tegn. Svar bare med teksten.` });
+  }
+}
+
 // Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)
 // inn i hotellets mappe i bildebanken og returnerer adressen.
 async function handleHotelbedsKopier(request, env) {
@@ -1085,6 +1254,13 @@ export default {
       } else {
         resp = jsonSvar({ error: "Ukjent endepunkt." }, 404);
       }
+      return cors(resp, origin);
+    }
+
+    // KI-tekster til tilbud: bare der ANTHROPIC_API_KEY finnes (OK).
+    if (url.pathname === "/api/ki/tilbudstekst") {
+      if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), origin);
+      const resp = request.method === "POST" ? await handleKiTilbudstekst(request, env) : jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
     }
 

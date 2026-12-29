@@ -38,6 +38,7 @@ window.FIRMA = {
     "hotelbeds": false,
     "bruktAv": false,   // «Har brukt hotellet» (rådgiverne) - unødvendig med én bruker
     "hoydepunkterPaakrevd": false,   // fire høydepunkter må være valgt før PDF
+    "ki": false,   // Claude skriver utkast til Forsideinfo og Om reisen (krever ANTHROPIC_API_KEY i workeren)
     "kalkyle": false
   },
   "meny": [
