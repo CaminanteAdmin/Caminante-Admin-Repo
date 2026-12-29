@@ -562,6 +562,7 @@ window.addEventListener("unhandledrejection", e=> pdfUnntak(e.reason, "unhandled
 <script src="shared/supabase-client.js"></script>
 <script src="shared/auth.js"></script>
 <!-- pdf-datakilde:slutt -->
+<script src="shared/flyplasser.js"></script>
 <script src="shared/pdf-maal.js?v=20260917"></script>
 <script>
 pdfSteg("skript-start");
@@ -643,6 +644,8 @@ const UKEDAGER = ["søndag","mandag","tirsdag","onsdag","torsdag","fredag","lør
 // regnes som tvetydig og gir ingen flytid. Aldri naiv subtraksjon som
 // reserve. Manglende flytid gir verken feil eller varsel.
 const VIS_FLYTID = true;
+const FLYPLASS_SONE = {};
+(window.FLYPLASS_LISTE || []).forEach(r=>{ if(r[4]) FLYPLASS_SONE[r[0]] = r[4]; });
 const TIDSSONER = {
   // Norge/Norden
   OSL:"Europe/Oslo",TRF:"Europe/Oslo",TOS:"Europe/Oslo",BGO:"Europe/Oslo",TRD:"Europe/Oslo",SVG:"Europe/Oslo",BOO:"Europe/Oslo",EVE:"Europe/Oslo",BDU:"Europe/Oslo",ALF:"Europe/Oslo",KKN:"Europe/Oslo",HFT:"Europe/Oslo",LKL:"Europe/Oslo",ANX:"Europe/Oslo",SVJ:"Europe/Oslo",LKN:"Europe/Oslo",SKN:"Europe/Oslo",KRS:"Europe/Oslo",AES:"Europe/Oslo",MOL:"Europe/Oslo",KSU:"Europe/Oslo",HAU:"Europe/Oslo",FRO:"Europe/Oslo",HOV:"Europe/Oslo",SOG:"Europe/Oslo",BNN:"Europe/Oslo",SSJ:"Europe/Oslo",MQN:"Europe/Oslo",MJF:"Europe/Oslo",RRS:"Europe/Oslo",LYR:"Arctic/Longyearbyen",
@@ -1139,7 +1142,10 @@ async function main(){
     const [fra, til] = delStrekning(t.beskrivelse);
     const pFra = flyplass(fra), pTil = flyplass(til);
     if(!pFra.entydig || !pTil.entydig) return null;
-    const sFra = TIDSSONER[pFra.kode], sTil = TIDSSONER[pTil.kode];
+    // Tidssonen fra den store flyplasslisten (shared/flyplasser.js) når koden
+    // ikke står i den lille listen over (29.12.2026).
+    const sone = kode => TIDSSONER[kode] || FLYPLASS_SONE[kode];
+    const sFra = sone(pFra.kode), sTil = sone(pTil.kode);
     if(!sFra || !sTil) return null;
     const a = lokalTilUtcMs(t.avreise_tidspunkt, sFra), b = lokalTilUtcMs(t.ankomst_tidspunkt, sTil);
     if(a == null || b == null) return null;

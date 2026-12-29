@@ -350,9 +350,14 @@
      label-ordet er - flukten Vidar ba om. Flyselskap-boksen er samtidig
      smalnet inn til ca. 80% av forrige bredde. */
   .fl-field-strekning label, .fl-field-avreise label, .fl-field-ankomst label, .fl-field-selskap label, .fl-field-bagasje label{ width:70px; flex:none; }
-  .fl-field-strekning input{ width:190px; }
+  .fl-field-strekning input{ width:150px; }
   .fl-field-avreise input, .fl-field-ankomst input{ width:194px; }
   .fl-field-selskap input{ width:108px; }
+  .fly-sok-liste{ position:absolute; z-index:20; top:100%; left:70px; width:340px; margin-top:2px; background:var(--surface-1);
+    border:1px solid var(--card-border); border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,0.12); max-height:260px; overflow-y:auto; }
+  .fly-sok-rad{ padding:6px 10px; font-size:13px; cursor:pointer; line-height:1.35; }
+  .fly-sok-rad span{ color:var(--ink-muted); font-size:12px; }
+  .fly-sok-rad:hover, .fly-sok-rad.aktiv{ background:var(--card-bg); }
   .fl-field-nr input{ width:76px; }
 
   /* v7: Priser sine tre hovedtall er nå del av den vanlige .field-grid
@@ -1365,6 +1370,7 @@
 <script src="shared/nav.js"></script>
 <script src="shared/bildevelger.js"></script>
 <script src="shared/pdf-nedlasting.js"></script>
+<script src="shared/flyplasser.js"></script>
 <!-- pdf-maal.js har versjon i adressen (cache-busting) - bump ?v= sammen med
      PDF_MAAL.VERSJON når filen endres, se toppen av shared/pdf-maal.js. -->
 <script src="shared/pdf-maal.js?v=20260917"></script>
@@ -2131,6 +2137,58 @@ const BAGASJE_STANDARD = "Innsjekket bagasje";
 // fremfor å presse Avreise/Ankomst inn på samme rad igjen, siden
 // datetime-local-feltenes faste browser-minimumsbredde uansett hindrer dem
 // i å bli smale nok til å dele rad uten å flyte utenfor kortet.
+// Flyplassøk (29.12.2026): Fra/Til slår opp i shared/flyplasser.js (bynavn på
+// norsk, kode, flyplassnavn). Valgt flyplass lagres som «By (KODE)» - koden gir
+// riktig tidssone for flytiden, og PDF-en viser bare bynavnet. Fri tekst er lov
+// for steder som ikke finnes i listen.
+const FLY_SOK = (window.FLYPLASS_LISTE || []).map((r, i)=>({ kode:r[0], by:r[1], navn:r[2], land:r[3], alias:r[5] || "",
+  kjent: i < (window.FLYPLASS_KJENTE || 0), i, sok:[r[0], r[1], r[2], r[5] || ""].join(" ").toLowerCase() }));
+// Rangering: kjente flyplasser (norske_navn.py) før resten, og innenfor hver
+// gruppe eksakt kode, så bynavn som begynner på søket, så flyplassnavn/annet
+// bynavn, så treff inni teksten.
+function flyplassTreff(q){
+  q = (q || "").trim().toLowerCase();
+  if(q.length < 2) return [];
+  const grad = r=> r.kode.toLowerCase() === q ? 0 : r.by.toLowerCase().startsWith(q) ? 1
+    : (r.alias.toLowerCase().startsWith(q) || r.navn.toLowerCase().startsWith(q)) ? 2 : r.sok.includes(q) ? 3 : 9;
+  return FLY_SOK.map(r=>({ r, g:grad(r) })).filter(x=> x.g < 9)
+    .sort((a, b)=> (a.r.kjent === b.r.kjent ? 0 : a.r.kjent ? -1 : 1) || a.g - b.g || a.r.i - b.r.i)
+    .slice(0, 8).map(x=> x.r);
+}
+function flyplassSok(inp, onValgt){
+  const boks = document.createElement("div");
+  boks.className = "fly-sok-liste";
+  boks.style.display = "none";
+  inp.parentNode.style.position = "relative";
+  inp.parentNode.appendChild(boks);
+  let treff = [], aktiv = -1;
+  const lukk = ()=>{ boks.style.display = "none"; aktiv = -1; };
+  const velg = r=>{ inp.value = `${r.by} (${r.kode})`; lukk(); onValgt(); };
+  const tegn = ()=>{
+    boks.innerHTML = treff.map((r, i)=>`<div class="fly-sok-rad${i===aktiv?" aktiv":""}" data-i="${i}"><b>${escapeHtml(r.by)}</b> <span>${escapeHtml(r.kode)} · ${escapeHtml(r.navn)}, ${escapeHtml(r.land)}</span></div>`).join("");
+    boks.style.display = treff.length ? "block" : "none";
+  };
+  inp.addEventListener("input", ()=>{ treff = flyplassTreff(inp.value); aktiv = -1; tegn(); });
+  inp.addEventListener("keydown", e=>{
+    if(boks.style.display === "none") return;
+    if(e.key === "ArrowDown"){ aktiv = Math.min(treff.length-1, aktiv+1); tegn(); e.preventDefault(); }
+    else if(e.key === "ArrowUp"){ aktiv = Math.max(0, aktiv-1); tegn(); e.preventDefault(); }
+    else if(e.key === "Enter" && aktiv >= 0){ velg(treff[aktiv]); e.preventDefault(); }
+    else if(e.key === "Escape") lukk();
+  });
+  boks.addEventListener("mousedown", e=>{ const rad = e.target.closest(".fly-sok-rad"); if(rad){ e.preventDefault(); velg(treff[+rad.dataset.i]); } });
+  inp.addEventListener("blur", ()=> setTimeout(lukk, 120));
+}
+// Stedsnavn uten flyplasskode, til visning og tekstlengde: «Roma (FCO)» -> «Roma».
+const utenKode = s => (s || "").replace(/\s*\([A-Za-z]{3}\)/g, "").trim();
+
+// Fra/Til for en flight: lagrede fra_sted/til_sted, ellers delt fra en eldre
+// fritekst-strekning («Oslo - Barcelona», også med – eller →).
+function flyFraTil(f){
+  if(f.fra_sted || f.til_sted) return [f.fra_sted || "", f.til_sted || ""];
+  const deler = (f.beskrivelse || "").split(/\s+[-–—→]\s+|\s*→\s*/).map(x=>x.trim()).filter(Boolean);
+  return [deler[0] || "", deler.length > 1 ? deler[deler.length-1] : ""];
+}
 function renderFlySection(kategori, containerId, placeholder){
   const wrap = el(containerId);
   wrap.innerHTML = "";
@@ -2138,6 +2196,8 @@ function renderFlySection(kategori, containerId, placeholder){
   items.forEach((item, idx)=>{
     const f = item.fields;
     const flightLabel = `Flight ${idx+1}`;
+    const fraTil = flyFraTil(f);
+    const [phFra, phTil] = placeholder.split(" - ");
     const card = document.createElement("div");
     card.className = "item-block";
     card.innerHTML = `
@@ -2146,7 +2206,10 @@ function renderFlySection(kategori, containerId, placeholder){
         <button class="item-remove">Fjern</button>
       </div>
       <div class="kv-row">
-        <div class="kv-field fl-field-strekning"><label>Strekning</label><input class="fl-rute" maxlength="${TEGN.flyRute}" value="${escapeHtml(f.beskrivelse)}" placeholder="${placeholder}"></div>
+        <div class="kv-field fl-field-strekning"><label>Fra</label><input class="fl-fra" autocomplete="off" value="${escapeHtml(fraTil[0])}" placeholder="${escapeHtml(phFra)}"></div>
+      </div>
+      <div class="kv-row">
+        <div class="kv-field fl-field-strekning"><label>Til</label><input class="fl-til" autocomplete="off" value="${escapeHtml(fraTil[1])}" placeholder="${escapeHtml(phTil)}"></div>
       </div>
       <div class="kv-row">
         <div class="kv-field fl-field-avreise"><label>Avreise</label><input type="datetime-local" class="fl-avreise" value="${f.avreise_tidspunkt ? f.avreise_tidspunkt.slice(0,16) : ""}"></div>
@@ -2170,13 +2233,25 @@ function renderFlySection(kategori, containerId, placeholder){
     };
     bind(".fl-avreise","avreise_tidspunkt");
     bind(".fl-ankomst","ankomst_tidspunkt");
-    bind(".fl-rute","beskrivelse");
     bind(".fl-nr","flightnr");
     bind(".fl-selskap","selskap");
     bind(".fl-bagasje","bagasje_info");
     // v20: Strekning og Bagasje kan begge påvirke den auto-foreslåtte
     // fly-linjen i Inkludert - synk på nytt når en av dem endres.
-    card.querySelector(".fl-rute").addEventListener("change", syncOgRenderInkludert);
+    // 29.12.2026: Fra og Til i stedet for fritekst-strekning. Lagres i
+    // fra_sted/til_sted, og beskrivelse settes alltid til «Fra - Til», slik at
+    // PDF-en, fly-linjen i Inkludert og kalkylene leser samme format som før.
+    const lagreFraTil = ()=>{
+      const fra = card.querySelector(".fl-fra").value.trim(), til = card.querySelector(".fl-til").value.trim();
+      f.fra_sted = fra || null; f.til_sted = til || null;
+      f.beskrivelse = [fra, til].filter(Boolean).join(" - ") || null;
+      syncOgRenderInkludert();
+    };
+    ["fl-fra","fl-til"].forEach(cls=>{
+      const inp = card.querySelector("."+cls);
+      inp.addEventListener("change", lagreFraTil);
+      flyplassSok(inp, lagreFraTil);
+    });
     card.querySelector(".fl-bagasje").addEventListener("change", syncOgRenderInkludert);
     card.querySelector(".item-remove").addEventListener("click", ()=>{
       const realIdx = state.transport.indexOf(item);
@@ -2833,8 +2908,8 @@ function beregnAutoFlyLinjer(){
     .filter(item=> item.fields.kategori === "utreise" && item.fields.beskrivelse && item.fields.beskrivelse.trim())
     .map(item=> item.fields);
   if(!bein.length) return [];
-  const avreise = bein[0].beskrivelse.trim().split(" - ")[0].trim();
-  const sisteStrekning = bein[bein.length-1].beskrivelse.trim();
+  const avreise = utenKode(bein[0].beskrivelse.trim().split(" - ")[0]);
+  const sisteStrekning = utenKode(bein[bein.length-1].beskrivelse.trim());
   const sisteDeler = sisteStrekning.split(" - ");
   const reisemaal = (sisteDeler.length > 1 ? sisteDeler[sisteDeler.length-1] : sisteStrekning).trim();
   let linje = `Flyreise ${avreise} - ${reisemaal} t/r`;
@@ -3348,7 +3423,7 @@ function tegnOverGrenseVarsler(){
     sjekk("En høydepunkttittel", h.fields.navn_override, TEGN.hpNavn);
     sjekk("En høydepunktbeskrivelse", h.fields.korttekst_override, TEGN.hpKorttekst);
   });
-  state.transport.forEach(t=> sjekk("En flystrekning", t.fields.beskrivelse, TEGN.flyRute));
+  state.transport.forEach(t=> sjekk("En flystrekning", utenKode(t.fields.beskrivelse), TEGN.flyRute));
   return v;
 }
 
