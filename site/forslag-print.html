@@ -268,9 +268,13 @@
   .reise-grid{ display:flex; flex-direction:column; gap:24px; margin-top:18px; }
   .reisekort{
     border:1px solid var(--hairline); border-radius:10px; background:var(--boks-bg);
-    padding:20px 26px 22px;
+    padding:16px 26px 17px;
   }
-  .reisekort-topp{ display:flex; align-items:center; gap:10px; margin-bottom:22px; }
+  /* 29.12.2026: kortene er smalere (560 px), står midt på siden og har
+     mindre luft i topp, bunn og under UTREISE/RETUR. */
+  .reise-grid{ align-items:center; }
+  .reisekort{ width:560px; max-width:100%; box-sizing:border-box; }
+  .reisekort-topp{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
   .fly-ikon-sirkel{
     width:26px; height:26px; border-radius:50%; border:1px solid var(--accent);
     display:flex; align-items:center; justify-content:center; flex:none; color:var(--accent);
@@ -289,8 +293,13 @@
      3) Flightkode · Flytid som diskret metadata sentrert under streken.
      Flytid/transfertid utelates når de ikke kan beregnes sikkert
      (eksisterende regler) - bindeleddet står da som ren hårlinje. */
-  .fly-segmenter{ display:flex; flex-direction:column; }
-  .fly-segment{ padding:2px 0; }
+  /* 29.12.2026: hele kortets segmenter deler ett rutenett som er så bredt
+     som det lengste sted+tid trenger, og står midt i kortet. Avstanden
+     mellom stedene blir da ikke større enn nødvendig, og flystrekene står
+     fortsatt rett under hverandre. */
+  .fly-segmenter{ display:grid; grid-template-columns:minmax(min-content, 1fr) 150px minmax(min-content, 1fr); column-gap:14px; row-gap:4px; width:max-content; max-width:100%; margin:0 auto; }
+  .fly-segment, .fly-segmenter .fs-rad{ display:contents; }
+  .fly-segmenter .fs-transfer{ grid-column:1 / -1; }
   /* Sted+tid-gruppene tar den plassen de trenger; rutelinjen fyller
      resten av bredden (aldri kortere enn 60 px). Blir det for trangt,
      krymper gruppene og stedsnavnet bryter på ordgrense. */
@@ -306,16 +315,21 @@
      hvor lange stedsnavnene er - lange navn bryter i sin egen kolonne
      (aldri smalere enn lengste ord). */
   .fs-rad{ display:grid; grid-template-columns:minmax(min-content, 1fr) 150px minmax(min-content, 1fr); column-gap:14px; align-items:start; }
-  .fs-punkt{ min-width:0; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
-  .fs-punkt--til{ justify-content:flex-end; text-align:right; }
-  .fs-sted{ font-family:var(--font-serif); font-size:19px; font-weight:600; line-height:1.15; color:var(--ink); }
-  /* 29.12.2026: stedene er hovedsaken, tidspunktene er lettere og mindre. */
-  .fs-tid{ font-family:var(--font-sans); font-size:14px; font-weight:400; line-height:1.15; color:var(--ink-secondary); white-space:nowrap; letter-spacing:0.01em; font-variant-numeric:tabular-nums; }
+  .fs-punkt, .fs-midt{ align-self:start; }
+  .fs-punkt{ min-width:0; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  /* 29.12.2026: klokkeslettene står fast inntil streken, stedene fast
+     inntil klokkeslettet («Kristiansand 06:20 •—✈—• 07:45 Amsterdam»). */
+  .fs-punkt--fra{ justify-content:flex-end; text-align:right; }
+  .fs-punkt--til{ justify-content:flex-start; text-align:left; }
+  .fs-sted{ font-family:var(--font-serif); font-size:16px; font-weight:600; line-height:1.15; color:var(--ink); }
+  /* 29.12.2026: stedene er hovedsaken, tidspunktene er lettere og mindre.
+     Stedene er mindre enn hotellnavnet (19 px). */
+  .fs-tid{ font-family:var(--font-sans); font-size:13px; font-weight:400; line-height:1.15; color:var(--ink-secondary); white-space:nowrap; letter-spacing:0.01em; font-variant-numeric:tabular-nums; }
   /* «+N» (21.09.2026): ankomst N kalenderdager etter avreise, rett etter
      ankomsttiden - mindre, litt hevet, sekundært i forhold til klokkeslettet. */
   .fs-pluss{ font-size:0.62em; font-weight:600; color:var(--ink-secondary); vertical-align:0.45em; margin-left:2px; letter-spacing:0; }
   .fs-midt{ min-width:0; display:flex; flex-direction:column; align-items:center; }
-  .fs-linje{ width:100%; position:relative; height:1px; background:var(--accent); margin-top:12px; }
+  .fs-linje{ width:100%; position:relative; height:1px; background:var(--accent); margin-top:8.5px; } /* midt på stedsnavnets store bokstaver (29.12.2026) */
   .fs-linje::before, .fs-linje::after{ content:""; position:absolute; top:-2px; width:5px; height:5px; border-radius:50%; background:var(--accent); }
   .fs-linje::before{ left:0; }
   .fs-linje::after{ right:0; }
@@ -340,17 +354,17 @@
   /* Egen side: samme kort, mer luft og større dimensjoner. */
   .fly-egen-side{ padding-top:120px; }
   .fly-egen-side .reise-grid{ gap:36px; margin-top:32px; }
-  .fly-egen-side .reisekort{ padding:32px 40px 34px; border-radius:12px; }
-  .fly-egen-side .reisekort-topp{ margin-bottom:34px; }
+  .fly-egen-side .reisekort{ width:600px; padding:24px 36px 26px; border-radius:12px; }
+  .fly-egen-side .reisekort-topp{ margin-bottom:22px; }
   .fly-egen-side .fly-ikon-sirkel{ width:32px; height:32px; }
   .fly-egen-side .fly-ikon-sirkel svg{ width:16px; height:16px; }
   .fly-egen-side .reisekort .label{ font-size:12px; }
-  .fly-egen-side .fs-sted{ font-size:22px; }
-  .fly-egen-side .fs-tid{ font-size:15.5px; }
+  .fly-egen-side .fs-sted{ font-size:18px; }
+  .fly-egen-side .fs-tid{ font-size:14px; }
   /* Egen side: midtkolonnen holdes på 136 px, så «Kristiansand 06:00» (22/19,5 px)
      får plass på én linje i sidekolonnene (ca. 210 px hver ved 210 mm). */
-  .fly-egen-side .fs-rad{ grid-template-columns:minmax(min-content, 1fr) 136px minmax(min-content, 1fr); }
-  .fly-egen-side .fs-linje{ margin-top:14px; }
+  .fly-egen-side .fly-segmenter{ grid-template-columns:minmax(min-content, 1fr) 136px minmax(min-content, 1fr); }
+  .fly-egen-side .fs-linje{ margin-top:9.5px; }
   .fly-egen-side .fs-meta{ margin-top:12px; font-size:11px; }
   .fly-egen-side .fs-transfer{ margin:20px 0 16px; }
   .fly-egen-side .fs-transfer span{ font-size:11px; }
@@ -362,15 +376,15 @@
      hotell, men den kompakte gjør det (typisk hotell med 4 bilder). */
   .fly-kompakt{ padding-top:36px; }
   .fly-kompakt .reise-grid{ gap:14px; margin-top:12px; }
-  .fly-kompakt .reisekort{ padding:12px 22px 12px; }
-  .fly-kompakt .reisekort-topp{ margin-bottom:10px; gap:8px; }
+  .fly-kompakt .reisekort{ padding:10px 22px 10px; }
+  .fly-kompakt .reisekort-topp{ margin-bottom:7px; gap:8px; }
   .fly-kompakt .fly-ikon-sirkel{ width:22px; height:22px; }
   .fly-kompakt .fly-ikon-sirkel svg{ width:11px; height:11px; }
   .fly-kompakt .reisekort .label{ font-size:10px; }
-  .fly-kompakt .fs-sted{ font-size:17px; }
-  .fly-kompakt .fs-tid{ font-size:13px; }
-  .fly-kompakt .fs-rad{ grid-template-columns:minmax(min-content, 1fr) 120px minmax(min-content, 1fr); }
-  .fly-kompakt .fs-linje{ margin-top:10px; }
+  .fly-kompakt .fs-sted{ font-size:15px; }
+  .fly-kompakt .fs-tid{ font-size:12px; }
+  .fly-kompakt .fly-segmenter{ grid-template-columns:minmax(min-content, 1fr) 120px minmax(min-content, 1fr); }
+  .fly-kompakt .fs-linje{ margin-top:8px; }
   .fly-kompakt .fs-meta{ margin-top:8px; font-size:9.5px; }
   .fly-kompakt .fs-transfer{ margin:11px 0 9px; }
   .fly-kompakt .fs-transfer--tom{ margin:8px 0; }
