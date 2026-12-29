@@ -118,7 +118,9 @@ window.FIRMA = {
       "--brandbar-kontakt": "#cfc6b8",
       "--boks-bg": "rgba(243,232,216,0.4)",
       "--footer-liten": "#9a8f7c",
-      "--footer-selskap": "#7d7365"
+      "--footer-selskap": "#7d7365",
+      "--font-serif": "'Fraunces', Georgia, 'Times New Roman', serif",
+      "--font-sans": "'DM Sans', system-ui, -apple-system, \"Segoe UI\", sans-serif"
     }
   },
   "hotellStatusFarger": {
