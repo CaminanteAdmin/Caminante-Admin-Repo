@@ -949,6 +949,11 @@ async function handleHotelbedsSok(request, env, ctx) {
 // hemmelighet (ANTHROPIC_API_KEY). Bare hotellinformasjon sendes - ingen
 // kundedata. Rådgiveren leser alltid gjennom før bruk.
 const KI_MODELL = "claude-fable-5-2";   // TEST 29.12.2026: Fable 5.2 (Opus 5.6 = "claude-opus-5-6") - bytt her ved behov
+// Romslig tak: nyere modeller kan bruke en del tokens på å tenke før de svarer.
+// Selve tekstene er korte, så det er bare taket som er høyt, ikke kostnaden.
+const KI_MAKS_TOKENS = 8000;
+// Feilmelding når svaret ikke har noen tekst (viser hvorfor, f.eks. max_tokens).
+const kiTomtSvar = (d) => `Claude ga ikke noe svar${d && d.stop_reason ? ` (${d.stop_reason})` : ""}.`;
 const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er voksne grupper: skoler, firma, lag og foreninger.
 
 Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
@@ -1025,14 +1030,14 @@ async function handleKiHotellbeskrivelse(request, env) {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: KI_MODELL, max_tokens: 400, system: KI_INSTRUKS, messages: [{ role: "user", content: kiGrunnlag(h) }] }),
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_INSTRUKS, messages: [{ role: "user", content: kiGrunnlag(h) }] }),
     });
   } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med KI-tjenesten." }, 502); }
   if (res.status === 401) return jsonSvar({ error: "KI-tjenesten godtok ikke API-nøkkelen." }, 502);
   if (!res.ok) return jsonSvar({ error: `KI-tjenesten svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
-  if (!tekst) return jsonSvar({ error: "KI-tjenesten ga ikke noe svar." }, 502);
+  if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
   return jsonSvar({ tekst });
 }
 
@@ -1190,14 +1195,14 @@ async function handleKiTilbudstekst(request, env) {
       res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: KI_MODELL, max_tokens: felt === "ingress" ? 400 : 1400, system, messages: meldinger }),
+        body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system, messages: meldinger }),
       });
     } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
     if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
     if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
     const d = await res.json();
     const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
-    if (!tekst) return jsonSvar({ error: "Claude ga ikke noe svar." }, 502);
+    if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
     if (tekst.length <= tak || forsok === 1) return jsonSvar({ tekst });
     meldinger.push({ role: "assistant", content: tekst },
       { role: "user", content: `Teksten ble ${tekst.length} tegn, men grensen er ${tak}. Skriv den på nytt med mellom ${mal} og ${tak} tegn. Svar bare med teksten.` });
@@ -1237,7 +1242,7 @@ async function handleKiHoydepunkter(request, env) {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: KI_MODELL, max_tokens: modus === "tekst" ? 300 : 1500, system: KI_HOYDEPUNKT, messages: [{ role: "user", content: melding }] }),
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_HOYDEPUNKT, messages: [{ role: "user", content: melding }] }),
     });
   } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
   if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
@@ -1246,7 +1251,7 @@ async function handleKiHoydepunkter(request, env) {
   const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
   if (modus === "tekst") {
     const tekst = svar.replace(/^["«»]+|["«»]+$/g, "").replace(/\s+/g, " ").trim();
-    if (!tekst) return jsonSvar({ error: "Claude ga ikke noe svar." }, 502);
+    if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
     return jsonSvar({ korttekst: tekst.length > 120 ? tekst.slice(0, 120).replace(/\s+\S*$/, "") : tekst });
   }
   let liste;
