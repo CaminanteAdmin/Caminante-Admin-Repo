@@ -1075,6 +1075,13 @@ Bygg den slik OK Reiser gjør i sine «Muligheter i …»-tekster, men uten åpn
 3. Hva gruppen kan gjøre, og hva vi kan organisere: utflukter, byvandringer, middager og dagsturer som er typiske for reisemålet. Teksten skrives ofte før programmet er lagt, og programmet kan endres, så den skal ikke bygge på programmet. Har tilbudet et program, kan du nevne én eller to av opplevelsene som eksempler, men ikke gå gjennom programmet.
 4. Avslutt gjerne med at vi skreddersyr opplevelsene etter gruppens ønsker.
 
+Tone og detaljnivå:
+- Nøktern og hyggelig, som en reiserådgiver som skriver til en kunde - ikke reiselitteratur. Ingen poetiske sanseinntrykk eller stemningsbilder («eføykledde fasader», «brosteinsgater», dufter og smaker).
+- Hold deg til det allment kjente. Ikke vis fram detaljkunnskap: ikke ramse opp mange navn, og høyst 3-4 navngitte steder per avsnitt. Ingen årstall eller nisjefakta.
+- Hotellet får høyst to setninger: beliggenhet og standard, og eventuelt én ting som er relevant for gruppen (f.eks. møterom). Ikke antall rom, romfasiliteter, Wi-Fi, klimaanlegg eller lignende.
+- Dagsturer og mat nevnes kort og generelt («italiensk mat», «en dagstur til Pompeii»), ikke som en liste med retter eller mange alternativer.
+- Ingen superlativer («fantastisk», «unik», «enestående», «magisk»).
+
 Er reisetypen «kun fly», skriv om reisemålet og flyreisen, ikke om hotell eller program. Er den «uten fly», ikke nevn fly.
 
 Eksempler på OK Reisers stil, fra ni tidligere tilbud. Bruk dem for tone og oppbygning, ikke kopier formuleringer ordrett:
