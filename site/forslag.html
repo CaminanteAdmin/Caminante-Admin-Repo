@@ -187,7 +187,7 @@
           <th data-key="kundetype">Kundetype <span class="arrow"></span></th>
           <th data-key="fra_dato">Reiseperiode <span class="arrow"></span></th>
           <th data-key="antall_reisende">Antall <span class="arrow"></span></th>
-          <th data-key="ansvarlig_navn">Ansvarlig <span class="arrow"></span></th>
+          <th data-key="ansvarlig_navn">Rådgiver <span class="arrow"></span></th>
           <th data-key="status">Status <span class="arrow"></span></th>
           <th data-key="sist_endret">Sist endret <span class="arrow"></span></th>
           <th style="width:1%;"></th>
@@ -272,11 +272,12 @@ function fmtSistEndret(d){
 /* ---------- Supabase-lasting ---------- */
 
 async function loadAllData(){
-  const [{ data: forslagRows, error: e1 }, { data: skoleRows, error: e2 }, { data: profileRows, error: e3 }] =
+  const [{ data: forslagRows, error: e1 }, { data: skoleRows, error: e2 }, { data: profileRows, error: e3 }, { data: personRows }] =
     await Promise.all([
       window.sb.from("forslag").select("*"),
       FIRMA.moduler.skoler ? window.sb.from("skoler").select("id, navn") : Promise.resolve({ data: [], error: null }),
       window.sb.from("profiles").select("id, navn"),
+      window.sb.from("trip_leaders").select("id, name"),
     ]);
   if(e1 || e2 || e3){
     document.getElementById("loadMsg").textContent = "Kunne ikke laste data fra databasen. Sjekk at forslag-skjemaet er kjørt i Supabase, og prøv igjen.";
@@ -287,11 +288,14 @@ async function loadAllData(){
   (skoleRows||[]).forEach(s=> skoleById[s.id] = s.navn);
   const navnById = {};
   (profileRows||[]).forEach(p=> navnById[p.id] = p.navn);
+  const personNavnById = {};
+  (personRows||[]).forEach(p=> personNavnById[p.id] = p.name);
 
   forslagListe = (forslagRows||[]).map(f => ({
     ...f,
     kunde_visning: f.kundetype === "Skole" && f.skole_id ? (skoleById[f.skole_id] || f.kunde_navn || "") : (f.kunde_navn || ""),
-    ansvarlig_navn: navnById[f.ansvarlig] || "",
+    // Reiserådgiver: ansatt eller person fra Personer (radgiver_person_id).
+    ansvarlig_navn: personNavnById[f.radgiver_person_id] || navnById[f.ansvarlig] || "",
   }));
   return true;
 }

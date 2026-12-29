@@ -825,9 +825,18 @@ async function hentData(){
   let ansvarligNavn = null;
   // Kontaktinfo for reiserådgiveren hentes fra profilen (pdf_navn, telefon,
   // kontakt_epost). Mangler noe, brukes tidligere faste verdier (Vidar).
-  let ansvarligTelefon = "41 57 24 72";
-  let ansvarligEpost = "vidar@okreiser.no";
-  if(f.ansvarlig){
+  // Mangler telefon/e-post hos rådgiveren, brukes firmaets faste kontaktinfo
+  // (FIRMA.selskap.telefon/epost) når PDF-en tegnes - se kontaktLinje().
+  let ansvarligTelefon = null;
+  let ansvarligEpost = null;
+  if(f.radgiver_person_id){
+    // Reiserådgiver fra Personer (trip_leaders), 29.12.2026.
+    const { data: p } = await window.sb.from("trip_leaders").select("name, phone, email").eq("id", f.radgiver_person_id).single();
+    ansvarligNavn = p && p.name;
+    if(p && p.phone) ansvarligTelefon = p.phone;
+    if(p && p.email) ansvarligEpost = p.email;
+  } else if(f.ansvarlig){
+    // Eldre tilbud uten person: kontaktinfo fra brukerprofilen.
     const { data: p } = await window.sb.from("profiles").select("navn, pdf_navn, telefon, kontakt_epost").eq("id", f.ansvarlig).single();
     ansvarligNavn = p && (p.pdf_navn || p.navn);
     if(p && p.telefon) ansvarligTelefon = p.telefon;
@@ -855,8 +864,12 @@ async function main(){
   pdfSteg("data");
   const data = await hentData();
   if(!data) return;
-  const { f, transportRows, hotellRows, bildeRows, hpRows, dagRows, ansvarligNavn, ansvarligTelefon, ansvarligEpost,
+  const { f, transportRows, hotellRows, bildeRows, hpRows, dagRows, ansvarligNavn,
           hoydepunktBank, hoydepunktBildeBank, reisemaalLand } = data;
+  // Kontaktinfo i PDF-en: rådgiverens egen, ellers firmaets faste (firma.js).
+  const ansvarligTelefon = data.ansvarligTelefon || FIRMA.selskap.telefon || "";
+  const ansvarligEpost = data.ansvarligEpost || FIRMA.selskap.epost || "";
+  const kontaktLinje = (...deler) => deler.filter(Boolean).map(esc).join(" · ");
 
   const transport = transportRows || [];
   const hoteller = hotellRows || [];
@@ -922,7 +935,7 @@ async function main(){
       <img class="logo" src="${LOGO_DATAURI}" alt="${FIRMA.tekst.merke}">
       <div class="brandbar-kontakt">
         ${ansvarligNavn ? `<div class="rolle">Reiserådgiver</div><div class="navn">${esc(ansvarligNavn)}</div>` : ""}
-        <div class="info">${esc(ansvarligTelefon)} · ${esc(ansvarligEpost)}</div>
+        <div class="info">${kontaktLinje(ansvarligTelefon, ansvarligEpost)}</div>
       </div>
     </div>`;
 
@@ -1390,7 +1403,7 @@ async function main(){
       ${f.veien_videre_tekst ? `<p>${nl2br(f.veien_videre_tekst)}</p>` : ""}
       <div class="kontakt-blokk">
         ${ansvarligNavn ? `<div class="navn">${esc(ansvarligNavn)}</div>` : ""}
-        <div>${esc(ansvarligTelefon)} · ${esc(ansvarligEpost)} · ${esc(FIRMA.selskap.kontaktNavn)}</div>
+        <div>${kontaktLinje(ansvarligTelefon, ansvarligEpost, FIRMA.selskap.kontaktNavn)}</div>
       </div>
     </section>`);
   } else {
@@ -1405,7 +1418,7 @@ async function main(){
       <p>Har dere spørsmål til tilbudet, eller ønsker å gå videre? Ta kontakt innen fristen over, så hjelper vi dere videre – enten det er for å bekrefte reisen eller gjøre justeringer i innholdet.</p>
       <div class="kontakt-blokk">
         ${ansvarligNavn ? `<div class="navn">${esc(ansvarligNavn)}</div>` : ""}
-        <div>${esc(ansvarligTelefon)} · ${esc(ansvarligEpost)}</div>
+        <div>${kontaktLinje(ansvarligTelefon, ansvarligEpost)}</div>
       </div>
     </section>`);
   }

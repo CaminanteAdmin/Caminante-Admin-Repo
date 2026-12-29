@@ -1520,8 +1520,9 @@ oppdaterTabNavPiler();
 // bare det aktuelle reisemålets/hotellets bilder, på forespørsel (når
 // bildebank-modalen faktisk åpnes, eller et hotell velges inn).
 async function loadReferenceData(){
-  const [{ data: profileRows }, { data: skoleRows }, { data: hotellRows }, { data: reisemaalRows }, { data: hpBankRows }] = await Promise.all([
+  const [{ data: profileRows }, { data: personRows }, { data: skoleRows }, { data: hotellRows }, { data: reisemaalRows }, { data: hpBankRows }] = await Promise.all([
     window.sb.from("profiles").select("id,navn"),
+    window.sb.from("trip_leaders").select("id,name,profil_id").order("name"),
     FIRMA.moduler.skoler ? window.sb.from("skoler").select("id,navn").order("navn") : Promise.resolve({ data: [], error: null }),
     window.sb.from("hoteller").select("*").order("navn"),
     window.sb.from("reisemaal").select("*").order("navn"),
@@ -1534,10 +1535,29 @@ async function loadReferenceData(){
   reisemaalOversikt = reisemaalRows || [];
   hoydepunktBankOversikt = hpBankRows || [];
 
+  // Reiserådgiver (29.12.2026): alle rådgivere ligger i Personer (trip_leaders).
+  // Valget lagres i forslag.radgiver_person_id. Er personen en ansatt som logger
+  // inn (trip_leaders.profil_id), settes forslag.ansvarlig til den brukeren.
+  radgiverPersoner = personRows || [];
   const ansvSel = el("g-ansvarlig");
-  ansvSel.innerHTML = '<option value="">– Ikke satt –</option>' + profiler.map(p=>`<option value="${p.id}">${escapeHtml(p.navn)}</option>`).join("");
+  ansvSel.innerHTML = '<option value="">– Ikke satt –</option>'
+    + radgiverPersoner.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
   const statusSel = el("f-status");
   statusSel.innerHTML = STATUSER.map(s=>`<option value="${s}">${s}</option>`).join("");
+}
+
+// Reiserådgiver: person fra Personer (f.radgiver_person_id). Eldre tilbud som
+// bare har f.ansvarlig (en bruker), vises med personen som er koblet til brukeren.
+let radgiverPersoner = [];
+function radgiverVerdi(f){
+  if(f.radgiver_person_id) return f.radgiver_person_id;
+  const koblet = f.ansvarlig && radgiverPersoner.find(p=>p.profil_id === f.ansvarlig);
+  return koblet ? koblet.id : "";
+}
+function settRadgiver(f, verdi){
+  const p = radgiverPersoner.find(x=>x.id === verdi);
+  f.radgiver_person_id = p ? p.id : null;
+  f.ansvarlig = p ? (p.profil_id || null) : null;
 }
 
 async function loadForslag(id){
@@ -1685,7 +1705,7 @@ function renderGrunninfo(){
   el("g-destinasjon").value = f.destinasjon || "";
   el("g-kundetype").value = f.kundetype || FIRMA.standardKundetype;
   el("g-kontaktperson").value = f.kontaktperson || "";
-  el("g-ansvarlig").value = f.ansvarlig || "";
+  el("g-ansvarlig").value = radgiverVerdi(f);
   el("g-antall").value = f.antall_reisende ?? "";
   el("g-fra").value = f.fra_dato || "";
   el("g-til").value = f.til_dato || "";
@@ -4515,6 +4535,7 @@ function collectForslagFields(){
     ...(FIRMA.moduler.skoler ? { skole_id: f.kundetype === "Skole" ? (f.skole_id || null) : null } : {}),
     kontaktperson: f.kontaktperson || null,
     ansvarlig: f.ansvarlig || null,
+    radgiver_person_id: f.radgiver_person_id || null,
     antall_reisende: f.antall_reisende ?? null,
     fra_dato: f.fra_dato || null,
     til_dato: f.til_dato || null,
@@ -4564,7 +4585,7 @@ function collectFieldsFromForm(){
   f.destinasjon = el("g-destinasjon").value;
   f.kundetype = el("g-kundetype").value;
   f.kontaktperson = el("g-kontaktperson").value;
-  f.ansvarlig = el("g-ansvarlig").value || null;
+  settRadgiver(f, el("g-ansvarlig").value);
   f.antall_reisende = numOrNull(el("g-antall").value);
   f.fra_dato = el("g-fra").value || null;
   f.til_dato = el("g-til").value || null;

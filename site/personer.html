@@ -116,7 +116,7 @@
     font-size:13px; align-items:center;
   }
   .fact-grid label{ color:var(--ink-muted); }
-  .fact-grid input, .fact-grid textarea{
+  .fact-grid input, .fact-grid textarea, .fact-grid select{
     border:1px solid var(--hairline); border-radius:6px; padding:5px 7px; font-size:13px;
     font-family:inherit; color:var(--ink-primary); width:100%; box-sizing:border-box;
   }
@@ -208,6 +208,7 @@
 /* ---------- State ---------- */
 
 let personer = [];   // trip_leaders-rader + .bilder[] + .reiser[] (klientsidig)
+let brukere = [];    // profiles (id, navn) - til «Bruker i Admin» (trip_leaders.profil_id)
 let state = { search:"", sortKey:"name", sortDir:1, selectedId:null };
 let opplastingPagar = false;
 
@@ -247,12 +248,14 @@ function hovedbilde(p){ return p.bilder.length ? p.bilder[0] : null; }
 /* ---------- Lasting ---------- */
 
 async function loadAllData(){
-  const [rP, rB, rK, rT] = await Promise.all([
+  const [rP, rB, rK, rT, rU] = await Promise.all([
     window.sb.from("trip_leaders").select("*").order("name"),
     window.sb.from("trip_leader_images").select("*").order("sortering"),
     window.sb.from("trip_trip_leaders").select("trip_id, trip_leader_id, role"),
     window.sb.from("trips").select("id, title"),
+    window.sb.from("profiles").select("id, navn").order("navn"),
   ]);
+  brukere = rU.data || [];
   if(rP.error || rB.error || rK.error || rT.error){
     document.getElementById("loadMsg").textContent = "Kunne ikke laste personregisteret. Last siden på nytt.";
     console.error(rP.error, rB.error, rK.error, rT.error);
@@ -418,10 +421,11 @@ function renderProfile(id){
 
     <div class="section">
       <h3>3. Kontakt <span class="intern-merke">Internt</span></h3>
-      <div class="upload-hint">Kun for ${FIRMA.tekst.merke}. Vises aldri utenfor Admin.</div>
+      <div class="upload-hint">Vises i PDF-en når personen er reiserådgiver på et ${FIRMA.tekst.tilbud}. Ellers bare i Admin.</div>
       <div class="fact-grid">
         <label>Telefon</label><input id="f-phone" value="${escapeHtml(p.phone)}" placeholder="F.eks. +47 …">
         <label>E-post</label><input id="f-email" value="${escapeHtml(p.email)}" type="email">
+        <label>Bruker i Admin</label><select id="f-profil"><option value="">– Ingen (ekstern person) –</option>${brukere.map(u=>`<option value="${u.id}"${u.id===p.profil_id ? " selected" : ""}>${escapeHtml(u.navn)}</option>`).join("")}</select>
       </div>
     </div>
 
@@ -459,6 +463,7 @@ function renderProfile(id){
   felt("f-bio", "bio");
   felt("f-phone", "phone");
   felt("f-email", "email");
+  felt("f-profil", "profil_id");   // ansatt som logger inn (én person per bruker)
 
   renderBilder(p);
   renderReiser(p);

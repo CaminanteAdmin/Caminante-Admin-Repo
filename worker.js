@@ -454,10 +454,19 @@ async function hentForslagData(env, token, id) {
   if (!f) return null;
 
   let ansvarligNavn = null;
-  // Samme felt og fallback som i forslag-print.html (pdf_navn, telefon, kontakt_epost).
-  let ansvarligTelefon = "41 57 24 72";
-  let ansvarligEpost = "vidar@okreiser.no";
-  if (f.ansvarlig) {
+  // Samme felt som i forslag-print.html. Mangler telefon/e-post, fyller
+  // forslag-print.html inn firmaets faste kontaktinfo (FIRMA.selskap) selv.
+  let ansvarligTelefon = null;
+  let ansvarligEpost = null;
+  if (f.radgiver_person_id) {
+    // Reiserådgiver fra Personer (trip_leaders), samme som i forslag-print.html.
+    const p = await sbHent(env, token, `trip_leaders?id=eq.${encodeURIComponent(f.radgiver_person_id)}&select=name,phone,email`);
+    const pr = p[0] || null;
+    ansvarligNavn = (pr && pr.name) || null;
+    if (pr && pr.phone) ansvarligTelefon = pr.phone;
+    if (pr && pr.email) ansvarligEpost = pr.email;
+  } else if (f.ansvarlig) {
+    // Eldre tilbud uten person: kontaktinfo fra brukerprofilen.
     const p = await sbHent(env, token, `profiles?id=eq.${encodeURIComponent(f.ansvarlig)}&select=navn,pdf_navn,telefon,kontakt_epost`);
     const pr = p[0] || null;
     ansvarligNavn = (pr && (pr.pdf_navn || pr.navn)) || null;
