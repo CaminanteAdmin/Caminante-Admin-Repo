@@ -4,7 +4,14 @@
 // Bare firma med FIRMA.moduler.hotelbeds bruker dette; workeren stenger
 // /api/hotelbeds/* for alle andre.
 
-const HB_ALIAS = { roma:"rome", kobenhavn:"copenhagen", athen:"athens", lisboa:"lisbon", praha:"prague", munchen:"munich", brussel:"brussels", firenze:"florence", venezia:"venice", napoli:"naples", milano:"milan", sevilla:"seville", wien:"vienna", warszawa:"warsaw", bilbao:"vizcaya bilbao", "san sebastian":"guipuzcoa san sebastian", alicante:"alicante costa blanca", porto:"porto and north of portugal", amsterdam:"amsterdam and vicinity", goteborg:"gothenburg", "las palmas":"gran canaria", torino:"turin", genova:"genoa", moskva:"moscow", kairo:"cairo" };
+const HB_ALIAS = { roma:"rome", kobenhavn:"copenhagen", athen:"athens", lisboa:"lisbon", praha:"prague", munchen:"munich", brussel:"brussels", firenze:"florence", venezia:"venice", napoli:"naples", milano:"milan", sevilla:"seville", wien:"vienna", warszawa:"warsaw", bilbao:"vizcaya bilbao", "san sebastian":"guipuzcoa san sebastian", alicante:"alicante costa blanca", porto:"porto and north of portugal", amsterdam:"amsterdam and vicinity", goteborg:"gothenburg", "las palmas":"gran canaria", torino:"turin", genova:"genoa", moskva:"moscow", kairo:"cairo",
+  // Steder Hotelbeds legger under en større destinasjon (29.12.2026)
+  eastbourne:"east sussex", hastings:"east sussex", rye:"east sussex", lewes:"east sussex", battle:"east sussex",
+  arundel:"west sussex", chichester:"west sussex", brisighella:"ravenna", faenza:"ravenna",
+  cusco:"cuzco", split:"split middle dalmatia", podstrana:"split middle dalmatia", brela:"split middle dalmatia", makarska:"split middle dalmatia",
+  "baska voda":"split middle dalmatia", tucepi:"split middle dalmatia", omis:"split middle dalmatia", trogir:"split middle dalmatia", hvar:"split middle dalmatia",
+  bol:"split middle dalmatia", dubrovnik:"dubrovnik south dalmatia", cavtat:"dubrovnik south dalmatia", zadar:"zadar north dalmatia", sibenik:"sibensko", "santa susanna":"costa brava costa barcelona maresme",
+  sliema:"malta", gzira:"malta", valletta:"malta", "st julians":"malta" };
 const HB_LAND = { italia:"IT", danmark:"DK", spania:"ES", frankrike:"FR", hellas:"GR", polen:"PL", malta:"MT", marokko:"MA", estland:"EE", latvia:"LV", litauen:"LT", nederland:"NL", finland:"FI", storbritannia:"UK", england:"UK", skottland:"UK", wales:"UK", belgia:"BE", osterrike:"AT", tyskland:"DE", tsjekkia:"CZ", portugal:"PT", norge:"NO", sverige:"SE", irland:"IE", kroatia:"HR", ungarn:"HU", island:"IS", sveits:"CH", tyrkia:"TR", egypt:"EG", usa:"US", kypros:"CY", slovenia:"SI", montenegro:"ME" };
 const HB_TYPER = { GEN:"Generelt", HAB:"Rom", RES:"Restaurant", PIS:"Basseng", COM:"Fellesareal", BAR:"Bar", CON:"Konferanse", DEP:"Sport", PLA:"Strand", TER:"Terrasse", LOB:"Lobby", SPA:"Spa", OTR:"Annet" };
 // Rekkefølgen bildene foreslås i: oversikt og fellesareal først, så rom og mat.
@@ -57,7 +64,8 @@ function hbGjettDestinasjon({ by, land, reisemaal }){
   for(const k of kandidater){
     const n = HB_ALIAS[hbNorm(k)] || hbNorm(k);
     const treff = hbDestTreff(n, l);
-    if(treff.length && hbNorm(treff[0][1]) === n) return treff[0];
+    // Eksakt navn, eller et navn som begynner med stedet («Split» = «Split-Middle Dalmatia»).
+    if(treff.length && (hbNorm(treff[0][1]) === n || hbNorm(treff[0][1]).startsWith(n + " "))) return treff[0];
   }
   return null;
 }

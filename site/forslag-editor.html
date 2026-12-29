@@ -563,6 +563,14 @@
   .h-netter-vis{ font-size:12px; color:var(--ink-muted); white-space:nowrap; margin-left:4px; }
   .h-datoer-pair input{ width:128px; }
   .h-head-actions{ display:flex; align-items:center; gap:12px; }
+  /* 29.12.2026: «Finn hotell» er førstevalget - stor knapp rett etter
+     «Hotell N» til venstre, og et kort søkefelt under. Søket viser både
+     hotelloversikten og (for OK) Hotelbeds. */
+  .h-head-venstre{ display:flex; align-items:center; gap:14px; }
+  .h-finn-hotell-btn{ font:inherit; font-size:13.5px; font-weight:600; padding:8px 18px; border-radius:7px; border:1px solid var(--blue, #0c5bd8); background:var(--blue, #0c5bd8); color:#fff; cursor:pointer; }
+  .h-finn-hotell-btn:hover{ filter:brightness(1.08); }
+  .h-oversikt-wrap{ max-width:460px; margin-bottom:12px; }
+  .h-oversikt-wrap .h-oversikt-dropdown{ width:560px; max-width:calc(100vw - 80px); right:auto !important; }
   /* v7: "Velg fra hotelloversikt" er flyttet opp til høyre for selve
      item-tittelen ("Hotell N") for å fjerne den tomme luften som tidligere
      lå mellom tittelraden og feltene. */
@@ -1382,6 +1390,7 @@
 <script src="shared/bildevelger.js"></script>
 <script src="shared/bildebank.js"></script>
 <script src="shared/hotelbeds.js"></script>
+<script src="shared/hotellbruk.js"></script>
 <script src="shared/pdf-nedlasting.js"></script>
 <script src="shared/flyplasser.js"></script>
 <!-- pdf-maal.js har versjon i adressen (cache-busting) - bump ?v= sammen med
@@ -1559,6 +1568,8 @@ async function loadReferenceData(){
   skoleOptions = skoleRows || [];
   skoleOptions.forEach(s=> skoleNameById.set(s.id, s.navn));
   hotellOversikt = hotellRows || [];
+  // «Brukt av» i hotellsøket (29.12.2026) - hentes i bakgrunnen.
+  hentHotellBruk().then(bruk=>{ hotellOversikt.forEach(h=> h.bruk = bruk.get(h.id) || null); }).catch(err=> console.error(err));
   reisemaalOversikt = reisemaalRows || [];
   hoydepunktBankOversikt = hpBankRows || [];
 
@@ -2477,14 +2488,16 @@ function renderHotell(){
            velgHotellFraOversiktInn()), det legges ikke til et nytt
            hotellopphold. -->
       <div class="item-head">
-        <span class="item-title">Hotell ${idx+1}</span>
+        <div class="h-head-venstre">
+          ${state.hotellopphold.length > 1 ? `<span class="item-title">Hotell ${idx+1}</span>` : ""}
+          <button type="button" class="h-finn-hotell-btn h-velg-fra-oversikt-btn">Finn hotell</button>
+        </div>
         <div class="h-head-actions">
-          <button type="button" class="btn-small-add h-velg-fra-oversikt-btn" style="margin-top:0;">Velg fra hotelloversikt</button>
           <button class="item-remove" data-idx="${idx}">Fjern</button>
         </div>
       </div>
       <div class="h-oversikt-wrap" style="display:none; position:relative;">
-        <input type="text" class="h-oversikt-sok" placeholder="Søk hotellnavn eller by…" autocomplete="off">
+        <input type="text" class="h-oversikt-sok" placeholder="${FIRMA.moduler.hotelbeds ? "Skriv hotellnavnet – søker i hotelloversikten og hos Hotelbeds" : "Søk hotellnavn eller by…"}" autocomplete="off">
         <div class="h-oversikt-dropdown" style="display:none; position:absolute; z-index:6; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--card-border); border-radius:6px; max-height:360px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
       </div>
       <!-- v7: tre kv-rader fra venstre mot høyre, jf. ønsket rekkefølge:
@@ -2637,11 +2650,14 @@ function renderHotellOversiktDropdown(dd, query, item){
   // v: viser ALLE registrerte hoteller når feltet åpnes/er tomt, filtrerer
   // deretter til hoteller som BEGYNNER PÅ det som tastes (ikke fritekstsøk
   // hvor som helst i navnet - "begynner på" gir mer forutsigbare treff).
+  // 29.12.2026: alle ordene må finnes i navnet eller byen («royal santina»
+  // finner «Best Western Royal Santina»), ø/æ/å = o/ae/a.
   const q = query.trim().toLowerCase();
-  const matches = (q
-    ? hotellOversikt.filter(h => (h.navn||"").toLowerCase().startsWith(q))
+  const ord = hbNorm(q).split(" ").filter(Boolean);
+  const matches = (ord.length
+    ? hotellOversikt.filter(h => { const n = hbNorm((h.navn||"") + " " + (h.by||"")); return ord.every(o=> n.includes(o)); })
     : hotellOversikt
-  ).slice(0,30);
+  ).slice().sort((a,b)=> ((b.bruk && b.bruk.antall) || 0) - ((a.bruk && a.bruk.antall) || 0) || (a.navn||"").localeCompare(b.navn||"", "nb")).slice(0,30);
   if(!hotellOversikt.length){
     dd.innerHTML = '<div class="hotell-opt" style="cursor:default;">Ingen hoteller registrert</div>';
     dd.style.display = "block";
@@ -2649,14 +2665,17 @@ function renderHotellOversiktDropdown(dd, query, item){
     return;
   }
   if(!matches.length){
-    dd.innerHTML = '<div class="hotell-opt" style="cursor:default;">Ingen treff</div>';
+    dd.innerHTML = FIRMA.moduler.hotelbeds
+      ? '<div class="hotell-opt-overskrift">I hotelloversikten</div><div class="hotell-opt hotell-opt-info">Ingen treff</div>'
+      : '<div class="hotell-opt" style="cursor:default;">Ingen treff</div>';
     dd.style.display = "block";
     if(FIRMA.moduler.hotelbeds) sokHotelbedsIDropdown(dd, query, item);
     return;
   }
-  dd.innerHTML = matches.map(h=>{
+  dd.innerHTML = (FIRMA.moduler.hotelbeds && q ? '<div class="hotell-opt-overskrift">I hotelloversikten</div>' : "") + matches.map(h=>{
     const sted = [h.by, h.land].filter(Boolean).join(", ");
-    return `<div class="hotell-opt" data-id="${h.id}">${escapeHtml(h.navn)}${sted?`<div class="hotell-opt-sub">${escapeHtml(sted)}</div>`:""}</div>`;
+    const under = [sted, h.bruk && h.bruk.radgivere.length ? hotellBrukTekst(h.bruk) : ""].filter(Boolean).join(" · ");
+    return `<div class="hotell-opt" data-id="${h.id}">${escapeHtml(h.navn)}${under?`<div class="hotell-opt-sub">${escapeHtml(under)}</div>`:""}</div>`;
   }).join("");
   dd.style.display = "block";
   dd.querySelectorAll(".hotell-opt[data-id]").forEach(row=>{
@@ -2685,8 +2704,6 @@ function sokHotelbedsIDropdown(dd, query, item){
     if(sokefelt && document.activeElement !== sokefelt) return document.createElement("div");
     let s = dd.querySelector(".hb-seksjon");
     if(!s){ s = document.createElement("div"); s.className = "hb-seksjon"; dd.appendChild(s); }
-    // «Ingen treff» fra hotelloversikten er unødvendig når Hotelbeds har treff.
-    dd.querySelectorAll(".hotell-opt:not([data-id]):not(.hb-rad)").forEach(x=>{ if(x.parentElement === dd) x.remove(); });
     dd.style.display = "block";
     return s;
   };

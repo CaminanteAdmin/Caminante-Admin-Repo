@@ -186,6 +186,12 @@
   /* Hotelbeds-bildevelger (29.12.2026) */
   .hb-rad{ display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
   .hb-status{ font-size:12px; color:var(--ink-muted); }
+  .hotell-bruk{ margin-top:6px; }
+  /* Bilder: «Hent bilder fra Hotelbeds» er hovedvalget, egne bilder under (29.12.2026) */
+  .hb-hovedknapp{ font:inherit; font-size:13.5px; font-weight:600; padding:8px 18px; border-radius:7px; border:1px solid var(--blue, #0c5bd8); background:var(--blue, #0c5bd8); color:#fff; cursor:pointer; }
+  .hb-hovedknapp:disabled{ opacity:.5; cursor:default; }
+  .egne-bilder-knapp{ font:inherit; font-size:12.5px; padding:0; border:0; background:none; color:var(--blue, #0c5bd8); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+  .egne-bilder-knapp:disabled{ color:var(--ink-muted); cursor:default; text-decoration:none; }
   .hb-sok{ display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-bottom:10px; }
   .hb-sok label{ display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--ink-muted); position:relative; }
   .hb-sok input{ font-size:13px; padding:7px 9px; }
@@ -259,7 +265,6 @@
 <div class="toolbar">
   <input type="search" id="searchInput" placeholder="Søk på hotellnavn, by eller land…">
   <select id="filterLand"><option value="">Alle land</option></select>
-  <select id="filterStatus"><option value="">Alle statuser</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newHotelBtn">+ Nytt hotell</button>
   <button class="action" id="exportBtn">Eksporter (CSV)</button>
@@ -275,7 +280,7 @@
       <thead>
         <tr>
           <th data-key="navn">Hotell <span class="arrow"></span></th>
-          <th data-key="status">Status <span class="arrow"></span></th>
+          <th data-key="brukt">Har brukt hotellet <span class="arrow"></span></th>
           <th data-key="prisniva">Prisnivå <span class="arrow"></span></th>
           <th data-key="kapasitet">Kapasitet <span class="arrow"></span></th>
           <th data-key="kontaktperson">Kontaktperson <span class="arrow"></span></th>
@@ -295,6 +300,7 @@
 <script src="shared/nav.js"></script>
 <script src="shared/bildebank.js"></script>
 <script src="shared/hotelbeds.js"></script>
+<script src="shared/hotellbruk.js"></script>
 <script>
 /* ---------- Reference data ---------- */
 
@@ -319,7 +325,7 @@ const HOTELLEGENSKAPER_OPTIONS = ["Nærhet til strand","På stranden","Sentral b
 let hotels = [];          // hoteller-rader + .kommentarer[] tilknyttet klientsidig
 let reisemaalOversikt = []; // { id, navn, land, by } - til "Reisemål"-nedtrekket
 let currentUserId = null;
-let state = { search:"", land:"", status:"", sortKey:"navn", sortDir:1, selectedId:null };
+let state = { search:"", land:"", sortKey:"navn", sortDir:1, selectedId:null };
 const STJERNE_ALTERNATIVER = [2,3,4,5];
 // v21c: samme resonnement som REISEMAAL_BANK_BILDER_MAKS i reisemaal.html,
 // bare en lavere grense siden et enkelthotell normalt trenger et mindre
@@ -364,6 +370,10 @@ async function loadAllData(){
     })),
     bilder: (bildeRows||[]).filter(b=>b.hotell_id===h.id),
   }));
+  // 29.12.2026: «Brukt av» hentes fra tilbudene (shared/hotellbruk.js) og
+  // erstatter den manuelle statusen (Research/Erfaring/Avtale).
+  try{ const bruk = await hentHotellBruk(); hotels.forEach(h=> h.bruk = bruk.get(h.id) || null); }
+  catch(err){ console.error(err); }
   return true;
 }
 
@@ -385,7 +395,6 @@ function refreshLandFilter(){
   fillSelect("filterLand", land, true);
   if(land.includes(current)) document.getElementById("filterLand").value = current;
 }
-fillSelect("filterStatus", STATUSER, true);
 
 /* ---------- Filtering / sorting ---------- */
 
@@ -396,13 +405,12 @@ function filteredHotels(){
       if(!(h.navn||"").toLowerCase().includes(q) && !(h.by||"").toLowerCase().includes(q) && !(h.land||"").toLowerCase().includes(q)) return false;
     }
     if(state.land && h.land !== state.land) return false;
-    if(state.status && h.status !== state.status) return false;
     return true;
   });
   const key = state.sortKey, dir = state.sortDir;
   list.sort((a,b)=>{
     let av = a[key], bv = b[key];
-    if(key==="status"){ av = STATUSER.indexOf(a.status); bv = STATUSER.indexOf(b.status); }
+    if(key==="brukt"){ av = a.bruk ? a.bruk.antall : 0; bv = b.bruk ? b.bruk.antall : 0; }
     if(key==="prisniva"){ av = PRISNIVAER.indexOf(a.prisniva||""); bv = PRISNIVAER.indexOf(b.prisniva||""); }
     if(typeof av === "string") av = av.toLowerCase();
     if(typeof bv === "string") bv = bv.toLowerCase();
@@ -430,30 +438,13 @@ function renderList(){
         <div class="hotel-name">${escapeHtml(h.navn)}</div>
         <div class="hotel-sub">${escapeHtml(sted)}</div>
       </td>
-      <td></td>
+      <td>${h.bruk && h.bruk.radgivere.length ? escapeHtml(h.bruk.radgivere.join(", ")) : '<span class="hotel-sub">–</span>'}</td>
       <td>${escapeHtml(h.prisniva)}</td>
       <td>${escapeHtml(h.kapasitet)}</td>
       <td>${escapeHtml(h.kontaktperson)}</td>
     `;
-    tr.addEventListener("click", (e)=>{ if(e.target.tagName!=="SELECT") openProfile(h.id); });
+    tr.addEventListener("click", ()=> openProfile(h.id));
     body.appendChild(tr);
-
-    const stCell = tr.children[1];
-    const stSel = document.createElement("select");
-    stSel.className = "status-select";
-    const curColor = STATUS_COLORS[h.status] || {bg:"#898781", fg:"#ffffff"};
-    stSel.style.background = curColor.bg;
-    stSel.style.color = curColor.fg;
-    stSel.style.borderColor = curColor.bg;
-    STATUSER.forEach(st=>{
-      const o = document.createElement("option"); o.value=st; o.textContent=st;
-      if(st===h.status) o.selected = true;
-      stSel.appendChild(o);
-    });
-    stSel.addEventListener("change", async ()=>{
-      await updateHotell(h.id, { status: stSel.value });
-    });
-    stCell.appendChild(stSel);
   });
   document.getElementById("countPill").textContent = `${list.length} av ${hotels.length} hoteller vises`;
 }
@@ -525,7 +516,7 @@ function renderProfile(id){
     <div class="profile-header">
       <h2>${escapeHtml(h.navn)}</h2>
       <div class="meta">${escapeHtml(sted)}</div>
-      <div class="profile-chips">${statusChip(h.status)}</div>
+      <div class="meta hotell-bruk">${escapeHtml(hotellBrukTekst(h.bruk))}</div>
     </div>
 
     <div class="section">
@@ -577,12 +568,13 @@ function renderProfile(id){
       <h3>3. Bilder <span class="hotel-bilde-teller" id="hotelBildeTeller"></span></h3>
       <div class="upload-hint">Generelle bilder av hotellet - brukes ved «Velg fra hotelloversikt» i Forslag. Ikke turspesifikke bilder (de lastes opp per forslag).</div>
       <div class="hotel-img-grid" id="hotelBildeGrid"></div>
-      <input type="file" id="nyttHotelBildeFile" accept="image/*" multiple style="margin-top:10px;">
-      ${FIRMA.moduler.hotelbeds ? `<div class="hb-rad">
-        <button class="small-btn" id="hentHotelbedsBtn">Hent bilder fra Hotelbeds</button>
-        <span class="hb-status" id="hbStatus"></span>
+      <div class="hb-rad">
+        ${FIRMA.moduler.hotelbeds ? `<button type="button" class="hb-hovedknapp" id="hentHotelbedsBtn">Hent bilder fra Hotelbeds</button>` : ""}
+        <button type="button" class="${FIRMA.moduler.hotelbeds ? "egne-bilder-knapp" : "small-btn"}" id="egneBilderBtn">${FIRMA.moduler.hotelbeds ? "Last opp egne bilder" : "Last opp bilder"}</button>
+        <input type="file" id="nyttHotelBildeFile" accept="image/*" multiple style="display:none">
+        ${FIRMA.moduler.hotelbeds ? `<span class="hb-status" id="hbStatus"></span>` : ""}
       </div>
-      <div id="hbVelger"></div>` : ""}
+      ${FIRMA.moduler.hotelbeds ? `<div id="hbVelger"></div>` : ""}
     </div>
 
     <div class="section">
@@ -633,6 +625,7 @@ function renderProfile(id){
     });
   });
 
+  document.getElementById("egneBilderBtn").addEventListener("click", ()=> document.getElementById("nyttHotelBildeFile").click());
   renderHotelBilder(h);
   // v21e: samme utvidelse til flere filer på én gang som reisemaal.html -
   // se merknaden der for begrunnelsen (sekvensiell opplasting, ikke
@@ -776,7 +769,9 @@ function renderHotelBilder(h){
   const teller = document.getElementById("hotelBildeTeller");
   if(teller) teller.textContent = `(${h.bilder.length} / ${HOTELL_BANK_BILDER_MAKS})`;
   const fileInput = document.getElementById("nyttHotelBildeFile");
-  if(fileInput) fileInput.disabled = h.bilder.length >= HOTELL_BANK_BILDER_MAKS;
+  const fullt = h.bilder.length >= HOTELL_BANK_BILDER_MAKS;
+  if(fileInput) fileInput.disabled = fullt;
+  ["egneBilderBtn", "hentHotelbedsBtn"].forEach(id=>{ const k = document.getElementById(id); if(k){ k.disabled = fullt; k.title = fullt ? `Bildebanken er full (maks ${HOTELL_BANK_BILDER_MAKS})` : ""; } });
   const grid = document.getElementById("hotelBildeGrid");
   grid.innerHTML = "";
   if(!h.bilder.length){
@@ -859,8 +854,8 @@ function renderComments(h){
 
 function exportCsv(){
   const list = filteredHotels();
-  const headers = ["Navn","By","Land","Status","Prisnivå","Kapasitet","Kontaktperson","Telefon","E-post","Nettside"];
-  const rows = list.map(h => [h.navn, h.by, h.land, h.status, h.prisniva, h.kapasitet, h.kontaktperson, h.telefon, h.epost, h.nettside]);
+  const headers = ["Navn","By","Land","Har brukt hotellet","Prisnivå","Kapasitet","Kontaktperson","Telefon","E-post","Nettside"];
+  const rows = list.map(h => [h.navn, h.by, h.land, h.bruk ? h.bruk.radgivere.join(", ") : "", h.prisniva, h.kapasitet, h.kontaktperson, h.telefon, h.epost, h.nettside]);
   const csv = [headers, ...rows]
     .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
     .join("\r\n");
@@ -877,11 +872,10 @@ function exportCsv(){
 
 document.getElementById("searchInput").addEventListener("input", (e)=>{ state.search = e.target.value; renderList(); });
 document.getElementById("filterLand").addEventListener("change", (e)=>{ state.land = e.target.value; renderList(); });
-document.getElementById("filterStatus").addEventListener("change", (e)=>{ state.status = e.target.value; renderList(); });
 document.getElementById("resetFilters").addEventListener("click", ()=>{
-  state.search=""; state.land=""; state.status="";
+  state.search=""; state.land="";
   document.getElementById("searchInput").value = "";
-  ["filterLand","filterStatus"].forEach(id=> document.getElementById(id).value = "");
+  ["filterLand"].forEach(id=> document.getElementById(id).value = "");
   renderList();
 });
 document.getElementById("newHotelBtn").addEventListener("click", createHotell);
