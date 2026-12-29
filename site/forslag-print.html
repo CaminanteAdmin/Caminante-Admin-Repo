@@ -386,6 +386,8 @@
   .fly-seg-ikon svg{ width:13px; height:13px; display:block; }
   /* Egen side: samme kort, mer luft og større dimensjoner. */
   .fly-egen-side{ padding-top:120px; }
+  .flykart{ margin-top:40px; }
+  .flykart svg{ display:block; width:100%; height:auto; font-family:var(--font-sans); }
   .fly-egen-side .reise-grid{ gap:36px; margin-top:44px; }
   .fly-egen-side .reisekort{ padding:24px 36px 26px; border-radius:12px; }
   .fly-egen-side .reisekort-topp{ margin-bottom:22px; }
@@ -611,6 +613,7 @@ window.addEventListener("unhandledrejection", e=> pdfUnntak(e.reason, "unhandled
 <script src="shared/auth.js"></script>
 <!-- pdf-datakilde:slutt -->
 <script src="shared/flyplasser.js"></script>
+<script src="shared/flykart.js"></script>
 <script src="shared/pdf-maal.js?v=20261229"></script>
 <script>
 pdfSteg("skript-start");
@@ -1293,6 +1296,21 @@ async function main(){
   }
 
 
+  // Rutekartet (29.12.2026): alle strekningene i tilbudet, tegnet av
+  // shared/flykart.js. Tomt hvis kartet ikke kan tegnes (ukjente flyplasser).
+  function flyKartHtml(hoyde){
+    if(typeof window.flyKartSvg !== "function") return "";
+    const strekninger = [...utreise, ...intern, ...retur].map(t=>{
+      const [fra, til] = delStrekning(t.beskrivelse);
+      const a = flyplass(fra), b = flyplass(til || fra);
+      return { fra: { kode: a.kode, navn: a.sted }, til: { kode: b.kode, navn: b.sted } };
+    });
+    try{
+      const svg = window.flyKartSvg(strekninger, { bredde: 666, hoyde: hoyde || 300 });
+      return svg ? `<div class="flykart">${svg}</div>` : "";
+    } catch(err){ console.error("Rutekart:", err); return ""; }
+  }
+
   let flyBlokk = null;
   if(utreise.length || retur.length || intern.length){
     // v: "Utreise-dato"/"Retur-dato" i etappe-etikettene hentes fra
@@ -1747,8 +1765,16 @@ async function main(){
   if(hf.flyEgen){
     const flyKompakt = flyBlokk.replace('class="blokk flyinfo-blokk"', 'class="blokk flyinfo-blokk fly-kompakt"');
     const flyEgenSide = flyBlokk.replace('class="blokk flyinfo-blokk"', 'class="blokk flyinfo-blokk fly-egen-side"');
+    // 29.12.2026: rutekartet under flykortene når flyet har egen side og
+    // kartet får plass; ellers som før uten kart.
+    // Kartet fyller plassen under kortene: høyden er det som er igjen av
+    // sidebudsjettet (maks 360 px). Under 200 px droppes kartet.
     const [hRomslig, hKompakt, hEgen] = maalBlokker([medSideStart(flyBlokk), medSideStart(flyKompakt), medSideStart(flyEgenSide)]);
-    const valgt = hEgen <= SIDE_MAKS ? flyEgenSide : hRomslig <= SIDE_MAKS ? flyBlokk : flyKompakt;
+    const kartHoyde = Math.min(360, Math.floor(SIDE_MAKS - hEgen - 40 - 6));
+    const kart = kartHoyde >= 200 ? flyKartHtml(kartHoyde) : "";
+    const flyMedKart = kart ? flyEgenSide.replace(/<\/section>\s*$/, kart + "</section>") : null;
+    const hKart = flyMedKart ? maalBlokker([medSideStart(flyMedKart)])[0] : Infinity;
+    const valgt = flyMedKart && hKart <= SIDE_MAKS ? flyMedKart : hEgen <= SIDE_MAKS ? flyEgenSide : hRomslig <= SIDE_MAKS ? flyBlokk : flyKompakt;
     innholdHotellFly[innholdHotellFly.length-1] = medSideStart(valgt);
   }
   const innholdProgram = programSider(programBlokker);
