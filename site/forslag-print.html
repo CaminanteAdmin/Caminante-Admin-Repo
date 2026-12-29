@@ -309,7 +309,8 @@
   .fs-punkt{ min-width:0; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .fs-punkt--til{ justify-content:flex-end; text-align:right; }
   .fs-sted{ font-family:var(--font-serif); font-size:19px; font-weight:600; line-height:1.15; color:var(--ink); }
-  .fs-tid{ font-size:17px; font-weight:700; line-height:1.15; color:var(--ink); white-space:nowrap; letter-spacing:0.01em; }
+  /* 29.12.2026: stedene er hovedsaken, tidspunktene er lettere og mindre. */
+  .fs-tid{ font-family:var(--font-sans); font-size:14px; font-weight:400; line-height:1.15; color:var(--ink-secondary); white-space:nowrap; letter-spacing:0.01em; font-variant-numeric:tabular-nums; }
   /* «+N» (21.09.2026): ankomst N kalenderdager etter avreise, rett etter
      ankomsttiden - mindre, litt hevet, sekundært i forhold til klokkeslettet. */
   .fs-pluss{ font-size:0.62em; font-weight:600; color:var(--ink-secondary); vertical-align:0.45em; margin-left:2px; letter-spacing:0; }
@@ -345,7 +346,7 @@
   .fly-egen-side .fly-ikon-sirkel svg{ width:16px; height:16px; }
   .fly-egen-side .reisekort .label{ font-size:12px; }
   .fly-egen-side .fs-sted{ font-size:22px; }
-  .fly-egen-side .fs-tid{ font-size:19.5px; }
+  .fly-egen-side .fs-tid{ font-size:15.5px; }
   /* Egen side: midtkolonnen holdes på 136 px, så «Kristiansand 06:00» (22/19,5 px)
      får plass på én linje i sidekolonnene (ca. 210 px hver ved 210 mm). */
   .fly-egen-side .fs-rad{ grid-template-columns:minmax(min-content, 1fr) 136px minmax(min-content, 1fr); }
@@ -367,7 +368,7 @@
   .fly-kompakt .fly-ikon-sirkel svg{ width:11px; height:11px; }
   .fly-kompakt .reisekort .label{ font-size:10px; }
   .fly-kompakt .fs-sted{ font-size:17px; }
-  .fly-kompakt .fs-tid{ font-size:15.5px; }
+  .fly-kompakt .fs-tid{ font-size:13px; }
   .fly-kompakt .fs-rad{ grid-template-columns:minmax(min-content, 1fr) 120px minmax(min-content, 1fr); }
   .fly-kompakt .fs-linje{ margin-top:10px; }
   .fly-kompakt .fs-meta{ margin-top:8px; font-size:9.5px; }
