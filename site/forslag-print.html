@@ -265,15 +265,15 @@
      billett-effekter. All ikonografi i samme dempede Caminante-farge.
      Kompakt når flyet deler side med siste hotell (.reisekort), større og
      luftigere på egen side (.fly-egen-side). */
-  .reise-grid{ display:flex; flex-direction:column; gap:24px; margin-top:18px; }
+  .reise-grid{ display:flex; flex-direction:column; gap:24px; margin-top:28px; }
   .reisekort{
     border:1px solid var(--hairline); border-radius:10px; background:var(--boks-bg);
     padding:16px 26px 17px;
   }
-  /* 29.12.2026: kortene er smalere (620 px, 660 px på egen side), står midt på siden og har
-     mindre luft i topp, bunn og under UTREISE/RETUR. */
+  /* 29.12.2026: kortene er like brede som innholdet (hotellbildene og streken over) og
+     har mindre luft i topp, bunn og under UTREISE/RETUR. */
   .reise-grid{ align-items:center; }
-  .reisekort{ width:620px; max-width:100%; box-sizing:border-box; }
+  .reisekort{ width:100%; box-sizing:border-box; }
   .reisekort-topp{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
   .fly-ikon-sirkel{
     width:26px; height:26px; border-radius:50%; border:1px solid var(--accent);
@@ -359,8 +359,8 @@
   .fly-seg-ikon svg{ width:13px; height:13px; display:block; }
   /* Egen side: samme kort, mer luft og større dimensjoner. */
   .fly-egen-side{ padding-top:120px; }
-  .fly-egen-side .reise-grid{ gap:36px; margin-top:32px; }
-  .fly-egen-side .reisekort{ width:660px; padding:24px 36px 26px; border-radius:12px; }
+  .fly-egen-side .reise-grid{ gap:36px; margin-top:44px; }
+  .fly-egen-side .reisekort{ padding:24px 36px 26px; border-radius:12px; }
   .fly-egen-side .reisekort-topp{ margin-bottom:22px; }
   .fly-egen-side .fly-ikon-sirkel{ width:32px; height:32px; }
   .fly-egen-side .fly-ikon-sirkel svg{ width:16px; height:16px; }
@@ -381,7 +381,7 @@
      pagineringen kun når den romslige varianten ikke får plass under siste
      hotell, men den kompakte gjør det (typisk hotell med 4 bilder). */
   .fly-kompakt{ padding-top:36px; }
-  .fly-kompakt .reise-grid{ gap:14px; margin-top:12px; }
+  .fly-kompakt .reise-grid{ gap:14px; margin-top:18px; }
   .fly-kompakt .reisekort{ padding:10px 22px 10px; }
   .fly-kompakt .reisekort-topp{ margin-bottom:7px; gap:8px; }
   .fly-kompakt .fly-ikon-sirkel{ width:22px; height:22px; }
