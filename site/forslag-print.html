@@ -1752,6 +1752,19 @@ async function main(){
     const brukt = maalBlokker([innhold.innerHTML])[0];
     if(innhold.querySelector(".om-reisen-side")){
       if(brukt > INNHOLD_MM * MM) merkOverfull(side, "Om reisen: teksten og galleriet får ikke plass på siden - kort ned teksten eller ta bort bilder", brukt);
+      // 29.12.2026: galleriet fyller resten av siden. Plassen som er til
+      // overs med 16:9-bilder fordeles på bilderadene, men et bilde blir
+      // aldri høyere enn det er bredt (kvadratisk). Det som da er igjen,
+      // legger seg mellom teksten og galleriet som før.
+      const galleri = innhold.querySelector(".om-reisen-galleri");
+      const rader = galleri ? Math.ceil(galleri.children.length / 2) : 0;
+      if(rader && brukt <= INNHOLD_MM * MM){
+        const O = PDF_MAAL.OM_REISEN;
+        const bredde = (PDF_MAAL.INNHOLD_BREDDE_PX - O.GALLERI_GAP_PX) / 2;
+        const minste = bredde / O.GALLERI_FORHOLD;
+        const hoyde = Math.min(bredde, minste + (INNHOLD_MM * MM - brukt - 2) / rader);
+        galleri.querySelectorAll("img").forEach(img=>{ img.style.aspectRatio = "auto"; img.style.height = hoyde.toFixed(1) + "px"; });
+      }
     } else if(brukt > (INNHOLD_MM - 6) * MM){
       merkOverfull(side, "For mye innhold på denne siden", brukt);
     }
