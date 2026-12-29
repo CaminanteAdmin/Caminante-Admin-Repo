@@ -674,13 +674,15 @@
   .reisemaal-kobling + .pres-reisemaal-wrap{ margin-top:8px; }
   .reisemaal-kobling[hidden] + .pres-reisemaal-wrap{ margin-top:0; }
   .pres-reisemaal-status.valgt{ color:var(--ink-primary); }
+  /* 29.12.2026: det koblede reisemålet vises i samme stil som de andre
+     feltene (ingen hake, ingen blå ramme). */
   .pres-reisemaal-navn{
-    display:inline-flex; align-items:center; gap:8px;
-    padding:6px 12px; border-radius:7px;
-    background:var(--surface-1); border:1px solid var(--blue);
-    font-size:14px; font-weight:650; color:var(--blue-dark);
+    display:inline-flex; align-items:center;
+    padding:8px 10px; border-radius:6px;
+    background:var(--surface-1); border:1px solid var(--card-border);
+    font-size:13px; font-weight:400; color:var(--ink-primary);
   }
-  .pres-reisemaal-navn::before{ content:"✓"; font-size:12px; color:var(--blue); }
+  .reisemaal-kobling .pres-reisemaal-navn{ flex:1 1 auto; box-sizing:border-box; }
   .pres-reisemaal-status .pres-reisemaal-sted{ font-size:12px; color:var(--ink-muted); }
   .pres-reisemaal-kort .btn-small-add{ margin-top:0; }
   .pdf-varsel{
