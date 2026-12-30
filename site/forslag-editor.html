@@ -5306,8 +5306,12 @@ const HOTELL_BILDER_MAKS = (window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotel
    setter bildene tilbake slik de var. */
 let kiBilderForrige = null, kiBilderAutoKjort = false, kiBilderPagar = false;
 function kiBilderGalleriAntall(){
-  // Om reisen-siden: lang tekst gir mindre plass til galleriet.
-  return ((state.forslag.om_reisen || "").length > 1000) ? 2 : 4;
+  // 30.12.2026: 6 bilder som standard. Er Om reisen-teksten for lang til at
+  // 6 får plass på side 2, blir det 4 eller 2 (målt som i PDF-varslene).
+  const tekst = (state.forslag.om_reisen || "").trim();
+  if(!tekst) return 6;
+  const hoyde = omReisenHoydePx(tekst);
+  return [6, 4].find(n=> hoyde <= omReisenTekstBudsjettPx(n)) || 2;
 }
 function kiBilderPlasser(){
   const galleriNa = state.bilder.filter(b=> b.fields.kategori==="Destinasjon" && !b.fields.er_hovedbilde && !b.fields.er_avslutningsbilde).length;
