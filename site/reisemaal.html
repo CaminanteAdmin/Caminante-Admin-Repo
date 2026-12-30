@@ -550,7 +550,7 @@ function renderProfile(id){
       <h3>3. Bilder <span class="rm-bilde-teller" id="rmBildeTeller"></span></h3>
       <div class="upload-hint">Generelle bilder av reisemålet - brukes ved «Velg fra reisemål-oversikt» i Forslag.</div>
       <!-- 30.12.2026 (OK): Claude skriver bildeteksten. Den brukes når Claude plasserer bildene i et tilbud. -->
-      <div class="hp-ki-linje" id="rmBildeKiLinje" style="display:none; margin-bottom:10px;"><button type="button" class="hp-ny-btn hp-ki-btn" id="rmBildeKiBtn">✦ Lag bildetekster med Claude</button> <span class="hp-ki-status" id="rmBildeKiStatus"></span></div>
+      <div class="hp-ki-linje" id="rmBildeKiLinje" style="display:none; margin-bottom:10px;"><button type="button" class="hp-ny-btn hp-ki-btn" id="rmBildeKiBtn">✦ Legg til bildetekster</button> <span class="hp-ki-status" id="rmBildeKiStatus"></span></div>
       <div class="rm-img-grid" id="rmBildeGrid"></div>
       <input type="file" id="nyttRmBildeFile" accept="image/*" multiple style="margin-top:10px;">
     </div>
@@ -696,7 +696,7 @@ function oppdaterRmBildeKi(r){
   const mangler = r.bilder.filter(b=> !(b.alt_tekst || "").trim()).length;
   linje.style.display = FIRMA.moduler.ki && mangler ? "" : "none";
   const knapp = document.getElementById("rmBildeKiBtn");
-  if(knapp && !knapp.disabled) knapp.textContent = `✦ Lag bildetekster med Claude (${mangler} mangler)`;
+  if(knapp && !knapp.disabled) knapp.textContent = `✦ Legg til bildetekster (${mangler} mangler)`;
 }
 
 function renderRmBilder(r){
