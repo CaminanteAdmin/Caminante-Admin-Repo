@@ -1584,7 +1584,7 @@ async function main(){
         </div>
         <div class="pris-detalj">
           ${[
-            prisAntallLinje(f.pris_antall_personer, data.prisAntallMal, f.pris_antall_tekst),
+            prisAntallLinje(f.antall_reisende ?? f.pris_antall_personer, data.prisAntallMal, f.pris_antall_tekst),
             f.enkeltromstillegg ? `Enkeltromstillegg kr ${formatKr(f.enkeltromstillegg)},-` : null,
             f.kursgrunnlag || null,
           ].filter(Boolean).join("<br>")}

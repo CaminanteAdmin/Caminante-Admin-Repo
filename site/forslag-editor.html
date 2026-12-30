@@ -372,7 +372,6 @@
      unødvendig bredt for et tall på noen få siffer). */
   #pr-per-person, #pr-antall, #pr-enkeltrom{ width:127px; }
   .pr-hint{ font-weight:400; color:var(--ink-muted); }
-  .pr-forhand{ font-size:12.5px; color:var(--ink-muted); margin-top:-6px; }
 
   /* v: Grunninfo, Hotellopphold og Pris komprimert til to felt-par per rad
      (label/input x2) i stedet for ett felt per rad - de fleste feltene her
@@ -1237,7 +1236,6 @@
           <div class="card-title">Priser</div>
           <div class="field-grid">
             <label for="pr-per-person">Pris per person</label><input type="number" id="pr-per-person" step="1">
-            <label for="pr-antall">Antall personer</label><input type="number" id="pr-antall" min="0">
             <label for="pr-enkeltrom">Enkeltromstillegg</label><input type="number" id="pr-enkeltrom" step="1">
             <label for="pr-romtype">Prisen gjelder</label>
             <select id="pr-romtype">
@@ -1248,8 +1246,7 @@
             </select>
             <label for="pr-fra-pris">Fra-pris</label>
             <label class="pr-fra-pris-check"><input type="checkbox" id="pr-fra-pris"> Legg til «fra-pris»</label>
-            <label for="pr-antall-tekst" class="span-full">Prisforutsetning <span class="pr-hint">({antall} = antall personer, tomt felt = ingen tekst)</span></label><input type="text" id="pr-antall-tekst" class="span-full" maxlength="120">
-            <div class="pr-forhand span-full" id="pr-antall-forhand"></div>
+            <label for="pr-antall-tekst" class="span-full">Prisforutsetning</label><input type="text" id="pr-antall-tekst" class="span-full" maxlength="120">
             <label for="pr-forklaring" class="span-full">Kommentar angående priser</label><textarea id="pr-forklaring" class="span-full"></textarea>
             <label for="pr-intern" class="span-full">Intern kommentar</label><textarea id="pr-intern" class="span-full" placeholder="Kun til internt bruk"></textarea>
           </div>
@@ -3474,11 +3471,12 @@ function programDagBank(){
 /* ---------- Rendering: Pris ---------- */
 
 // «Prisforutsetning», teksten ved siden av prisen i PDF-en (30.12.2026).
-// Feltet fylles med standardteksten «pris_antall_tekst» fra Standardtekster
-// («Basert på min. {antall} betalende deltakere») når tilbudet ikke har en
-// egen tekst, og rådgiveren kan endre eller tømme den. Tomt felt = ingen
-// linje. {antall} byttes med Antall personer; linjen under feltet viser
-// hvordan det blir i PDF-en.
+// Feltet viser ferdig tekst, f.eks. «Basert på min. 30 betalende deltakere»,
+// laget av standardteksten «pris_antall_tekst» og Antall reisende (Reiseinfo;
+// eget antall under Pris er fjernet). Så lenge rådgiveren ikke har endret
+// teksten, følger tallet Antall reisende, og det
+// lagres null (= standardteksten). Endret tekst lagres som den står; tomt
+// felt = ingen tekst i PDF-en.
 let prisAntallStandard = "Basert på min. {antall} betalende deltakere";
 let prisAntallKlar = false;   // feltet er fylt fra tilbudet eller standarden
 async function hentPrisAntallStandard(){
@@ -3488,25 +3486,39 @@ async function hentPrisAntallStandard(){
   } catch(e){ /* beholder reserven */ }
   fyllPrisAntallFelt();
 }
+function prisAntallFerdig(tekst){
+  const antall = el("g-antall").value.trim();
+  if(tekst.includes("{antall}") && !antall) return "";
+  return tekst.replaceAll("{antall}", antall);
+}
 function fyllPrisAntallFelt(){
   const f = state.forslag, felt = el("pr-antall-tekst");
   if(!felt) return;
-  felt.value = f.pris_antall_tekst != null ? f.pris_antall_tekst : prisAntallStandard;
+  const egen = f.pris_antall_tekst != null && f.pris_antall_tekst !== prisAntallStandard ? f.pris_antall_tekst : null;
+  felt.value = prisAntallFerdig(egen != null ? egen : prisAntallStandard);
   prisAntallKlar = true;
   oppdaterPrisAntallHint();
 }
+// Kalles når Antall personer endres: uendret standardtekst følger tallet.
+let prisAntallForrigeAntall = null;
 function oppdaterPrisAntallHint(){
-  const felt = el("pr-antall-tekst"), vis = el("pr-antall-forhand"); if(!felt || !vis) return;
-  const antall = el("pr-antall").value.trim(), t = felt.value.trim();
-  vis.textContent = !t ? "Ingen tekst ved prisen i PDF-en."
-    : t.includes("{antall}") && !antall ? "Fyll inn antall personer, ellers vises ikke teksten."
-    : "I PDF-en: " + t.replaceAll("{antall}", antall);
+  const felt = el("pr-antall-tekst"); if(!felt) return;
+  const antall = el("g-antall").value.trim();
+  if(prisAntallKlar && prisAntallForrigeAntall !== null && prisAntallForrigeAntall !== antall){
+    const forrige = prisAntallStandard.includes("{antall}") && !prisAntallForrigeAntall ? "" : prisAntallStandard.replaceAll("{antall}", prisAntallForrigeAntall);
+    if(felt.value === forrige) felt.value = prisAntallFerdig(prisAntallStandard);
+  }
+  prisAntallForrigeAntall = antall;
+  felt.placeholder = prisAntallStandard.includes("{antall}") && !antall ? "Fyll inn Antall reisende under Reiseinfo" : "";
+}
+function prisAntallTilLagring(){
+  const v = el("pr-antall-tekst").value;
+  return v === prisAntallFerdig(prisAntallStandard) ? null : v;
 }
 
 function renderPris(){
   const f = state.forslag;
   el("pr-per-person").value = f.pris_per_person ?? "";
-  el("pr-antall").value = f.pris_antall_personer ?? "";
   if(prisAntallKlar) fyllPrisAntallFelt();
   el("pr-enkeltrom").value = f.enkeltromstillegg ?? "";
   el("pr-romtype").value = f.pris_romtype || "";
@@ -5654,8 +5666,7 @@ function collectFieldsFromForm(){
   if(f.kundetype !== "Skole") f.skole_id = null;
 
   f.pris_per_person = numOrNull(el("pr-per-person").value);
-  f.pris_antall_personer = numOrNull(el("pr-antall").value);
-  if(prisAntallKlar) f.pris_antall_tekst = el("pr-antall-tekst").value;
+  if(prisAntallKlar) f.pris_antall_tekst = prisAntallTilLagring();
   f.enkeltromstillegg = numOrNull(el("pr-enkeltrom").value);
   f.pris_romtype = el("pr-romtype").value || null;
   f.er_fra_pris = el("pr-fra-pris").checked;
@@ -6050,8 +6061,7 @@ el("gKundeSkoleClear").addEventListener("click", ()=>{
   await loadReferenceData();
   const ok = await loadForslag(forslagId);
   document.getElementById("loadMsg").style.display = "none";
-  el("pr-antall").addEventListener("input", oppdaterPrisAntallHint);
-  el("pr-antall-tekst").addEventListener("input", oppdaterPrisAntallHint);
+  el("g-antall").addEventListener("input", oppdaterPrisAntallHint);
   hentPrisAntallStandard();
   if(!ok){
     document.getElementById("loadMsg").style.display = "block";
