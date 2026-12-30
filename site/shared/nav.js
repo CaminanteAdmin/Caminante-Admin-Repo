@@ -209,3 +209,11 @@
     init();
   }
 })();
+
+// KI-chatten (30.12.2026): lastes på alle sider med meny når firmaet har
+// FIRMA.moduler.kiChat. Innlogging og PDF-siden laster ikke nav.js.
+if(window.FIRMA && FIRMA.moduler && FIRMA.moduler.kiChat && !document.querySelector('script[src^="shared/ki-chat.js"]')){
+  const kc = document.createElement("script");
+  kc.src = "shared/ki-chat.js";
+  document.body ? document.body.appendChild(kc) : document.head.appendChild(kc);
+}

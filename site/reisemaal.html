@@ -1015,6 +1015,9 @@ function exportCsv(){
   refreshLandFilter();
   document.getElementById("mainArea").style.display = "block";
   renderList();
+  // ?id=… åpner profilen direkte (lenker fra KI-chatten, 30.12.2026).
+  const lenkeId = new URLSearchParams(location.search).get("id");
+  if(lenkeId && state.selectedId !== lenkeId){ try{ openProfile(lenkeId); } catch(err){ console.warn(err); } }
 })();
 </script>
 </body>

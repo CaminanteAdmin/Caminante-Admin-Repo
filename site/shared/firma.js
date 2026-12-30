@@ -40,6 +40,7 @@ window.FIRMA = {
     "hoydepunkterPaakrevd": false,   // fire høydepunkter må være valgt før PDF
     "hotellMosaikk": false,   // false = maks 8 hotellbilder i rader à maks 4, to hoteller kan dele side (må stemme med HOTELL_STIL i wrangler.jsonc)
     "ki": false,   // Claude skriver utkast til Forsideinfo og Om reisen (krever ANTHROPIC_API_KEY i workeren)
+    "kiChat": false,   // chat med KI-hjelpen i et sidepanel (tilgang: KI_CHAT_BRUKERE i wrangler.jsonc)
     "kalkyle": false
   },
   "meny": [
