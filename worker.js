@@ -1857,6 +1857,10 @@ async function handleKiChat(request, env, ctx) {
               if (!b) continue;
               if (d.type === "text_delta") { b.text = (b.text || "") + d.text; svarTekst += d.text; await send({ t: "tekst", v: d.text }); }
               else if (d.type === "input_json_delta") json[e.index] = (json[e.index] || "") + d.partial_json;
+              // Tenkeblokker må sendes tilbake komplette (tekst og signatur)
+              // når et verktøy har vært brukt, ellers svarer API-et 400.
+              else if (d.type === "thinking_delta") b.thinking = (b.thinking || "") + d.thinking;
+              else if (d.type === "signature_delta") b.signature = (b.signature || "") + d.signature;
               else if (d.type === "citations_delta" && d.citation) {
                 (b.citations = b.citations || []).push(d.citation);
                 if (d.citation.url && /^https?:\/\//.test(d.citation.url)) kilder.set(d.citation.url, d.citation.title || d.citation.url);
