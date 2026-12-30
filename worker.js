@@ -395,8 +395,11 @@ function pdfBildeVarianter(data, erTilbud, env) {
     perHotell.set(b.hotellopphold_id, (perHotell.get(b.hotellopphold_id) || []).concat([b]));
   });
   perHotell.forEach((liste) => {
-    const valgt = liste.slice().sort((a, b) => (a.sortering ?? 0) - (b.sortering ?? 0)).slice(0, 10);
-    valgt.forEach((b, i) => legg(hotellVariant(i, valgt.length), b.bilde_url));
+    // 30.12.2026: HOTELL_STIL = "rad" i wrangler.jsonc (Caminante) gir den
+    // gamle stilen - maks 4 i én rad, variant program-N (som FIRMA.moduler.hotellMosaikk = false).
+    const rad = env.HOTELL_STIL === "rad";
+    const valgt = liste.slice().sort((a, b) => (a.sortering ?? 0) - (b.sortering ?? 0)).slice(0, rad ? 4 : 10);
+    valgt.forEach((b, i) => legg(rad ? `program-${valgt.length}` : hotellVariant(i, valgt.length), b.bilde_url));
   });
   const perDag = new Map();
   bilder.filter((b) => b.kategori === "Program").forEach((b) => {

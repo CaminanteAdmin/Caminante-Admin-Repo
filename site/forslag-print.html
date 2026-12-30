@@ -1172,7 +1172,15 @@ async function main(){
     for(const r of hotellRader(n - 4)){ if(j < r) return `hotell-r${r}`; j -= r; }
     return "hotell-r3";
   }
+  // 30.12.2026: FIRMA.moduler.hotellMosaikk = false (Caminante) gir den
+  // gamle stilen: maks 4 rektangulære bilder i én rad (.program-bilder,
+  // variant program-N), og to hoteller kan dele side.
+  const HOTELL_MOSAIKK = !(window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotellMosaikk === false);
   function hotellMosaikkHtml(bilder){
+    if(!HOTELL_MOSAIKK){
+      const r = bilder.slice(0, 4);
+      return r.length ? `<div class="program-bilder">${r.map(x=>`<img src="${esc(pdfBilde(x.bilde_url, "program-" + r.length))}" alt="${esc(x.alt_tekst||"")}">`).join("")}</div>` : "";
+    }
     const b = bilder.slice(0, HOTELL_BILDER_PDF_MAKS);
     if(!b.length) return "";
     const img = (x, i)=> `<img src="${esc(pdfBilde(x.bilde_url, hotellVariant(i, b.length)))}" alt="${esc(x.alt_tekst||"")}">`;
@@ -1700,7 +1708,8 @@ async function main(){
         const par = [hotellBlokker[i]];
         // 29.12.2026: hvert hotell har sin egen side (store bilder er et
         // salgsargument) - to hoteller deler aldri side.
-        const kanDele = false;
+        // 30.12.2026: i den gamle stilen (Caminante) kan to hoteller dele side.
+        const kanDele = !HOTELL_MOSAIKK && i + 1 < hotellBlokker.length;
         if(kanDele && hoyderStart[i] + hoyder[i+1] <= HOTELL_SIDE_MAKS) par.push(hotellBlokker[i+1]);
         sider.push(par);
         i += par.length;
