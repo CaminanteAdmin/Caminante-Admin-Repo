@@ -222,6 +222,8 @@
   /* 29.12.2026: tømmer alle dagene (tittel, tekst og bilder) på én gang. */
   .fp-tom-program{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--surface-1); color:#b04a4a; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
   .fp-tom-program:hover{ background:#fbeaea; border-color:#d03b3b; }
+  #btnTomProgramAngre{ color:var(--ink-secondary); margin-right:6px; }
+  #btnTomProgramAngre:hover{ background:var(--page); border-color:var(--hairline); }
   .fp-program-melding{ font-size:13px; color:var(--ink-secondary); line-height:1.5; }
   .fp-program-bevart{
     background:#fdf4e3; border:1px solid #eddaaf; border-radius:10px;
@@ -1213,7 +1215,7 @@
        handling, ikke noe systemet gjør av seg selv. -->
   <div class="tab-panel" data-tab="program">
     <div class="card">
-      <div class="ki-tittel-rad"><div class="card-title">Program - dag for dag</div><button type="button" class="fp-tom-program" id="btnTomProgram" style="display:none;">Tøm programmet</button></div>
+      <div class="ki-tittel-rad"><div class="card-title">Program - dag for dag</div><span><button type="button" class="fp-tom-program" id="btnTomProgramAngre" style="display:none;">Angre</button><button type="button" class="fp-tom-program" id="btnTomProgram" style="display:none;">Tøm programmet</button></span></div>
       <div class="field-hint" style="margin-bottom:12px;">Dagene følger datoene i Reiseinfo.</div>
       <div id="programHolder"></div>
       <button type="button" class="add-item-btn" id="btnNyDag" style="display:none;">+ Legg til dag</button>
@@ -2649,7 +2651,7 @@ if(FIRMA.moduler.ki){
   el("flyKiFil").addEventListener("change", e=>{ const filer = [...e.target.files]; e.target.value = ""; lesFlyFiler(filer); });
   el("btnFlyAngre").addEventListener("click", ()=>{
     if(!flyAngre) return;
-    state.transport = flyAngre.transport;
+    state.transport = gjenopprettRader(flyAngre.transport, "transport");
     el("g-avreisested").value = flyAngre.av; el("g-fra").value = flyAngre.fra; el("g-til").value = flyAngre.til;
     flyAngre = null;
     collectFieldsFromForm(); renderTransport(); syncOgRenderInkludert(); renderProgram(); markerSkittenEtterOpplasting(); oppdaterPdfVarsler();
@@ -3328,13 +3330,40 @@ function renderProgram(){
   el("btnTomProgram").style.display = state.dagsprogram.some(dagHarInnhold) ? "" : "none";
 }
 
+// Rader som settes tilbake med «Angre» kan allerede være slettet i basen av
+// autolagringen. De får da id:null, så de legges inn på nytt i stedet for at
+// lagringen prøver å oppdatere en rad som ikke finnes (30.12.2026).
+function gjenopprettRader(rader, tabell){
+  rader.forEach(r=>{ if(r.id && !originalIds[tabell].has(r.id)) r.id = null; });
+  return rader;
+}
+
 // Tømmer hele programmet: tittel, tekst og bilder på alle dagene. Dagene
 // selv blir stående (de følger datoene), men er tomme og vises ikke i PDF-en.
+// «Angre» (30.12.2026) setter tekstene og bildene tilbake.
+let tomProgramForrige = null;
+el("btnTomProgramAngre").addEventListener("click", ()=>{
+  if(!tomProgramForrige) return;
+  const { tekster, bilder } = tomProgramForrige;
+  tomProgramForrige = null;
+  tekster.forEach(([k, o, t])=>{ const d = state.dagsprogram.find(x=> x.clientKey === k); if(d){ d.fields.overskrift = o; d.fields.tekst = t; } });
+  const dagKeys = new Set(state.dagsprogram.map(d=> d.clientKey));
+  state.bilder = state.bilder.concat(gjenopprettRader(bilder, "bilder").filter(b=> dagKeys.has(b.dagsprogram_client_key)));
+  el("btnTomProgramAngre").style.display = "none";
+  markerSkittenEtterOpplasting();
+  renderProgram();
+  oppdaterPdfVarsler();
+});
 el("btnTomProgram").addEventListener("click", ()=>{
   if(state.dagsprogram.some(d=> programDagOpptatt.has(d.clientKey))){ alert("Programmet laster opp bilder. Vent til opplastingen er ferdig."); return; }
   const dager = state.dagsprogram.filter(dagHarInnhold).length;
   const bilder = state.bilder.filter(b=> b.fields.kategori === "Program").length;
-  if(!confirm(`Tømme programmet? Tittel og tekst på ${dager} dag${dager===1?"":"er"}${bilder ? ` og ${bilder} bilde${bilder===1?"":"r"}` : ""} fjernes. Det kan ikke angres.`)) return;
+  if(!confirm(`Tømme programmet? Tittel og tekst på ${dager} dag${dager===1?"":"er"}${bilder ? ` og ${bilder} bilde${bilder===1?"":"r"}` : ""} fjernes. Du kan angre med knappen «Angre».`)) return;
+  tomProgramForrige = {
+    tekster: state.dagsprogram.map(d=> [d.clientKey, d.fields.overskrift || "", d.fields.tekst || ""]),
+    bilder: JSON.parse(JSON.stringify(state.bilder.filter(b=> b.fields.kategori === "Program"))),
+  };
+  el("btnTomProgramAngre").style.display = "";
   state.dagsprogram.forEach(d=>{ d.fields.overskrift = ""; d.fields.tekst = ""; });
   state.bilder = state.bilder.filter(b=> b.fields.kategori !== "Program");
   markerSkittenEtterOpplasting();
@@ -5412,7 +5441,7 @@ async function fyllBilderMedClaude(){
 }
 function angreKiBilder(){
   if(!kiBilderForrige) return;
-  state.bilder = kiBilderForrige.bilder;
+  state.bilder = gjenopprettRader(kiBilderForrige.bilder, "bilder");
   kiBilderForrige.hp.forEach(([k, id, url])=>{ const hp = state.hoydepunkter.find(x=> x.clientKey === k); if(hp){ hp.fields.valgt_bilde_id = id; hp.fields.bilde_url = url; } });
   kiBilderForrige = null;
   renderBilder();
