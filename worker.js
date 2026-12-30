@@ -547,8 +547,9 @@ async function hentAsset(env, request, sti) {
 // kan derfor ikke lastes der - de må bakes inn i selve HTML-en. (Feilen
 // 06.09.2026: shared/pdf-maal.js ble lagt til i malen, ble aldri lastet
 // i Browser Run, main() feilet på PDF_MAAL og #pdf-klar kom aldri.)
-// Bilder (absolutte R2-adresser), fonter (Google) og logoer (data-URI)
-// er upåvirket.
+// Bilder (absolutte R2-adresser) og logoer (data-URI) er upåvirket; skriftene
+// ligger i shared/skrifter.js (data-URI, fra 30.12.2026) og bakes inn som andre skript.
+// (Tidligere: fonter fra Google.)
 async function hentPdfMal(env, request) {
   let html = await hentAsset(env, request, "/forslag-print.html");
   // Supabase-/innloggingsskriptene fjernes FØR innbakingen, så de aldri
