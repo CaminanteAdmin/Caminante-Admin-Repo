@@ -306,31 +306,29 @@
     try{ if(!minneRader) await hentMinne(); } catch(err){ boks.innerHTML = `<div class="kc-feil">${esc(err.message)}</div>`; return; }
     const q = minneSok.trim().toLowerCase();
     const rader = minneRader.filter(r=> !q || [r.tittel, r.sak, r.losning, r.neste_gang, (r.stikkord || []).join(" ")].join(" ").toLowerCase().includes(q));
-    if(!rader.length){ boks.innerHTML = `<div class="kc-tom">${minneRader.length ? "Ingen treff." : "Felles minne er tomt. Trykk «Legg til i felles minne» i chatten for å legge inn en sak."}</div>`; return; }
+    if(!rader.length){ boks.innerHTML = `<div class="kc-tom">${minneRader.length ? "Ingen treff." : "Felles minne er tomt. Trykk «Legg til i felles minne» under et svar i chatten."}</div>`; return; }
     boks.innerHTML = rader.map(r=> `<div class="kc-liste-rad" data-id="${esc(r.id)}"><div class="kc-lt">${esc(r.tittel)}</div>
-      <div class="kc-ls">${esc(minneNavn.get(r.opprettet_av) || "Ukjent")}, ${esc(dato(r.opprettet))}${r.endret ? ` · rettet av ${esc(minneNavn.get(r.endret_av) || "ukjent")}, ${esc(dato(r.endret))}` : ""}${(r.stikkord || []).length ? ` · ${esc(r.stikkord.join(", "))}` : ""}</div></div>`).join("");
+      <div class="kc-ls">${esc(minneNavn.get(r.opprettet_av) || "Ukjent")}, ${esc(dato(r.opprettet))}${r.endret ? ` · rettet av ${esc(minneNavn.get(r.endret_av) || "ukjent")}, ${esc(dato(r.endret))}` : ""}</div>
+      <div class="kc-ls" style="margin-top:3px;">${esc([r.sak, r.losning, r.neste_gang].filter(Boolean).join(" ").slice(0, 160))}</div></div>`).join("");
     boks.querySelectorAll(".kc-liste-rad").forEach(el=> el.addEventListener("click", ()=> redigerMinne(el, minneRader.find(r=> r.id === el.dataset.id))));
   }
   function redigerMinne(rad, r){
     const u = { ...r, stikkord: [...(r.stikkord || [])] };
     const el = document.createElement("div");
     el.className = "kc-kort";
-    el.innerHTML = `<label>Tittel</label><input data-kf="tittel" value="${esc(u.tittel)}">
-      <label>Notat</label><textarea data-kf="sak">${esc(u.sak)}</textarea>
-      ${u.losning ? `<label>Løsning</label><textarea data-kf="losning">${esc(u.losning)}</textarea>` : ""}
-      ${u.neste_gang ? `<label>Neste gang</label><textarea data-kf="neste_gang">${esc(u.neste_gang)}</textarea>` : ""}
-      <label>Stikkord (skilt med komma)</label><input data-kf="stikkord" value="${esc(u.stikkord.join(", "))}">
-      <div class="kc-koblet"></div>
+    // Ett tekstfelt. Eldre notater med løsning/neste gang slås sammen til én tekst.
+    u.sak = [r.sak, r.losning, r.neste_gang].map(x=> String(x || "").trim()).filter(Boolean).join(" ");
+    el.className = "kc-kort kc-notat";
+    el.innerHTML = `<div class="kc-notat-tekst" style="margin-bottom:6px;">📌 <b>${esc(u.tittel)}</b></div>
+      <textarea data-kf="sak">${esc(u.sak)}</textarea>
       <div class="kc-ls" style="font-size:12px;color:var(--ink-muted,#6b7280);margin-top:8px;">Lagt inn av ${esc(minneNavn.get(r.opprettet_av) || "ukjent")}, ${esc(dato(r.opprettet))}${r.endret ? `. Rettet av ${esc(minneNavn.get(r.endret_av) || "ukjent")}, ${esc(dato(r.endret))}` : ""}.</div>
       <div class="kc-kort-knapper"><button type="button" class="kc-tbtn" data-u="slett" style="margin-right:auto;color:#b3261e;">Slett</button><button type="button" class="kc-tbtn" data-u="avbryt">Avbryt</button><button type="button" class="kc-primar" data-u="lagre">Lagre</button></div>`;
-    visKobling(el.querySelector(".kc-koblet"), u);
-    el.querySelectorAll("[data-kf]").forEach(f=> f.addEventListener("input", ()=>{
-      u[f.dataset.kf] = f.dataset.kf === "stikkord" ? f.value.split(",").map(x=> x.trim()).filter(Boolean) : f.value;
-    }));
+    const felt = el.querySelector("textarea");
+    felt.addEventListener("input", ()=>{ u.sak = felt.value; });
     el.querySelector('[data-u="avbryt"]').addEventListener("click", ()=> tegnMinneListe());
     el.querySelector('[data-u="lagre"]').addEventListener("click", async ()=>{
-      if(!String(u.tittel || "").trim()){ alert("Notatet må ha en tittel."); return; }
-      const { error } = await window.sb.from("ki_minne").update({ tittel: u.tittel.trim(), sak: u.sak, losning: u.losning, neste_gang: u.neste_gang, stikkord: u.stikkord, hotell_id: u.hotell_id || null, reisemaal_id: u.reisemaal_id || null }).eq("id", r.id);
+      if(!String(u.sak || "").trim()){ alert("Notatet er tomt. Bruk Slett for å fjerne det."); return; }
+      const { error } = await window.sb.from("ki_minne").update({ sak: u.sak.trim(), losning: "", neste_gang: "" }).eq("id", r.id);
       if(error){ alert("Kunne ikke lagre: " + error.message); return; }
       minneRader = null; tegnMinneListe();
     });
@@ -426,10 +424,12 @@
     if(k.dataset.k === "ny"){ if(pagar) return; samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; visning = "chat"; tegn(); ta.focus(); return; }
     if(k.dataset.k === "samtaler" || k.dataset.k === "minne"){ visning = visning === k.dataset.k ? "chat" : k.dataset.k; if(visning === "minne") minneRader = null; tegn(); return; }
     if(k.dataset.k === "minne-fast"){
-      // Med tekst i feltet: KI-hjelpen lager utkastet. Tomt felt: tomt utkast.
       const t = ta.value.trim();
+      // Pamela lager notatet: av teksten i feltet, ellers av samtalen så langt.
+      if(pagar) return;
       if(t){ ta.value = ""; send("Lagre dette i felles minne: " + t); }
-      else { utkast = { tittel:"", sak:"", losning:"", neste_gang:"", stikkord:[], endres:true }; visning = "chat"; tegn(); }
+      else if(meldinger.some(m=> m.rolle === "user")) send("Lagre det viktigste fra samtalen over i felles minne.");
+      else { ta.placeholder = `Skriv det ${NAVN} skal huske, og trykk «Legg til i felles minne» igjen.`; ta.focus(); }
     }
   });
   sendKnapp.addEventListener("click", ()=>{
