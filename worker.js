@@ -1036,20 +1036,40 @@ async function handleKiHotellbeskrivelse(request, env) {
     if (!reserve.name.content || !reserve.description.content) return jsonSvar({ error: "Fikk ikke hentet hotellet fra Hotelbeds (kvoten kan være brukt opp for i dag), og hotellet har ingen beskrivelse å ta utgangspunkt i." }, 502);
     h = reserve;
   }
+  // 30.12.2026: sender admin med listen over hotellegenskaper, velges også
+  // de som grunnlaget bekrefter (høyst 5), og svaret kommer som JSON.
+  const valgbare = Array.isArray(body.egenskaper) ? body.egenskaper.map((e) => String(e).slice(0, 40)).filter(Boolean).slice(0, 30) : [];
+  const system = valgbare.length ? KI_INSTRUKS.replace(/\n- Svar bare med selve beskrivelsen[^\n]*$/, "") + `
+
+Velg også hotellegenskaper fra denne listen, i listens rekkefølge, høyst 5: ${valgbare.join("; ")}.
+- Velg bare egenskaper som grunnlaget tydelig bekrefter (fasilitetene eller beskrivelsen). Er du i tvil, la den være.
+- «Sentral beliggenhet» bare når hotellet ligger i sentrum eller gamlebyen. «På stranden» bare når hotellet ligger rett ved stranden, ellers eventuelt «Nærhet til strand».
+- Ta med de viktigste for en gruppe først hvis flere enn 5 passer.
+
+Svar bare med JSON, uten forklaring: {"tekst": "<beskrivelsen>", "egenskaper": ["…"]}` : KI_INSTRUKS;
   let res;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_INSTRUKS, messages: [{ role: "user", content: kiGrunnlag(h) }] }),
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system, messages: [{ role: "user", content: kiGrunnlag(h) }] }),
     });
   } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med KI-tjenesten." }, 502); }
   if (res.status === 401) return jsonSvar({ error: "KI-tjenesten godtok ikke API-nøkkelen." }, 502);
   if (!res.ok) return jsonSvar({ error: `KI-tjenesten svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
-  const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
+  const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "").trim();
+  let tekst = svar, egenskaper = [];
+  if (valgbare.length) {
+    try {
+      const j = JSON.parse(svar.slice(svar.indexOf("{"), svar.lastIndexOf("}") + 1));
+      tekst = String(j.tekst || "").trim();
+      egenskaper = valgbare.filter((e) => Array.isArray(j.egenskaper) && j.egenskaper.includes(e)).slice(0, 5);
+    } catch (err) { tekst = svar.startsWith("{") ? "" : svar; }
+  }
+  tekst = tekst.replace(/^["«»]+|["«»]+$/g, "");
   if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
-  return jsonSvar({ tekst });
+  return jsonSvar({ tekst, egenskaper });
 }
 
 // ---------- KI-tekster til gruppetilbud (29.12.2026) ----------

@@ -780,8 +780,12 @@ async function lagKiBeskrivelse(h){
   if(knapp()) knapp().disabled = true;
   if(st()) st().textContent = "Skriver beskrivelse …";
   try{
-    const { tekst } = await hbKiBeskrivelse(h.hotelbeds_kode, { navn: h.navn, stjerner: h.stjerner, by: h.by, land: h.land, beskrivelse: h.beskrivelse });
-    await updateHotell(h.id, { beskrivelse: tekst, beskrivelse_utkast: true });
+    // 30.12.2026: hotellegenskaper velges også, men bare når hotellet ikke har noen.
+    const tomme = !(h.hotellegenskaper && h.hotellegenskaper.length);
+    const { tekst, egenskaper } = await hbKiBeskrivelse(h.hotelbeds_kode, { navn: h.navn, stjerner: h.stjerner, by: h.by, land: h.land, beskrivelse: h.beskrivelse, ...(tomme ? { egenskaper: HOTELLEGENSKAPER_OPTIONS } : {}) });
+    const endring = { beskrivelse: tekst, beskrivelse_utkast: true };
+    if(tomme && egenskaper && egenskaper.length){ endring.hotellegenskaper = egenskaper; h.hotellegenskaper = egenskaper; }
+    await updateHotell(h.id, endring);
     if(st()) st().textContent = "";
   } catch(err){
     if(st()) st().textContent = err.message;
