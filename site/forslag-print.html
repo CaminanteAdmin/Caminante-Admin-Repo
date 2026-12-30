@@ -389,6 +389,14 @@
   .flykart{ margin-top:40px; }
   .reise-grid > .flykart{ margin:0; }
   .flykart svg{ display:block; width:100%; height:auto; font-family:var(--font-sans); }
+  /* 30.12.2026: «FLYRUTE» øverst til venstre i kartboksen, samme stil som
+     UTREISE/RETUR på kortene. Holder seg til venstre for kartets innhold
+     (rutene tegnes innenfor 20-80 % av bredden, se flykart-kode.js). */
+  .flykart{ position:relative; }
+  .flykart-topp{ position:absolute; top:24px; left:36px; display:flex; align-items:center; gap:10px; }
+  .flykart-topp .fly-ikon-sirkel{ width:32px; height:32px; }
+  .flykart-topp .fly-ikon-sirkel svg{ width:16px; height:16px; }
+  .flykart-topp .label{ font-size:12px; font-weight:750; letter-spacing:0.1em; text-transform:uppercase; color:var(--accent-dark); }
   .fly-egen-side .reise-grid{ gap:36px; margin-top:44px; }
   .fly-egen-side .reisekort{ padding:24px 36px 26px; border-radius:12px; }
   .fly-egen-side .reisekort-topp{ margin-bottom:22px; }
@@ -1352,7 +1360,7 @@ async function main(){
     });
     try{
       const svg = window.flyKartSvg(strekninger, { bredde: 666, hoyde: hoyde || 300 });
-      return svg ? `<div class="flykart">${svg}</div>` : "";
+      return svg ? `<div class="flykart"><div class="flykart-topp"><span class="fly-ikon-sirkel">${IKON_FLY}</span><div class="label">Flyrute</div></div>${svg}</div>` : "";
     } catch(err){ console.error("Rutekart:", err); return ""; }
   }
 
@@ -1374,8 +1382,8 @@ async function main(){
     const internKort = internSortert.map(t=> etappeHtml(t.avreise_tidspunkt ? datoMedUkedag(t.avreise_tidspunkt) : "", [t])).join("");
     flyBlokk = `<section class="blokk flyinfo-blokk">
       <h2>Flyinformasjon</h2>
-      <div class="reise-grid">
-        ${etappeHtml(utreiseLabel, utreise)}<!--flykart-->
+      <div class="reise-grid"><!--flykart-->
+        ${etappeHtml(utreiseLabel, utreise)}
         ${internKort}
         ${etappeHtml(returLabel, retur)}
       </div>
@@ -1823,7 +1831,7 @@ async function main(){
     const [hRomslig, hKompakt, hEgen] = maalBlokker([medSideStart(flyBlokk), medSideStart(flyKompakt), medSideStart(flyEgenSide)]);
     const kartHoyde = Math.min(360, Math.floor(SIDE_MAKS - hEgen - 40 - 6));
     const kart = kartHoyde >= 200 ? flyKartHtml(kartHoyde) : "";
-    // 29.12.2026: kartet står mellom utreisen og resten (internfly og retur).
+    // 30.12.2026: kartet står øverst, over utreise, internfly og retur (var mellom utreise og retur).
     const flyMedKart = kart ? flyEgenSide.replace("<!--flykart-->", kart) : null;
     const hKart = flyMedKart ? maalBlokker([medSideStart(flyMedKart)])[0] : Infinity;
     const valgt = flyMedKart && hKart <= SIDE_MAKS ? flyMedKart : hEgen <= SIDE_MAKS ? flyEgenSide : hRomslig <= SIDE_MAKS ? flyBlokk : flyKompakt;
