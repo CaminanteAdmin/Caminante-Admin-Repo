@@ -1825,7 +1825,9 @@ async function handleKiChat(request, env, ctx) {
         });
         if (!res.ok) {
           const feil = await res.text().catch(() => "");
-          throw new Error(res.status === 401 ? `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` : /web search/i.test(feil) ? "Nettsøk er ikke slått på for organisasjonen i Claude Console." : `${kiNavn(env)} svarte med feil ${res.status}.`);
+          // Feilmeldingen fra API-et vises (uten innholdet i samtalen), så feil kan rettes.
+          let detalj = ""; try { detalj = String((JSON.parse(feil).error || {}).message || "").slice(0, 300); } catch (err) { detalj = feil.slice(0, 200); }
+          throw new Error(res.status === 401 ? `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` : /web search.*(not enabled|disabled)/i.test(detalj) ? "Nettsøk er ikke slått på for organisasjonen i Claude Console." : `${kiNavn(env)} svarte med feil ${res.status}${detalj ? `: ${detalj}` : "."}`);
         }
         // Leser strømmen og bygger opp innholdsblokkene, så de kan sendes
         // tilbake uendret når et verktøy skal kjøres.
