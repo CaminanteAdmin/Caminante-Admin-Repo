@@ -1236,7 +1236,7 @@ Regler:
 - Mangler årstall, bruk året som passer med reisens datoer i grunnlaget. Finnes ingen datoer der, bruk første forekomst av datoen etter dagens dato.
 - "retning": strekningene fra avreisestedet og fram til reisemålet er "utreise", strekningene tilbake er "retur". Bruk reisens datoer og avreiseflyplass i grunnlaget når det hjelper.
 - "flightnr" uten mellomrom (KL1170). "selskap" er flyselskapets vanlige navn (KLM, SAS, Norwegian, Lufthansa), eller null.
-- "bagasje" er "Innsjekket bagasje", "Håndbagasje", "Liten veske under sete" eller "Uten bagasje" bare hvis det tydelig står i ruten, ellers null.
+- "bagasje" er null med mindre ruten tydelig sier noe annet enn innsjekket bagasje (standard i gruppetilbud, og det rådgiveren får når du svarer null). Svar "Håndbagasje", "Liten veske under sete" eller "Uten bagasje" bare når det tydelig står at innsjekket bagasje IKKE er med (f.eks. «0PC», «no checked baggage», «kun håndbagasje»). Nevnes både innsjekket bagasje og håndbagasje, eller står det f.eks. «1PC»/«23 kg», svar "Innsjekket bagasje".
 - Ta ikke med passasjernavn, bookingreferanser, priser eller billettnumre.
 - Er noe uklart eller mangler, sett feltet til null og skriv en kort forklaring på norsk i "merknad".`;
 

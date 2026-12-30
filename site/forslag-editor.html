@@ -590,6 +590,8 @@
   .fly-sum-rad .t{ font-variant-numeric:tabular-nums; color:var(--ink-secondary); }
   .fly-sum-rad .nr{ color:var(--ink-muted); font-size:12px; text-align:right; }
   .fly-sum-tom{ font-size:12.5px; color:var(--ink-muted); margin-top:8px; }
+  .fly-sum-bagasje{ display:flex; align-items:center; gap:10px; margin-top:12px; font-size:12.5px; }
+  .fly-sum-bagasje label{ font-weight:600; color:var(--ink-secondary); }
   .fr-tekst{ width:100%; box-sizing:border-box; min-height:170px; border:1px solid var(--card-border); border-radius:8px; padding:10px; font:12.5px/1.45 ui-monospace, Menlo, monospace; resize:vertical; }
   .fr-tekst.dra{ border-color:var(--blue); background:var(--page); }
   .fr-status{ font-size:12.5px; color:var(--ink-muted); }
@@ -1654,20 +1656,29 @@ async function loadReferenceData(){
   // inn (trip_leaders.profil_id), settes forslag.ansvarlig til den brukeren.
   radgiverPersoner = personRows || [];
   const ansvSel = el("g-ansvarlig");
-  // Reiserådgivere først, så eksterne (trip_leaders.type).
-  const valg = (liste)=> liste.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  // 30.12.2026: bare reiserådgivere (trip_leaders.type = "radgiver"), ikke
+  // eksterne. Har firmaet ingen registrert som rådgiver, vises alle, så
+  // listen aldri blir tom. Eldre tilbud med en ekstern valgt får den med i
+  // listen (se radgiverValgFor), så valget ikke forsvinner.
   const radg = radgiverPersoner.filter(p=>p.type === "radgiver");
-  const ekst = radgiverPersoner.filter(p=>p.type !== "radgiver");
+  radgiverValgbare = radg.length ? radg : radgiverPersoner;
   ansvSel.innerHTML = '<option value="">– Ikke satt –</option>'
-    + (radg.length ? `<optgroup label="Reiserådgivere">${valg(radg)}</optgroup>` : "")
-    + (ekst.length ? `<optgroup label="Eksterne">${valg(ekst)}</optgroup>` : "");
+    + radgiverValgbare.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
   const statusSel = el("f-status");
   statusSel.innerHTML = STATUSER.map(s=>`<option value="${s}">${s}</option>`).join("");
 }
 
 // Reiserådgiver: person fra Personer (f.radgiver_person_id). Eldre tilbud som
 // bare har f.ansvarlig (en bruker), vises med personen som er koblet til brukeren.
-let radgiverPersoner = [];
+let radgiverPersoner = [], radgiverValgbare = [];
+// Legger til en person som er valgt i tilbudet, men ikke står i listen
+// (f.eks. en ekstern fra før 30.12.2026).
+function radgiverValgFor(verdi){
+  const sel = el("g-ansvarlig");
+  if(!verdi || [...sel.options].some(o=> o.value === verdi)) return;
+  const p = radgiverPersoner.find(x=> x.id === verdi);
+  if(p) sel.insertAdjacentHTML("beforeend", `<option value="${p.id}">${escapeHtml(p.name)}</option>`);
+}
 function radgiverVerdi(f){
   if(f.radgiver_person_id) return f.radgiver_person_id;
   const koblet = f.ansvarlig && radgiverPersoner.find(p=>p.profil_id === f.ansvarlig);
@@ -1824,6 +1835,7 @@ function renderGrunninfo(){
   el("g-destinasjon").value = f.destinasjon || "";
   el("g-kundetype").value = f.kundetype || FIRMA.standardKundetype;
   el("g-kontaktperson").value = f.kontaktperson || "";
+  radgiverValgFor(radgiverVerdi(f));
   el("g-ansvarlig").value = radgiverVerdi(f);
   el("g-antall").value = f.antall_reisende ?? "";
   el("g-fra").value = f.fra_dato || "";
@@ -2614,10 +2626,23 @@ function renderFlySammendrag(){
   const ut = flightsInKategori("utreise"), ret = flightsInKategori("retur");
   const harInnhold = it=> it.fields.fra_sted || it.fields.til_sted || it.fields.flightnr;
   if(!ut.some(harInnhold) && !ret.some(harInnhold)){ boks.innerHTML = '<div class="fly-sum-tom">Ingen flighter ennå.</div>'; return; }
+  // 30.12.2026: bagasjevalget for alle flightene, så det ikke bare finnes
+  // under «Rediger manuelt». Er flightene ulike, står «Ulik per flight».
+  const alle = ut.concat(ret).filter(harInnhold);
+  const verdier = [...new Set(alle.map(it=> it.fields.bagasje_info || BAGASJE_STANDARD))];
+  const felles = verdier.length === 1 ? verdier[0] : "";
   boks.innerHTML = `<div class="fly-sum">
     ${ut.length ? `<div class="fly-sum-tittel">Utreise</div>${ut.map(rad).join("")}` : ""}
     ${ret.length ? `<div class="fly-sum-tittel">Retur</div>${ret.map(rad).join("")}` : ""}
+    <div class="fly-sum-bagasje"><label for="flySumBagasje">Bagasje</label><select id="flySumBagasje">${felles ? "" : '<option value="" selected>Ulik per flight</option>'}${BAGASJE_OPTIONS.map(b=>`<option value="${escapeHtml(b)}"${b === felles ? " selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
   </div>`;
+  el("flySumBagasje").addEventListener("change", e=>{
+    if(!e.target.value) return;
+    alle.forEach(it=>{ it.fields.bagasje_info = e.target.value; });
+    markerSkittenEtterOpplasting();
+    renderTransport();
+    syncOgRenderInkludert();
+  });
 }
 // Hvilke flykolonner som vises: OK (moduler.ki) viser innlimingen og
 // sammendraget, og Utreise/Retur-kortene bare ved «Rediger manuelt».
