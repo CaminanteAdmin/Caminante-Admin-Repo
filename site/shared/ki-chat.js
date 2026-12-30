@@ -105,6 +105,11 @@
   .kc-kort label{ display:block; font-size:11.5px; font-weight:700; color:var(--ink-secondary, #4b5563); margin:8px 0 3px; text-transform:uppercase; letter-spacing:.04em; }
   .kc-kort input, .kc-kort textarea{ width:100%; box-sizing:border-box; border:1px solid var(--card-border, #d8dee8); border-radius:6px; padding:7px 9px; font:inherit; font-size:13px; color:inherit; background:var(--surface-1, #fff); }
   .kc-kort textarea{ min-height:54px; resize:vertical; }
+  .kc-notat{ background:color-mix(in srgb, var(--accent, #0c5bd8) 6%, var(--surface-1, #fff)); border-color:color-mix(in srgb, var(--accent, #0c5bd8) 30%, transparent); }
+  .kc-notat-tekst{ font-size:14px; line-height:1.5; }
+  .kc-notat textarea{ min-height:80px; font-size:14px; }
+  .kc-notat-rad{ display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .kc-notat-merk{ flex:1; font-size:11.5px; color:var(--ink-secondary, #6b7280); }
   .kc-advarsel{ font-size:12px; color:#8a5300; background:#fef3d0; border-radius:6px; padding:7px 9px; margin-top:10px; }
   .kc-kort-knapper{ display:flex; gap:8px; margin-top:10px; justify-content:flex-end; }
   .kc-primar{ border:0; border-radius:7px; padding:7px 12px; font:inherit; font-weight:600; color:#fff; background:var(--accent, #0c5bd8); cursor:pointer; }
@@ -201,40 +206,48 @@
     const minne = el.querySelector('[data-h="minne"]');
     if(minne) minne.addEventListener("click", ()=>{
       if(pagar) return;
-      send(`Legg til i felles minne: lag et utkast til felles minne om saken i samtalen over, med utgangspunkt i svaret ditt som begynner med «${m.innhold.replace(/\s+/g, " ").slice(0, 120)}».`);
+      send(`Lagre dette i felles minne (svaret ditt som begynner med «${m.innhold.replace(/\s+/g, " ").slice(0, 120)}»).`);
     });
     return el;
   }
 
-  // Utkast til felles minne: kan redigeres, lagres først ved «Lagre for alle».
+  // Utkast til felles minne: et kort notat med Lagre / Endre / Avbryt.
+  // Lagres først når rådgiveren trykker Lagre. Tom tittel (eget notat uten
+  // hjelp) blir første setning av notatet.
   function utkastEl(){
     const u = utkast;
     const el = document.createElement("div");
-    el.className = "kc-kort";
-    el.innerHTML = `<b>Utkast til felles minne</b>
-      <label>Tittel</label><input data-kf="tittel" value="${esc(u.tittel)}">
-      <label>Sak</label><textarea data-kf="sak">${esc(u.sak)}</textarea>
-      <label>Løsning</label><textarea data-kf="losning">${esc(u.losning)}</textarea>
-      <label>Neste gang</label><textarea data-kf="neste_gang">${esc(u.neste_gang)}</textarea>
-      <label>Stikkord (skilt med komma)</label><input data-kf="stikkord" value="${esc((u.stikkord || []).join(", "))}">
-      <div class="kc-koblet"></div>
-      <div class="kc-advarsel">Dette blir synlig for alle rådgiverne. Sjekk at det ikke står kundenavn her.</div>
-      <div class="kc-kort-knapper"><button type="button" class="kc-tbtn" data-u="avbryt">Avbryt</button><button type="button" class="kc-primar" data-u="lagre">Lagre for alle</button></div>`;
-    visKobling(el.querySelector(".kc-koblet"), u);
-    el.querySelectorAll("[data-kf]").forEach(f=> f.addEventListener("input", ()=>{
-      u[f.dataset.kf] = f.dataset.kf === "stikkord" ? f.value.split(",").map(x=> x.trim()).filter(Boolean) : f.value;
-    }));
-    el.querySelector('[data-u="avbryt"]').addEventListener("click", ()=>{ utkast = null; tegn(); });
-    el.querySelector('[data-u="lagre"]').addEventListener("click", async (e)=>{
-      if(!String(u.tittel || "").trim()){ alert("Notatet må ha en tittel."); return; }
-      e.target.disabled = true; e.target.textContent = "Lagrer …";
-      const { error } = await window.sb.from("ki_minne").insert({ tittel: u.tittel.trim(), sak: u.sak || "", losning: u.losning || "", neste_gang: u.neste_gang || "",
-        stikkord: u.stikkord || [], hotell_id: u.hotell_id || null, reisemaal_id: u.reisemaal_id || null });
-      if(error){ alert("Kunne ikke lagre: " + error.message); e.target.disabled = false; e.target.textContent = "Lagre for alle"; return; }
-      utkast = null;
-      meldinger.push({ rolle: "assistant", innhold: "Notatet er lagret i felles minne.", ferdig: false });
-      tegn();
-    });
+    el.className = "kc-kort kc-notat";
+    const tegnKort = ()=>{
+      el.innerHTML = (u.endres
+        ? `<textarea data-kf="sak" placeholder="Skriv notatet: hva skjedde, og hva gjør vi neste gang?">${esc(u.sak)}</textarea>`
+        : `<div class="kc-notat-tekst">📌 ${u.tittel ? `<b>${esc(u.tittel)}:</b> ` : ""}${esc(u.sak)}</div>`)
+        + `<div class="kc-koblet"></div>
+        <div class="kc-notat-rad"><span class="kc-notat-merk">Blir synlig for alle rådgiverne. Ingen kundenavn.</span>
+          <button type="button" class="kc-primar" data-u="lagre">Lagre</button>
+          ${u.endres ? "" : `<button type="button" class="kc-lbtn" data-u="endre">Endre</button>`}
+          <button type="button" class="kc-lbtn" data-u="avbryt">Avbryt</button></div>`;
+      visKobling(el.querySelector(".kc-koblet"), u);
+      const f = el.querySelector('[data-kf="sak"]');
+      if(f){ f.addEventListener("input", ()=>{ u.sak = f.value; }); setTimeout(()=>{ f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 0); }
+      const endre = el.querySelector('[data-u="endre"]');
+      if(endre) endre.addEventListener("click", ()=>{ u.endres = true; tegnKort(); });
+      el.querySelector('[data-u="avbryt"]').addEventListener("click", ()=>{ utkast = null; tegn(); });
+      el.querySelector('[data-u="lagre"]').addEventListener("click", async (e)=>{
+        const sak = String(u.sak || "").trim();
+        if(!sak){ alert("Notatet er tomt."); return; }
+        let tittel = String(u.tittel || "").trim();
+        if(!tittel){ tittel = sak.split(/(?<=[.!?])\s/)[0].replace(/[.!?]+$/, ""); if(tittel.length > 60) tittel = tittel.slice(0, 57).replace(/\s+\S*$/, "") + " …"; }
+        e.target.disabled = true; e.target.textContent = "Lagrer …";
+        const { error } = await window.sb.from("ki_minne").insert({ tittel, sak, losning: u.losning || "", neste_gang: u.neste_gang || "",
+          stikkord: u.stikkord || [], hotell_id: u.hotell_id || null, reisemaal_id: u.reisemaal_id || null });
+        if(error){ alert("Kunne ikke lagre: " + error.message); e.target.disabled = false; e.target.textContent = "Lagre"; return; }
+        utkast = null; minneRader = null;
+        meldinger.push({ rolle: "assistant", innhold: `Lagret i felles minne: **${tittel}**`, ferdig: false });
+        tegn();
+      });
+    };
+    tegnKort();
     return el;
   }
   async function visKobling(boks, u){
@@ -303,9 +316,9 @@
     const el = document.createElement("div");
     el.className = "kc-kort";
     el.innerHTML = `<label>Tittel</label><input data-kf="tittel" value="${esc(u.tittel)}">
-      <label>Sak</label><textarea data-kf="sak">${esc(u.sak)}</textarea>
-      <label>Løsning</label><textarea data-kf="losning">${esc(u.losning)}</textarea>
-      <label>Neste gang</label><textarea data-kf="neste_gang">${esc(u.neste_gang)}</textarea>
+      <label>Notat</label><textarea data-kf="sak">${esc(u.sak)}</textarea>
+      ${u.losning ? `<label>Løsning</label><textarea data-kf="losning">${esc(u.losning)}</textarea>` : ""}
+      ${u.neste_gang ? `<label>Neste gang</label><textarea data-kf="neste_gang">${esc(u.neste_gang)}</textarea>` : ""}
       <label>Stikkord (skilt med komma)</label><input data-kf="stikkord" value="${esc(u.stikkord.join(", "))}">
       <div class="kc-koblet"></div>
       <div class="kc-ls" style="font-size:12px;color:var(--ink-muted,#6b7280);margin-top:8px;">Lagt inn av ${esc(minneNavn.get(r.opprettet_av) || "ukjent")}, ${esc(dato(r.opprettet))}${r.endret ? `. Rettet av ${esc(minneNavn.get(r.endret_av) || "ukjent")}, ${esc(dato(r.endret))}` : ""}.</div>
@@ -415,8 +428,8 @@
     if(k.dataset.k === "minne-fast"){
       // Med tekst i feltet: KI-hjelpen lager utkastet. Tomt felt: tomt utkast.
       const t = ta.value.trim();
-      if(t){ ta.value = ""; send("Legg til i felles minne: " + t); }
-      else { utkast = { tittel:"", sak:"", losning:"", neste_gang:"", stikkord:[] }; visning = "chat"; tegn(); }
+      if(t){ ta.value = ""; send("Lagre dette i felles minne: " + t); }
+      else { utkast = { tittel:"", sak:"", losning:"", neste_gang:"", stikkord:[], endres:true }; visning = "chat"; tegn(); }
     }
   });
   sendKnapp.addEventListener("click", ()=>{
