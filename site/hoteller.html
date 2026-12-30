@@ -350,9 +350,10 @@ const PRISNIVAER = ["", "€", "€€", "€€€"];
 // hotell. Samme liste/verdier brukes i forslag-editor.html sin Hotell-fane
 // (der hukede egenskaper forhåndsfylles fra hotellet og vises som badges
 // i reiseforslaget).
-const HOTELLEGENSKAPER_OPTIONS = ["Nærhet til strand","På stranden","Sentral beliggenhet","Utendørs basseng","Takterrasse","Innendørs basseng","Klimaanlegg","Treningsrom","Spa/velvære","Konferanserom","Restaurant","Gratis parkering"]
-  // Egenskaper som bare ett firma har (30.12.2026: «Bar» i OK), fra firma.js.
-  .concat((window.FIRMA && FIRMA.hotellegenskaperEkstra) || []);
+// Rekkefølgen er bestemt av Vidar (30.12.2026). «Bar» vises bare hos firma
+// som har den i FIRMA.hotellegenskaperEkstra (OK).
+const HOTELLEGENSKAPER_OPTIONS = ["Klimaanlegg","Restaurant","Bar","Konferanserom","Treningsrom","Spa/velvære","Utendørs basseng","Innendørs basseng","Takterrasse","Gratis parkering","Sentral beliggenhet","På stranden","Nærhet til strand"]
+  .filter(e=> e !== "Bar" || ((window.FIRMA && FIRMA.hotellegenskaperEkstra) || []).includes("Bar"));
 
 /* ---------- State (in-memory cache of DB rows for the current session) ---------- */
 
