@@ -62,7 +62,7 @@
   // ---------- Stil ----------
   const stil = document.createElement("style");
   stil.textContent = `
-  .kc-knapp{ position:fixed; right:22px; bottom:22px; z-index:900; border:0; border-radius:999px; padding:17px 30px; font-family:inherit; font-weight:700; font-size:19px; line-height:1; letter-spacing:.01em; color:#fff; background:var(--accent, #0c5bd8); box-shadow:0 4px 14px rgba(0,30,60,.22); cursor:pointer; }
+  .kc-knapp{ position:fixed; right:22px; bottom:22px; z-index:900; border:0; border-radius:999px; padding:14px 24px; font-family:inherit; font-weight:700; font-size:16.5px; line-height:1; letter-spacing:.01em; color:#fff; background:var(--accent, #0c5bd8); box-shadow:0 4px 14px rgba(0,30,60,.22); cursor:pointer; }
   .kc-knapp:hover{ filter:brightness(1.08); }
   body.kc-apen .kc-knapp{ display:none; }
   .kc-panel{ position:fixed; top:0; right:0; bottom:0; width:630px; max-width:100vw; z-index:950; background:var(--surface-1, #fff); border-left:1px solid var(--hairline, #d8dee8); box-shadow:-8px 0 24px rgba(0,20,40,.12); display:flex; flex-direction:column; font-family:inherit; font-size:13.5px; color:var(--ink-primary, #1f2a37); transform:translateX(105%); transition:transform .18s ease; }

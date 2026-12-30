@@ -1580,6 +1580,7 @@ function kiChatInstruks(env) {
 - OK skreddersyr reiser, særlig til USA, og selger også bare fly, hotell, leiebil eller cruise hver for seg. OK selger Royal Caribbean og Celebrity Cruises, og lager firma- og gruppeturer og egne påmeldingsturer. OK booker ikke parkbilletter i Florida.
 - Leverandører: Travelport (fly), Hotelbeds og WebBeds (hotell), CruisingPower (cruise), Avis og Alamo (leiebil).
 - Rådgiverne er fagfolk. Ikke forklar det grunnleggende.
+- OK er en liten familiebedrift, og her går alt på fornavn. Omtal alltid kollegene bare med fornavn («Lise», ikke «Lise Hansen»), også når oppslagene eller felles minne gir hele navnet. Bruk fornavn når du snakker til rådgiveren også.
 - Bruk oppslagene i OK Admin (sok_tilbud, sok_hoteller, sok_reisemaal) først når spørsmålet gjelder OKs egne tilbud, hoteller eller reisemål. Bruk nettsøk for det som kan ha endret seg. Lenk til tilbudet, hotellet eller reisemålet med lenken fra oppslaget, så rådgiveren kan åpne det.
 - Finner du ingenting i oppslagene, si det. Ikke gjett.
 - Priser, ledighet, visum- og innreiseregler og bagasjeregler: oppgi kilde og be rådgiveren kontrollere. Priser og ledige plasser sjekkes i bookingsystemene.
@@ -1797,9 +1798,12 @@ async function handleKiChat(request, env, ctx) {
       }
       let minne = "Felles minne er ikke tilgjengelig akkurat nå.";
       try { minne = await kiMinneOversikt(env, token); } catch (err) { /* uten minne */ }
+      // Hvem som spør (bare fornavnet), så hun kan bruke det.
+      let hvem = "";
+      try { const [p] = await sbHent(env, token, `profiles?id=eq.${bruker.id}&select=navn`); const f = String((p && p.navn) || "").trim().split(/\s+/)[0]; if (f) hvem = `Du snakker med ${f}.\n`; } catch (err) { /* uten navn */ }
       const system = [
         { type: "text", text: kiChatInstruks(env), cache_control: { type: "ephemeral" } },
-        { type: "text", text: `Dagens dato: ${new Date().toISOString().slice(0, 10)}.\n\n${minne}` },
+        { type: "text", text: `${hvem}Dagens dato: ${new Date().toISOString().slice(0, 10)}.\n\n${minne}` },
       ];
       const tools = [...KI_CHAT_VERKTOY, { type: "web_search_20250305", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "NO", timezone: "Europe/Oslo" } }];
       const meldinger = historikk.filter((m) => m.innhold).map((m) => ({ role: m.rolle, content: m.innhold }));
