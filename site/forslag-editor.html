@@ -567,7 +567,7 @@
   /* Knappen står til høyre for kortets overskrift (29.12.2026). */
   .ki-tittel-rad{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   .ki-tittel-rad .card-title{ margin-bottom:0; }
-  .ki-tittel-rad{ margin-bottom:16px; }
+  .ki-tittel-rad{ margin-bottom:16px; min-height:28px; }   /* lik høyde med og uten knapp (Utreise/Retur) */
   .ki-tekst-rad{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .ki-tekst-rad:empty{ display:none; }
   .ki-tekst-knapp{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--hairline); color:var(--ink-primary, var(--ink-secondary)); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
@@ -1170,14 +1170,15 @@
       </div>
       <div class="grunninfo-col-fly">
         <div class="card">
-          <div class="card-title">Utreise</div>
+          <!-- 30.12.2026 (OK): «Lim inn reiserute» bytter tilbake fra manuell redigering. -->
+          <div class="ki-tittel-rad"><div class="card-title">Utreise</div><button type="button" class="small-btn" id="btnFlyLimInn" style="display:none;">Lim inn reiserute</button></div>
           <div class="item-list" id="utreiseList"></div>
           <button class="add-item-btn" id="addUtreiseBtn">+ Legg til flight</button>
         </div>
       </div>
       <div class="grunninfo-col-fly">
         <div class="card">
-          <div class="card-title">Retur</div>
+          <div class="ki-tittel-rad"><div class="card-title">Retur</div></div>
           <div class="item-list" id="returList"></div>
           <button class="add-item-btn" id="addReturBtn">+ Legg til flight</button>
         </div>
@@ -2583,9 +2584,12 @@ function renderFlySammendrag(){
 function visFlyKolonner(){
   const uten = reisetype() === "uten_fly";
   const ki = !!FIRMA.moduler.ki;
-  el("flyKiKolonne").style.display = (ki && !uten) ? "" : "none";
+  // 30.12.2026: innlimingsboksen og Utreise/Retur-kortene byttes - aldri
+  // begge samtidig (da ble raden for bred og feltene i Reiseinfo havnet
+  // oppå flyboksen). «Rediger manuelt» / «Lim inn reiserute» bytter.
+  el("flyKiKolonne").style.display = (ki && !uten && !flyManuell) ? "" : "none";
   document.querySelectorAll(".grunninfo-col-fly").forEach(k=> k.style.display = (uten || (ki && !flyManuell)) ? "none" : "");
-  el("btnFlyManuell").textContent = flyManuell ? "Skjul manuell redigering" : "Rediger manuelt";
+  el("btnFlyLimInn").style.display = (ki && flyManuell) ? "" : "none";
 }
 if(FIRMA.moduler.ki){
   const ta = el("flyKiTekst");
@@ -2610,7 +2614,8 @@ if(FIRMA.moduler.ki){
     collectFieldsFromForm(); renderTransport(); syncOgRenderInkludert(); renderProgram(); markerSkittenEtterOpplasting(); oppdaterPdfVarsler();
     el("btnFlyAngre").style.display = "none"; el("flyKiStatus").textContent = "Flightene er satt tilbake.";
   });
-  el("btnFlyManuell").addEventListener("click", ()=>{ flyManuell = !flyManuell; visFlyKolonner(); });
+  el("btnFlyManuell").addEventListener("click", ()=>{ flyManuell = true; visFlyKolonner(); });
+  el("btnFlyLimInn").addEventListener("click", ()=>{ flyManuell = false; visFlyKolonner(); });
   // Endringer i de manuelle kortene vises med en gang i sammendraget.
   document.querySelectorAll(".grunninfo-col-fly").forEach(k=> k.addEventListener("change", ()=> setTimeout(renderFlySammendrag, 0)));
 }
