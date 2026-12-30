@@ -205,7 +205,8 @@
   .hotell-blokk .badge-rad{ margin-top:12px; }
   .hotell-blokk .badge-rad + .hotell-mosaikk{ margin-top:28px; }
   .hotell-blokk .badge-rad + .program-bilder{ margin-top:24px; }
-  .badge{ display:inline-block; font-size:11.5px; font-weight:600; color:var(--accent-dark); background:var(--tint); border:1px solid var(--hairline); border-radius:20px; padding:4px 11px; }
+  /* 30.12.2026: --badge-bg/-kant/-tekst er valgfrie i FIRMA.pdf.farger (OK: lys gul). */
+  .badge{ display:inline-block; font-size:11.5px; font-weight:600; color:var(--badge-tekst, var(--accent-dark)); background:var(--badge-bg, var(--tint)); border:1px solid var(--badge-kant, var(--hairline)); border-radius:20px; padding:4px 11px; }
 
   /* 12.11.2026: hotellbildene bruker samme modul som programbildene
      (.program-bilder): 2-5 bilder i én rad som deler bredden likt, 132 px
@@ -246,8 +247,10 @@
   }
   .program-dag .dag-nr{
     font-size:11px; font-weight:750; letter-spacing:0.06em; text-transform:uppercase;
-    color:var(--accent-dark); white-space:nowrap;
+    color:var(--badge-tekst, var(--accent-dark)); white-space:nowrap;
   }
+  /* 30.12.2026: dagnummeret som en liten gul etikett der firmaet har badgefarger (OK). */
+  .program-dag .dag-nr{ background:var(--dag-bg, transparent); border:1px solid var(--dag-kant, transparent); border-radius:20px; padding:var(--dag-pad, 0); }
   .program-dag .dag-dato{ font-size:11.5px; color:var(--ink-muted); }
   .program-dag .dag-tittel{
     font-family:var(--font-serif); font-size:18px; font-weight:600; color:var(--ink);
@@ -308,9 +311,12 @@
   .reise-grid{ align-items:center; }
   .reisekort{ width:100%; box-sizing:border-box; }
   .reisekort-topp{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  /* 30.12.2026: --ikon-bg/-kant/-farge er valgfrie i FIRMA.pdf.farger (OK: lys gul
+     med gul kant, som hotellegenskapene). */
   .fly-ikon-sirkel{
-    width:26px; height:26px; border-radius:50%; border:1px solid var(--accent);
-    display:flex; align-items:center; justify-content:center; flex:none; color:var(--accent);
+    width:26px; height:26px; border-radius:50%; border:1px solid var(--ikon-kant, var(--accent));
+    background:var(--ikon-bg, transparent);
+    display:flex; align-items:center; justify-content:center; flex:none; color:var(--ikon-farge, var(--accent));
   }
   .fly-ikon-sirkel svg{ width:13px; height:13px; display:block; }
   .reisekort .label{ font-size:10.5px; font-weight:750; letter-spacing:0.1em; text-transform:uppercase; color:var(--accent-dark); }
@@ -444,7 +450,7 @@
   /* Dette får dere / Ikke inkludert (side 3) */
   .dfd-grid{ display:grid; grid-template-columns:1fr 1fr; gap:5px 24px; margin:0; padding:0; list-style:none; }
   .dfd-grid li{ font-size:14px; color:var(--ink); padding:3px 0 3px 22px; position:relative; line-height:1.4; }
-  .dfd-grid li:before{ content:"✓"; position:absolute; left:0; color:#2a8f52; font-weight:700; }
+  .dfd-grid li:before{ content:"✓"; position:absolute; left:0; color:var(--hake-farge, #2a8f52); font-weight:700; }
   /* De automatiske fly- og hotellinjene holder alltid av to linjer
      (07.09.2026), så «Turen inkluderer» får samme høyde uansett hvor kort
      hotellnavnet er - editoren budsjetterer dem som to linjer allerede. */
@@ -1380,7 +1386,9 @@ async function main(){
       return { fra: { kode: a.kode, navn: a.sted }, til: { kode: b.kode, navn: b.sted }, retur: t.kategori === "retur" };
     });
     try{
-      const svg = window.flyKartSvg(strekninger, { bredde: 666, hoyde: hoyde || 300 });
+      // 30.12.2026: havfargen kan settes per firma (--kart-hav i FIRMA.pdf.farger).
+      const hav = getComputedStyle(document.documentElement).getPropertyValue("--kart-hav").trim();
+      const svg = window.flyKartSvg(strekninger, { bredde: 666, hoyde: hoyde || 300, farger: hav ? { hav } : {} });
       return svg ? `<div class="flykart"><div class="flykart-topp"><span class="fly-ikon-sirkel">${IKON_FLY}</span><div class="label">Flyrute</div></div>${svg}</div>` : "";
     } catch(err){ console.error("Rutekart:", err); return ""; }
   }
