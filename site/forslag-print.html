@@ -948,12 +948,15 @@ async function hentData(){
            hoydepunktBank, hoydepunktBildeBank, reisemaalLand, prisAntallMal, erTilbud: params.get("type") === "tilbud" };
 }
 
-// Linjen under prisen: malen fra Standardtekster («pris_antall_tekst») med
-// {antall} byttet ut. Tom mal eller tomt antall = ingen linje.
-function prisAntallLinje(antall, mal){
-  if(!antall) return null;
-  const m = mal == null ? "Basert på min. {antall} betalende deltakere" : String(mal);
-  return m.trim() ? esc(m.replaceAll("{antall}", String(antall))) : null;
+// Linjen under prisen: tilbudets egen tekst (forslag.pris_antall_tekst,
+// 30.12.2026) hvis rådgiveren har skrevet en, ellers malen fra
+// Standardtekster («pris_antall_tekst»). {antall} byttes ut med antall
+// personer; en tekst med {antall} uten antall gir ingen linje.
+function prisAntallLinje(antall, mal, egen){
+  const m = (egen && String(egen).trim()) ? String(egen).trim()
+    : mal == null ? "Basert på min. {antall} betalende deltakere" : String(mal);
+  if(!m.trim() || (m.includes("{antall}") && !antall)) return null;
+  return esc(m.replaceAll("{antall}", String(antall ?? "")));
 }
 
 async function main(){
@@ -1580,7 +1583,7 @@ async function main(){
         </div>
         <div class="pris-detalj">
           ${[
-            prisAntallLinje(f.pris_antall_personer, data.prisAntallMal),
+            prisAntallLinje(f.pris_antall_personer, data.prisAntallMal, f.pris_antall_tekst),
             f.enkeltromstillegg ? `Enkeltromstillegg kr ${formatKr(f.enkeltromstillegg)},-` : null,
             f.kursgrunnlag || null,
           ].filter(Boolean).join("<br>")}

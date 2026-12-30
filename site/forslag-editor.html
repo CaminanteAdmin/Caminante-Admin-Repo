@@ -369,6 +369,7 @@
      bruk. v8: alle tre er halvert i bredde (var 254px via 1fr-kolonnen -
      unødvendig bredt for et tall på noen få siffer). */
   #pr-per-person, #pr-antall, #pr-enkeltrom{ width:127px; }
+  .pr-hint{ font-weight:400; color:var(--ink-muted); }
 
   /* v: Grunninfo, Hotellopphold og Pris komprimert til to felt-par per rad
      (label/input x2) i stedet for ett felt per rad - de fleste feltene her
@@ -1243,6 +1244,7 @@
             </select>
             <label for="pr-fra-pris">Fra-pris</label>
             <label class="pr-fra-pris-check"><input type="checkbox" id="pr-fra-pris"> Legg til «fra-pris»</label>
+            <label for="pr-antall-tekst" class="span-full">Prisen er basert på <span class="pr-hint">(tomt felt = standardteksten)</span></label><input type="text" id="pr-antall-tekst" class="span-full" maxlength="120">
             <label for="pr-forklaring" class="span-full">Kommentar angående priser</label><textarea id="pr-forklaring" class="span-full"></textarea>
             <label for="pr-intern" class="span-full">Intern kommentar</label><textarea id="pr-intern" class="span-full" placeholder="Kun til internt bruk"></textarea>
           </div>
@@ -3384,10 +3386,32 @@ function programDagBank(){
 
 /* ---------- Rendering: Pris ---------- */
 
+// «Prisen er basert på», teksten ved siden av prisen (30.12.2026): tomt felt = standardteksten
+// «pris_antall_tekst» fra Standardtekster, med {antall} byttet ut. Feltet
+// viser den som plassholder, så rådgiveren ser hva som kommer i PDF-en og
+// kan skrive sin egen tekst for akkurat dette tilbudet.
+let prisAntallStandard = "Basert på min. {antall} betalende deltakere";
+async function hentPrisAntallStandard(){
+  try{
+    const { data } = await window.sb.from("standardtekster").select("tekst").eq("nokkel", "pris_antall_tekst").maybeSingle();
+    if(data) prisAntallStandard = data.tekst || "";
+  } catch(e){ /* beholder reserven */ }
+  oppdaterPrisAntallHint();
+}
+function oppdaterPrisAntallHint(){
+  const felt = el("pr-antall-tekst"); if(!felt) return;
+  const antall = el("pr-antall").value.trim();
+  felt.placeholder = !prisAntallStandard.trim() ? "Ingen linje (standard)"
+    : antall ? prisAntallStandard.replaceAll("{antall}", antall)
+    : prisAntallStandard + " – fyll inn antall personer";
+}
+
 function renderPris(){
   const f = state.forslag;
   el("pr-per-person").value = f.pris_per_person ?? "";
   el("pr-antall").value = f.pris_antall_personer ?? "";
+  el("pr-antall-tekst").value = f.pris_antall_tekst || "";
+  oppdaterPrisAntallHint();
   el("pr-enkeltrom").value = f.enkeltromstillegg ?? "";
   el("pr-romtype").value = f.pris_romtype || "";
   el("pr-fra-pris").checked = !!f.er_fra_pris;
@@ -5464,6 +5488,7 @@ function collectForslagFields(){
     kalkyle_sist_endret_ved_kobling: f.kalkyle_sist_endret_ved_kobling || null,
     pris_per_person: f.pris_per_person ?? null,
     pris_antall_personer: f.pris_antall_personer ?? null,
+    pris_antall_tekst: (f.pris_antall_tekst || "").trim() || null,
     enkeltromstillegg: f.enkeltromstillegg ?? null,
     pris_romtype: f.pris_romtype || null,
     prisgrunnlag_forklaring: f.prisgrunnlag_forklaring || null,
@@ -5530,6 +5555,7 @@ function collectFieldsFromForm(){
 
   f.pris_per_person = numOrNull(el("pr-per-person").value);
   f.pris_antall_personer = numOrNull(el("pr-antall").value);
+  f.pris_antall_tekst = el("pr-antall-tekst").value;
   f.enkeltromstillegg = numOrNull(el("pr-enkeltrom").value);
   f.pris_romtype = el("pr-romtype").value || null;
   f.er_fra_pris = el("pr-fra-pris").checked;
@@ -5924,6 +5950,8 @@ el("gKundeSkoleClear").addEventListener("click", ()=>{
   await loadReferenceData();
   const ok = await loadForslag(forslagId);
   document.getElementById("loadMsg").style.display = "none";
+  el("pr-antall").addEventListener("input", oppdaterPrisAntallHint);
+  hentPrisAntallStandard();
   if(!ok){
     document.getElementById("loadMsg").style.display = "block";
     document.getElementById("loadMsg").textContent = `Fant ikke ${FIRMA.tekst.tilbudet}, eller det ble slettet.`;
