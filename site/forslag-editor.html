@@ -1599,7 +1599,6 @@ function goToTab(tabName){
   panel.classList.add("active");
   oppdaterTabNavPiler();
   if(tabName === "program" && typeof renderProgram === "function") renderProgram();
-  if(tabName === "bilder" && typeof kiBilderAutomatisk === "function") kiBilderAutomatisk();
 }
 
 function oppdaterTabNavPiler(){
@@ -5384,10 +5383,10 @@ const HOTELL_BILDER_MAKS = (window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotel
    uten bilder, forsidebilde, avslutningsbilde og Om reisen-galleriet (hvis
    det er tomt). Høydepunkter uten bilde får sitt faste bilde fra reisemålet
    (standard_bilde_id), ikke et valg fra Claude. Grunnlaget er bankbildenes beskrivelser
-   (alt_tekst). Kjøres automatisk første gang Bilder-fanen åpnes på et
-   tilbud der ingen bildeplasser er fylt, ellers med knappen. «Angre»
+   (alt_tekst). Kjøres bare med knappen (fra 30.12.2026 ikke lenger
+   automatisk når Bilder-fanen åpnes). «Angre»
    setter bildene tilbake slik de var. */
-let kiBilderForrige = null, kiBilderAutoKjort = false, kiBilderPagar = false;
+let kiBilderForrige = null, kiBilderPagar = false;
 function kiBilderGalleriAntall(){
   // 30.12.2026: 6 bilder som standard. Er Om reisen-teksten for lang til at
   // 6 får plass på side 2, blir det 4 eller 2 (målt som i PDF-varslene).
@@ -5493,14 +5492,6 @@ function angreKiBilder(){
   markerSkittenEtterOpplasting();
   el("btnKiBilderAngre").style.display = "none";
   el("kiBilderStatus").className = "ki-tekst-status"; el("kiBilderStatus").textContent = "Bildene er satt tilbake.";
-}
-// Første gang Bilder-fanen åpnes: fyll automatisk hvis INGEN plass er fylt.
-function kiBilderAutomatisk(){
-  if(!FIRMA.moduler.ki || kiBilderAutoKjort) return;
-  kiBilderAutoKjort = true;
-  if(!state.forslag.reisemaal_id || reisetype() === "kun_fly") return;
-  const harBilder = state.bilder.some(b=> b.fields.kategori==="Destinasjon" || b.fields.kategori==="Program");
-  if(!harBilder) fyllBilderMedClaude();
 }
 if(FIRMA.moduler.ki){
   el("kiBildeKort").style.display = "";
