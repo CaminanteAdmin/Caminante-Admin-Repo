@@ -1167,7 +1167,7 @@
       <div class="grunninfo-col-flyki" id="flyKiKolonne" style="display:none;">
         <div class="card">
           <div class="ki-tittel-rad"><div class="card-title">Flyinformasjon</div><button type="button" class="small-btn" id="btnFlyManuell">Rediger manuelt</button></div>
-          <textarea class="fr-tekst" id="flyKiTekst" placeholder="Lim inn reiserute eller et skjermbilde (Cmd+V). Du kan også slippe eller laste opp bilder eller PDF-er, gjerne flere samtidig (f.eks. utreise og retur). Claude fyller ut flightene med en gang."></textarea>
+          <textarea class="fr-tekst" id="flyKiTekst" data-f placeholder="Lim inn reiserute eller et skjermbilde (Cmd+V). Du kan også slippe eller laste opp bilder eller PDF-er, gjerne flere samtidig (f.eks. utreise og retur). {{kiNavn}} fyller ut flightene med en gang."></textarea>
           <div class="fr-linje"><label class="small-btn fr-fil-knapp">Last opp filer<input type="file" id="flyKiFil" accept="image/*,application/pdf" multiple hidden></label><span class="fr-status" id="flyKiStatus"></span><button type="button" class="small-btn" id="btnFlyAngre" style="display:none;">Angre</button><span class="fr-valg" id="flyValg" style="display:none;"><button type="button" class="small-btn" id="btnFlyLeggTil">Legg til</button><button type="button" class="small-btn" id="btnFlyErstatt">Erstatt</button></span></div>
           <div id="flySammendrag"></div>
         </div>
@@ -1411,8 +1411,8 @@
     <!-- 30.12.2026 (OK, FIRMA.moduler.ki): Claude fyller de tomme bildeplassene
          fra reisemålets bildebank ut fra bildenes beskrivelser. -->
     <div class="card" id="kiBildeKort" style="display:none;">
-      <div class="ki-tittel-rad"><div class="card-title">Bildeplassering</div><button type="button" class="ki-tekst-knapp" id="btnKiBilder">✦ La Claude velge bilder</button><button type="button" class="small-btn" id="btnKiBilderAngre" style="display:none;">Angre</button><span class="ki-tekst-status" id="kiBilderStatus"></span></div>
-      <div class="field-hint">Claude velger bilder fra reisemålets bildebank til programdager, forsidebilde, avslutningsbilde og Om reisen som er tomme. Høydepunktene får bildet som er valgt for dem under Reisemål. Bilder du har valgt selv blir stående. Du kan bytte hvert bilde etterpå.</div>
+      <div class="ki-tittel-rad"><div class="card-title">Bildeplassering</div><button type="button" class="ki-tekst-knapp" id="btnKiBilder" data-f>✦ La {{kiNavn}} velge bilder</button><button type="button" class="small-btn" id="btnKiBilderAngre" style="display:none;">Angre</button><span class="ki-tekst-status" id="kiBilderStatus"></span></div>
+      <div class="field-hint" data-f>{{kiNavn}} velger bilder fra reisemålets bildebank til programdager, forsidebilde, avslutningsbilde og Om reisen som er tomme. Høydepunktene får bildet som er valgt for dem under Reisemål. Bilder du har valgt selv blir stående. Du kan bytte hvert bilde etterpå.</div>
     </div>
     <div class="card">
       <div class="card-title">Hovedbilde, avslutningsbilde og høydepunkter</div>
@@ -2577,14 +2577,14 @@ async function lesFlyrute(tekst, bilder){
     f.avreisested ? `Avreiseflyplass: ${f.avreisested}` : "",
     destinasjonFlyplass() ? `Reisemålets flyplass: ${destinasjonFlyplass()}` : "",
   ].filter(Boolean).join("\n");
-  status.className = "fr-status"; status.textContent = bilder.length > 1 ? `Claude leser ${bilder.length} filer …` : bilder.length ? (bilder[0].type === "application/pdf" ? "Claude leser PDF-en …" : "Claude leser bildet …") : "Claude leser ruten …";
+  status.className = "fr-status"; status.textContent = bilder.length > 1 ? `${FIRMA.tekst.kiNavn} leser ${bilder.length} filer …` : bilder.length ? (bilder[0].type === "application/pdf" ? `${FIRMA.tekst.kiNavn} leser PDF-en …` : `${FIRMA.tekst.kiNavn} leser bildet …`) : `${FIRMA.tekst.kiNavn} leser ruten …`;
   el("btnFlyAngre").style.display = "none";
   el("flyValg").style.display = "none"; flyVenter = null;
   ta.disabled = true;
   try{
     const d = await hbApi("/api/ki/flyrute", { tekst, bilder, grunnlag });
     const seg = d.segmenter || [];
-    if(!seg.length){ status.className = "fr-status feil"; status.textContent = "Claude fant ingen flystrekninger." + (d.merknad ? " " + d.merknad : ""); return; }
+    if(!seg.length){ status.className = "fr-status feil"; status.textContent = `${FIRMA.tekst.kiNavn} fant ingen flystrekninger.` + (d.merknad ? " " + d.merknad : ""); return; }
     ta.value = "";
     const fl = n=> `${n} flight${n === 1 ? "" : "er"}`;
     const merknad = d.merknad ? " " + d.merknad : "";
@@ -2593,7 +2593,7 @@ async function lesFlyrute(tekst, bilder){
     const fraFor = flyMedInnhold().length;
     if(fraFor){
       flyVenter = seg;
-      status.textContent = `Claude fant ${fl(seg.length)}. Det ligger ${fl(fraFor)} inne fra før.` + merknad;
+      status.textContent = `${FIRMA.tekst.kiNavn} fant ${fl(seg.length)}. Det ligger ${fl(fraFor)} inne fra før.` + merknad;
       el("flyValg").style.display = "";
       return;
     }
@@ -2865,7 +2865,7 @@ function renderHotell(){
            avstand til feltradene over. -->
       <div class="egenskaper-wrap h-egenskaper-wrap" style="margin-top:20px; margin-bottom:14px;"></div>
       <div class="field-grid">
-        <label class="span-full">Hotellbeskrivelse${item.kiUtkast ? ' <span class="ki-merke">Skrevet av Claude – les gjennom</span>' : ""}</label><textarea class="h-beskrivelse span-full">${escapeHtml(f.beskrivelse)}</textarea>
+        <label class="span-full">Hotellbeskrivelse${item.kiUtkast ? ` <span class="ki-merke">Skrevet av ${FIRMA.tekst.kiNavn} – les gjennom</span>` : ""}</label><textarea class="h-beskrivelse span-full">${escapeHtml(f.beskrivelse)}</textarea>
         <div class="ordteller h-beskrivelse-teller span-full" style="margin-top:-6px;"></div>
         <label class="span-full">Intern kommentar</label><textarea class="h-prisinfo span-full">${escapeHtml(f.prisinfo)}</textarea>
       </div>
@@ -3998,17 +3998,17 @@ function renderKiTekstRader(){
   document.querySelectorAll(".ki-tekst-rad").forEach(rad=>{
     if(!FIRMA.moduler.ki){ rad.innerHTML = ""; return; }
     const felt = rad.dataset.kiFelt;
-    rad.innerHTML = `<button type="button" class="ki-tekst-knapp">✦ Lag ny tekst med Claude</button>`
-      + (kiUtkastFelt.has(felt) ? '<span class="ki-merke">Skrevet av Claude – les gjennom</span>' : "")
+    rad.innerHTML = `<button type="button" class="ki-tekst-knapp">✦ La ${FIRMA.tekst.kiNavn} skrive teksten</button>`
+      + (kiUtkastFelt.has(felt) ? `<span class="ki-merke">Skrevet av ${FIRMA.tekst.kiNavn} – les gjennom</span>` : "")
       + '<span class="ki-tekst-status"></span>';
     rad.querySelector(".ki-tekst-knapp").addEventListener("click", ()=> lagKiTekst(felt, rad));
   });
 }
 async function lagKiTekst(felt, rad){
   const k = KI_FELT[felt], ta = el(k.ta);
-  if(ta.value.trim() && !kiUtkastFelt.has(felt) && !confirm(`Erstatte ${k.navn} med en ny tekst fra Claude?`)) return;
+  if(ta.value.trim() && !kiUtkastFelt.has(felt) && !confirm(`Erstatte ${k.navn} med en ny tekst fra ${FIRMA.tekst.kiNavn}?`)) return;
   const knapp = rad.querySelector(".ki-tekst-knapp"), status = rad.querySelector(".ki-tekst-status");
-  knapp.disabled = true; status.className = "ki-tekst-status"; status.textContent = "Claude skriver …";
+  knapp.disabled = true; status.className = "ki-tekst-status"; status.textContent = `${FIRMA.tekst.kiNavn} skriver …`;
   try{
     const maks = k.maks();
     const d = await hbApi("/api/ki/tilbudstekst", { felt, maks, grunnlag: kiTilbudGrunnlag(felt) });
@@ -5407,7 +5407,7 @@ async function fyllBilderMedClaude(){
   const kandidater = bank.filter(b=> !brukt.has(b.id) && (b.alt_tekst||"").trim());
   if(kandidater.length < 2){ sett("Reisemålets bildebank har for få ledige bilder med beskrivelse.", true); return; }
   const rm = reisemaalOversikt.find(r=> r.id === rid);
-  kiBilderPagar = true; knapp.disabled = true; sett("Claude velger bilder …");
+  kiBilderPagar = true; knapp.disabled = true; sett(`${FIRMA.tekst.kiNavn} velger bilder …`);
   try{
     const d = await hbApi("/api/ki/bildeplassering", {
       reisemaal: rm ? rm.navn : "", tittel: state.forslag.destinasjon || "",
@@ -5446,7 +5446,7 @@ async function fyllBilderMedClaude(){
     if(typeof renderProgram === "function") renderProgram();
     if(typeof renderHoydepunkter === "function") renderHoydepunkter();
     markerSkittenEtterOpplasting();
-    sett(n ? `Claude la inn ${n} bilde${n===1?"":"r"} - se gjennom og bytt det som ikke passer.` : "Claude fant ingen bilder som passet.");
+    sett(n ? `${FIRMA.tekst.kiNavn} la inn ${n} bilde${n===1?"":"r"} - se gjennom og bytt det som ikke passer.` : `${FIRMA.tekst.kiNavn} fant ingen bilder som passet.`);
     if(n){ kiBilderForrige = forrige; el("btnKiBilderAngre").style.display = ""; }
   } catch(err){
     sett(err.message || "Noe gikk galt.", true);

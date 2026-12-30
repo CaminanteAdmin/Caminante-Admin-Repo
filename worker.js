@@ -962,7 +962,9 @@ const KI_MODELL = "claude-fable-5-2";   // Fable 5.2 fra 29.12.2026 (testet mot 
 // Selve tekstene er korte, så det er bare taket som er høyt, ikke kostnaden.
 const KI_MAKS_TOKENS = 8000;
 // Feilmelding når svaret ikke har noen tekst (viser hvorfor, f.eks. max_tokens).
-const kiTomtSvar = (d) => `Claude ga ikke noe svar${d && d.stop_reason ? ` (${d.stop_reason})` : ""}.`;
+// Navnet på KI-hjelpen i meldingene til brukeren (KI_NAVN i wrangler.jsonc).
+const kiNavn = (env) => env.KI_NAVN || "Claude";
+const kiTomtSvar = (d, env) => `${kiNavn(env)} ga ikke noe svar${d && d.stop_reason ? ` (${d.stop_reason})` : ""}.`;
 const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er voksne grupper: skoler, firma, lag og foreninger.
 
 Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
@@ -1046,7 +1048,7 @@ async function handleKiHotellbeskrivelse(request, env) {
   if (!res.ok) return jsonSvar({ error: `KI-tjenesten svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
-  if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
   return jsonSvar({ tekst });
 }
 
@@ -1182,7 +1184,7 @@ Vi kan organisere utflukter rundt på øya, for eksempel en dagstur til hovedsta
 async function handleKiTilbudstekst(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
-  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: `${kiNavn(env)} er ikke koblet til.` }, 404);
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const felt = body.felt === "om_reisen" ? "om_reisen" : body.felt === "ingress" ? "ingress" : null;
@@ -1206,12 +1208,12 @@ async function handleKiTilbudstekst(request, env) {
         headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system, messages: meldinger }),
       });
-    } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
-    if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
-    if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+    } catch (err) { return jsonSvar({ error: `Fikk ikke kontakt med ${kiNavn(env)}.` }, 502); }
+    if (res.status === 401) return jsonSvar({ error: `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` }, 502);
+    if (!res.ok) return jsonSvar({ error: `${kiNavn(env)} svarte med feil ${res.status}.` }, 502);
     const d = await res.json();
     const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim().replace(/^["«»]+|["«»]+$/g, "");
-    if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+    if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
     if (tekst.length <= tak || forsok === 1) return jsonSvar({ tekst });
     meldinger.push({ role: "assistant", content: tekst },
       { role: "user", content: `Teksten ble ${tekst.length} tegn, men grensen er ${tak}. Skriv den på nytt med mellom ${mal} og ${tak} tegn. Svar bare med teksten.` });
@@ -1240,7 +1242,7 @@ Regler:
 async function handleKiFlyrute(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
-  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: `${kiNavn(env)} er ikke koblet til.` }, 404);
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const tekst = String(body.tekst || "").slice(0, 20000);
@@ -1262,15 +1264,15 @@ async function handleKiFlyrute(request, env) {
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_FLYRUTE, messages: [{ role: "user", content: innhold }] }),
     });
-  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
-  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
-  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  } catch (err) { return jsonSvar({ error: `Fikk ikke kontakt med ${kiNavn(env)}.` }, 502); }
+  if (res.status === 401) return jsonSvar({ error: `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` }, 502);
+  if (!res.ok) return jsonSvar({ error: `${kiNavn(env)} svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
-  if (!svar) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  if (!svar) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
   let data;
   try { data = JSON.parse(svar.slice(svar.indexOf("{"), svar.lastIndexOf("}") + 1)); } catch (err) { data = null; }
-  if (!data || !Array.isArray(data.segmenter)) return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
+  if (!data || !Array.isArray(data.segmenter)) return jsonSvar({ error: `${kiNavn(env)} ga et svar som ikke kunne leses. Prøv igjen.` }, 502);
   const kode = (v) => (/^[A-Z]{3}$/.test(String(v || "").toUpperCase()) ? String(v).toUpperCase() : null);
   const tid = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || "")) ? String(v) : null);
   const BAG = ["Innsjekket bagasje", "Håndbagasje", "Liten veske under sete", "Uten bagasje"];
@@ -1300,7 +1302,7 @@ const KI_HOYDEPUNKT = `Du lager høydepunkter for et reisemål til gruppetilbud 
 async function handleKiHoydepunkter(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
-  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: `${kiNavn(env)} er ikke koblet til.` }, 404);
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const kort = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -1320,19 +1322,19 @@ async function handleKiHoydepunkter(request, env) {
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_HOYDEPUNKT, messages: [{ role: "user", content: melding }] }),
     });
-  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
-  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
-  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  } catch (err) { return jsonSvar({ error: `Fikk ikke kontakt med ${kiNavn(env)}.` }, 502); }
+  if (res.status === 401) return jsonSvar({ error: `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` }, 502);
+  if (!res.ok) return jsonSvar({ error: `${kiNavn(env)} svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
   if (modus === "tekst") {
     const tekst = svar.replace(/^["«»]+|["«»]+$/g, "").replace(/\s+/g, " ").trim();
-    if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+    if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
     return jsonSvar({ korttekst: tekst.length > 120 ? tekst.slice(0, 120).replace(/\s+\S*$/, "") : tekst });
   }
   let liste;
   try { liste = JSON.parse(svar.slice(svar.indexOf("["), svar.lastIndexOf("]") + 1)); } catch (err) { liste = null; }
-  if (!Array.isArray(liste)) return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
+  if (!Array.isArray(liste)) return jsonSvar({ error: `${kiNavn(env)} ga et svar som ikke kunne leses. Prøv igjen.` }, 502);
   const sett = new Set(finnes.map((v) => v.toLowerCase()));
   const forslag = liste.map((h) => ({ navn: kort(h && h.navn, 20), korttekst: kort(h && h.korttekst, 120) }))
     .filter((h) => h.navn && h.korttekst && !sett.has(h.navn.toLowerCase()));
@@ -1388,7 +1390,7 @@ const KI_BILDEBESKRIVELSE = `Du beskriver bilder i en bildebank for et reisebyr�
 async function handleKiBildebeskrivelse(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
-  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: `${kiNavn(env)} er ikke koblet til.` }, 404);
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const key = r2NokkelFraUrl(String(body.url || ""), env);
@@ -1414,20 +1416,20 @@ async function handleKiBildebeskrivelse(request, env) {
         { type: "text", text: `Reisemål: ${sted || "ukjent"}. Beskriv bildet.` },
       ] }] }),
     });
-  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
-  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
-  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  } catch (err) { return jsonSvar({ error: `Fikk ikke kontakt med ${kiNavn(env)}.` }, 502); }
+  if (res.status === 401) return jsonSvar({ error: `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` }, 502);
+  if (!res.ok) return jsonSvar({ error: `${kiNavn(env)} svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "")
     .replace(/^["«»]+|["«»]+$/g, "").replace(/\s+/g, " ").replace(/\.$/, "").trim().slice(0, 140);
-  if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
   return jsonSvar({ tekst });
 }
 
 async function handleKiBildeplassering(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
-  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: `${kiNavn(env)} er ikke koblet til.` }, 404);
   let body;
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const kort = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -1465,15 +1467,15 @@ async function handleKiBildeplassering(request, env) {
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_BILDEPLASSERING, messages: [{ role: "user", content: linjer }] }),
     });
-  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
-  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
-  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  } catch (err) { return jsonSvar({ error: `Fikk ikke kontakt med ${kiNavn(env)}.` }, 502); }
+  if (res.status === 401) return jsonSvar({ error: `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` }, 502);
+  if (!res.ok) return jsonSvar({ error: `${kiNavn(env)} svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
-  if (!svar) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  if (!svar) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
   let j;
   try { j = JSON.parse(svar.slice(svar.indexOf("{"), svar.lastIndexOf("}") + 1)); } catch (err) { j = null; }
-  if (!j || typeof j !== "object") return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
+  if (!j || typeof j !== "object") return jsonSvar({ error: `${kiNavn(env)} ga et svar som ikke kunne leses. Prøv igjen.` }, 502);
   // Bare kjente id-er, og hvert bilde én gang (i rekkefølgen høydepunkter,
   // dager, hoved, avslutning, galleri) - uansett hva svaret inneholder.
   const kjent = new Set(bilder.map((b) => b.id)), brukt = new Set();

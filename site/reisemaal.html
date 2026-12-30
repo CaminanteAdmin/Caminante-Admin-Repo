@@ -561,7 +561,7 @@ function renderProfile(id){
       <div id="hpListWrap"></div>
       <div class="hp-knapper">
         <button class="hp-ny-btn" id="nyttHoydepunktBtn">+ Nytt høydepunkt</button>
-        ${FIRMA.moduler.ki ? '<button class="hp-ny-btn hp-ki-btn" id="kiHoydepunktBtn">✦ Foreslå høydepunkter med Claude</button><span class="hp-ki-status" id="kiHpStatus"></span>' : ""}
+        ${FIRMA.moduler.ki ? `<button class="hp-ny-btn hp-ki-btn" id="kiHoydepunktBtn">✦ La ${FIRMA.tekst.kiNavn} foreslå høydepunkter</button><span class="hp-ki-status" id="kiHpStatus"></span>` : ""}
       </div>
       <div id="kiHpForslag"></div>
     </div>
@@ -612,7 +612,7 @@ function renderProfile(id){
     knapp.disabled = true; status.className = "hp-ki-status";
     let ok = 0, feil = 0, sisteFeil = "";
     for(const [i, b] of liste.entries()){
-      status.textContent = `Claude ser på bilde ${i + 1} av ${liste.length} …`;
+      status.textContent = `${FIRMA.tekst.kiNavn} ser på bilde ${i + 1} av ${liste.length} …`;
       try{ if(await kiBildetekst(r, b)) ok++; } catch(err){ feil++; sisteFeil = err.message; }
     }
     knapp.disabled = false;
@@ -681,7 +681,7 @@ async function kiBildetekst(r, b){
   const res = await fetch("/api/ki/bildebeskrivelse", { method:"POST", headers:{ ...headers, "Content-Type":"application/json" },
     body: JSON.stringify({ url: b.bilde_url, reisemaal: [r.navn, r.land].filter(Boolean).join(", ") }) });
   const data = await res.json().catch(()=> ({}));
-  if(!res.ok) throw new Error(data.error || "Noe gikk galt hos Claude.");
+  if(!res.ok) throw new Error(data.error || `Noe gikk galt hos ${FIRMA.tekst.kiNavn}.`);
   if((b.alt_tekst || "").trim()) return false;   // skrevet inn imens
   const { error } = await window.sb.from("reisemaal_bilder").update({ alt_tekst: data.tekst }).eq("id", b.id);
   if(error) throw new Error("Kunne ikke lagre bildetekst: " + error.message);
@@ -804,7 +804,7 @@ function renderHoydepunkter(r){
       </div>
       <textarea class="hp-korttekst" maxlength="120" placeholder="Kort tekst (maks 120 tegn, ca. 15-20 ord)…">${escapeHtml(h.korttekst)}</textarea>
       <div class="hp-card-bunn">
-        ${FIRMA.moduler.ki ? '<button class="hp-ki-tekst" type="button">✦ Lag tekst med Claude</button>' : ""}
+        ${FIRMA.moduler.ki ? `<button class="hp-ki-tekst" type="button">✦ La ${FIRMA.tekst.kiNavn} skrive teksten</button>` : ""}
       </div>
       <div class="hp-bilde-rad">
         <span class="hp-bilde-vis"></span>
@@ -857,20 +857,20 @@ async function kiHoydepunktApi(body){
   const headers = await bildebankAuthHeader();
   const res = await fetch("/api/ki/hoydepunkter", { method:"POST", headers:{ ...headers, "Content-Type":"application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(()=> ({}));
-  if(!res.ok) throw new Error(data.error || "Noe gikk galt hos Claude.");
+  if(!res.ok) throw new Error(data.error || `Noe gikk galt hos ${FIRMA.tekst.kiNavn}.`);
   return data;
 }
 async function kiForeslaHoydepunkter(r, knapp){
   const status = document.getElementById("kiHpStatus"), boks = document.getElementById("kiHpForslag");
-  knapp.disabled = true; status.className = "hp-ki-status"; status.textContent = "Claude tenker …"; boks.innerHTML = "";
+  knapp.disabled = true; status.className = "hp-ki-status"; status.textContent = `${FIRMA.tekst.kiNavn} tenker …`; boks.innerHTML = "";
   try{
     const d = await kiHoydepunktApi({ modus:"forslag", navn:r.navn, by:r.by, land:r.land, eksisterende: r.hoydepunkter.map(h=> h.navn) });
     status.textContent = "";
-    if(!d.forslag || !d.forslag.length){ status.textContent = "Claude fant ingen nye forslag."; return; }
+    if(!d.forslag || !d.forslag.length){ status.textContent = `${FIRMA.tekst.kiNavn} fant ingen nye forslag.`; return; }
     // De første som trengs for å nå fire høydepunkter er krysset av.
     const trengs = Math.max(0, 4 - r.hoydepunkter.length);
     boks.innerHTML = `<div class="hp-ki-forslag">
-      <div class="hp-ki-forslag-tittel">Forslag fra Claude – kryss av for dem du vil legge i banken</div>
+      <div class="hp-ki-forslag-tittel">Forslag fra ${FIRMA.tekst.kiNavn} – kryss av for dem du vil legge i banken</div>
       ${d.forslag.map((h, i)=> `<label class="hp-ki-rad"><input type="checkbox" data-i="${i}" ${i < trengs ? "checked" : ""}><div><b>${escapeHtml(h.navn)}</b><span>${escapeHtml(h.korttekst)}</span></div></label>`).join("")}
       <div class="hp-ki-handlinger"><button class="small-btn" type="button" id="kiHpLeggTil">Legg til valgte</button><button class="hp-ny-btn" type="button" id="kiHpAvbryt">Avbryt</button></div>
     </div>`;
@@ -895,8 +895,8 @@ async function kiHoydepunktTekst(r, h, card, knapp){
   const ta = card.querySelector(".hp-korttekst");
   const navn = card.querySelector(".hp-navn").value.trim();
   if(!navn || navn === "Nytt høydepunkt"){ alert("Skriv navnet på høydepunktet først."); return; }
-  if(ta.value.trim() && !confirm(`Erstatte teksten til «${navn}» med en ny tekst fra Claude?`)) return;
-  knapp.disabled = true; const forrige = knapp.textContent; knapp.textContent = "Claude skriver …";
+  if(ta.value.trim() && !confirm(`Erstatte teksten til «${navn}» med en ny tekst fra ${FIRMA.tekst.kiNavn}?`)) return;
+  knapp.disabled = true; const forrige = knapp.textContent; knapp.textContent = `${FIRMA.tekst.kiNavn} skriver …`;
   try{
     const d = await kiHoydepunktApi({ modus:"tekst", navn:r.navn, by:r.by, land:r.land, hoydepunkt:navn });
     ta.value = d.korttekst;

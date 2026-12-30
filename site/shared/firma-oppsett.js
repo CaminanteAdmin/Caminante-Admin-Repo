@@ -18,6 +18,7 @@
   const F = window.FIRMA;
   if(!F){ console.error("shared/firma.js mangler"); return; }
   const T = F.tekst;
+  if(!T.kiNavn) T.kiNavn = "Claude";   // navnet på KI-hjelpen, kan settes i firma.js
   const bytt = (s) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in T ? T[k] : m));
   document.title = bytt(document.title);
 
