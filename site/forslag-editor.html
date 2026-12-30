@@ -3958,6 +3958,9 @@ function kiTilbudGrunnlag(felt){
     `Reisetype: ${t === "kun_fly" ? "kun fly (gruppebilletter)" : t === "uten_fly" ? "uten fly (landprogram)" : "pakkereise"}`,
     `Tittel: ${f.destinasjon || ""}`,
     rm ? `Reisemål: ${rm.navn}${rm.land ? ", " + rm.land : ""}` : "",
+    // 30.12.2026: reisemålets egen beskrivelse (Reisemål → Om reisemålet),
+    // kvalitetssikret av OK, som kilde for tekstene.
+    rm && (rm.om_reisemaalet || "").trim() ? `Om reisemålet: ${rm.om_reisemaalet.trim()}` : "",
     f.fra_dato ? `Datoer: ${f.fra_dato} til ${f.til_dato || "?"}${netter ? ` (${netter} netter)` : ""}` : "",
     f.antall_reisende ? `Antall reisende: ${f.antall_reisende}` : "",
     f.kundetype ? `Gruppetype: ${f.kundetype}` : "",

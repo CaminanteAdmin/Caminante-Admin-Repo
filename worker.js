@@ -1063,6 +1063,7 @@ Regler:
 - Objektiv og konkret tone, som en erfaren reiserådgiver. Ikke rett teksten mot gruppetypen eller yrket til de reisende (ikke «perfekt for lærere»). Gruppetypen kan bare påvirke hva du vektlegger.
 - Fakta om hotellet og reisen skal komme fra grunnlaget. Ikke finn på klokkeslett, priser, avstander eller fasiliteter som ikke står der.
 - Allment kjente severdigheter og kjennetegn ved reisemålet kan du nevne.
+- Står det «Om reisemålet» i grunnlaget, er det en beskrivelse som OK har kvalitetssikret. Bruk den som kilde for hva reisemålet er kjent for, og ikke skriv noe som går imot den. Du kan gjerne bruke setninger fra den direkte, men følg fortsatt reglene om få navn og lengde.
 - Ikke nevn priser, kontaktinformasjon, kundens navn eller at teksten er laget av KI.
 - Svar bare med selve teksten, uten overskrift, anførselstegn eller forklaring.`;
 

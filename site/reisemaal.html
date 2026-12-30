@@ -540,7 +540,7 @@ function renderProfile(id){
 
     <div class="section">
       <h3>2. Presentasjon</h3>
-      <div class="upload-hint">Standardiserte tekster som hentes inn ved «Velg fra reisemål-oversikt» i Forslag - fritt redigerbare per forslag etterpå.</div>
+      <div class="upload-hint">${FIRMA.moduler.ki ? `Kort, kvalitetssikret beskrivelse av reisemålet. ${escapeHtml(FIRMA.tekst.kiNavn)} bruker den som kilde når forsideinfo og Om reisen skrives i et tilbud. Den vises ikke i PDF-en.` : "Kort beskrivelse av reisemålet. Den vises ikke i PDF-en."}</div>
       <div class="fact-grid">
         <label>Om reisemålet</label><textarea id="f-om-reisemaalet" class="tall">${escapeHtml(r.om_reisemaalet)}</textarea>
       </div>
