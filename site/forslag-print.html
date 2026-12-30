@@ -1173,13 +1173,21 @@ async function main(){
     return "hotell-r3";
   }
   // 30.12.2026: FIRMA.moduler.hotellMosaikk = false (Caminante) gir den
-  // gamle stilen: maks 4 rektangulære bilder i én rad (.program-bilder,
-  // variant program-N), og to hoteller kan dele side.
+  // gamle stilen: rektangulære bilder i rader (.program-bilder, variant
+  // program-N), og to hoteller kan dele side når de får plass. Maks 8:
+  // 1-4 i én rad, 5-8 i to rader (5 = 2+3, 6 = 3+3, 7 = 3+4, 8 = 4+4 - de største bildene øverst).
+  // Samme regel som radHotellRader() i worker.js.
+  function radHotellRader(n){ return n <= 4 ? (n ? [n] : []) : [Math.floor(n / 2), Math.ceil(n / 2)]; }
   const HOTELL_MOSAIKK = !(window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotellMosaikk === false);
   function hotellMosaikkHtml(bilder){
     if(!HOTELL_MOSAIKK){
-      const r = bilder.slice(0, 4);
-      return r.length ? `<div class="program-bilder">${r.map(x=>`<img src="${esc(pdfBilde(x.bilde_url, "program-" + r.length))}" alt="${esc(x.alt_tekst||"")}">`).join("")}</div>` : "";
+      const b = bilder.slice(0, 8);
+      let html = "", i = 0;
+      for(const r of radHotellRader(b.length)){
+        html += `<div class="program-bilder">${b.slice(i, i + r).map(x=>`<img src="${esc(pdfBilde(x.bilde_url, "program-" + r))}" alt="${esc(x.alt_tekst||"")}">`).join("")}</div>`;
+        i += r;
+      }
+      return html;
     }
     const b = bilder.slice(0, HOTELL_BILDER_PDF_MAKS);
     if(!b.length) return "";

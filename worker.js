@@ -181,6 +181,8 @@ const PDF_VARIANTER = {
   "hotell-r2":            [987, 540],   // 329 x 180
   "hotell-r1":            [1599, 432],  // 666 x 180
 };
+// Samme regel som radHotellRader() i forslag-print.html (Caminante, HOTELL_STIL = "rad").
+function radHotellRader(n) { return n <= 4 ? (n ? [n] : []) : [Math.floor(n / 2), Math.ceil(n / 2)]; }
 // Samme regel som hotellVariant() i forslag-print.html.
 function hotellRader(k) { return k <= 3 ? (k ? [k] : []) : k === 4 ? [2, 2] : k === 5 ? [3, 2] : [3, 3]; }
 function hotellVariant(i, n) {
@@ -396,10 +398,13 @@ function pdfBildeVarianter(data, erTilbud, env) {
   });
   perHotell.forEach((liste) => {
     // 30.12.2026: HOTELL_STIL = "rad" i wrangler.jsonc (Caminante) gir den
-    // gamle stilen - maks 4 i én rad, variant program-N (som FIRMA.moduler.hotellMosaikk = false).
+    // gamle stilen - maks 8 i rader à maks 4, variant program-N (som FIRMA.moduler.hotellMosaikk = false).
     const rad = env.HOTELL_STIL === "rad";
-    const valgt = liste.slice().sort((a, b) => (a.sortering ?? 0) - (b.sortering ?? 0)).slice(0, rad ? 4 : 10);
-    valgt.forEach((b, i) => legg(rad ? `program-${valgt.length}` : hotellVariant(i, valgt.length), b.bilde_url));
+    const valgt = liste.slice().sort((a, b) => (a.sortering ?? 0) - (b.sortering ?? 0)).slice(0, rad ? 8 : 10);
+    if (rad) {
+      let i = 0;
+      for (const r of radHotellRader(valgt.length)) { valgt.slice(i, i + r).forEach((b) => legg(`program-${r}`, b.bilde_url)); i += r; }
+    } else valgt.forEach((b, i) => legg(hotellVariant(i, valgt.length), b.bilde_url));
   });
   const perDag = new Map();
   bilder.filter((b) => b.kategori === "Program").forEach((b) => {

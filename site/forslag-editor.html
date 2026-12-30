@@ -5191,8 +5191,8 @@ const REISEMAAL_GALLERI_MAKS = 6;
 // (ingen bilder er også lov). 29.12.2026: maks 4 per hotell (var 5). Ett
 // bilde, eller flere enn maks, varsles - aldri kappet.
 const HOTELL_BILDER_MIN = 2;
-// 30.12.2026: 4 der FIRMA.moduler.hotellMosaikk er av (Caminante: én rad).
-const HOTELL_BILDER_MAKS = (window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotellMosaikk === false) ? 4 : 10;   // 29.12.2026: mosaikk med 1-10 bilder (var 4)
+// 30.12.2026: 8 der FIRMA.moduler.hotellMosaikk er av (Caminante: rader à maks 4).
+const HOTELL_BILDER_MAKS = (window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotellMosaikk === false) ? 8 : 10;   // 29.12.2026: mosaikk med 1-10 bilder (var 4)
 
 function renderBilder(){
   // v22: Hovedbilde/Avslutningsbilde/hvert Høydepunkt tegnes nå som

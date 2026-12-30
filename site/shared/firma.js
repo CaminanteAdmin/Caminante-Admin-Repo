@@ -38,7 +38,7 @@ window.FIRMA = {
     "hotelbeds": false,
     "bruktAv": false,   // «Har brukt hotellet» (rådgiverne) - unødvendig med én bruker
     "hoydepunkterPaakrevd": false,   // fire høydepunkter må være valgt før PDF
-    "hotellMosaikk": false,   // false = maks 4 hotellbilder i én rad, to hoteller kan dele side (må stemme med HOTELL_STIL i wrangler.jsonc)
+    "hotellMosaikk": false,   // false = maks 8 hotellbilder i rader à maks 4, to hoteller kan dele side (må stemme med HOTELL_STIL i wrangler.jsonc)
     "ki": false,   // Claude skriver utkast til Forsideinfo og Om reisen (krever ANTHROPIC_API_KEY i workeren)
     "kalkyle": false
   },
