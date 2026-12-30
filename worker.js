@@ -1338,22 +1338,24 @@ async function handleKiHoydepunkter(request, env) {
 
 // ---------- Automatisk bildeplassering (30.12.2026, bare OK) ----------
 // Claude velger bilder fra reisemålets bildebank til de tomme plassene i et
-// gruppetilbud: forsidebilde, avslutningsbilde, Om reisen-galleriet og
-// programdagene. Grunnlaget er bildenes beskrivelser (alt_tekst i
+// gruppetilbud: høydepunkter, programdager, forsidebilde, avslutningsbilde
+// og Om reisen-galleriet. Grunnlaget er bildenes beskrivelser (alt_tekst i
 // reisemaal_bilder) og format (liggende/stående, lest fra JPEG-hodet i R2).
 // Svaret er bare bank-id-er; editoren legger dem inn, og rådgiveren kan bytte.
 const KI_BILDEPLASSERING = `Du velger bilder til et reisetilbud fra et reisebyrå. Du får en liste med bilder fra reisemålets bildebank (id, beskrivelse, format) og plassene som skal fylles.
 
-Regler:
-- Bruk bare id-er fra listen. Hvert bilde brukes høyst én gang i hele tilbudet.
-- Forsidebilde ("hoved"): reisemålets mest kjente og karakteristiske motiv, i liggende format, gjerne dagslys eller blå time. Ikke mat, ikke nærbilder, ikke personer i fokus.
-- Avslutningsbilde ("avslutning"): et stemningsbilde i liggende format, gjerne utsikt, solnedgang eller kveldslys. Ikke samme motiv som forsidebildet.
-- Om reisen ("galleri"): nøyaktig så mange bilder som bedt om. En blanding som viser byen: severdighet, gate eller plass med stemning, og gjerne ett mat- eller drikkebilde. Unngå to bilder av samme severdighet. Foretrekk liggende bilder.
-- Programdager ("dager"): 0-2 bilder per dag som passer det dagen handler om (severdighet, aktivitet, mat). En dag om pizza- eller pastakurs skal ha matkurs- eller matbilder; en dag om Vatikanet bilder fra Vatikanet eller Peterskirken. Dager uten tekst, eller med bare reise (ankomst, hjemreise, fri), får 0 eller 1 nøytralt bilde. Bruk ikke bilder som er valgt til forside, avslutning eller galleri.
-- Velg heller færre bilder enn bilder som ikke passer.
+Hvert bilde brukes høyst én gang i hele tilbudet. Fordel bildene i denne rekkefølgen, slik at de bildene som passer best til en bestemt plass, havner der:
+
+1. Høydepunkter ("hoydepunkter"): ett bilde per høydepunkt, og bare et bilde som viser nettopp det stedet eller den tingen høydepunktet heter. Finnes det ikke, utelat høydepunktet.
+2. Programdager ("dager"): 0-2 bilder per dag. Nevner dagen bestemte steder (for eksempel Spansketrappen, Trevifontenen, Peterskirken, Vatikanet), bruk bare bilder av de stedene, eller av gater og plasser hvis det er en byvandring. Er dagen en aktivitet (matkurs, vinsmaking, middag), bruk bilder av aktiviteten eller maten. Bruk aldri et bilde av en annen kjent severdighet enn dagen handler om. Finnes ikke noe som passer, eller er dagen bare reise eller et sted utenfor reisemålet (for eksempel en dagstur til en annen by), gi dagen 0 bilder.
+3. Forsidebilde ("hoved"): reisemålets mest kjente og karakteristiske motiv blant bildene som er igjen, liggende, gjerne dagslys eller blå time. Ikke mat, nærbilder eller personer i fokus.
+4. Avslutningsbilde ("avslutning"): et stemningsbilde blant de som er igjen, liggende, gjerne utsikt, solnedgang eller kveldslys, med et annet motiv enn forsidebildet.
+5. Om reisen ("galleri"): nøyaktig så mange bilder som bedt om, blant de som er igjen. En blanding: severdighet, gate eller plass med stemning, og gjerne ett mat- eller drikkebilde. Ikke to bilder av samme severdighet. Foretrekk liggende bilder.
+
+Velg heller færre bilder enn bilder som ikke passer. Bruk bare id-er fra listen.
 
 Svar bare med JSON, uten forklaring:
-{"hoved":"id","avslutning":"id","galleri":["id",...],"dager":{"dagnøkkel":["id",...]}}
+{"hoydepunkter":{"nøkkel":"id"},"dager":{"nøkkel":["id",...]},"hoved":"id","avslutning":"id","galleri":["id",...]}
 Utelat nøkler for plasser som ikke skal fylles.`;
 
 // Bredde og høyde fra JPEG-hodet (SOF-markøren), lest fra de første 64 kB i R2.
@@ -1433,6 +1435,9 @@ async function handleKiBildeplassering(request, env) {
   await Promise.all(bilder.map(async (b) => { const k = r2NokkelFraUrl(b.url, env); b.format = k && k.startsWith("destinations/") ? await jpegFormat(env, k) : null; }));
   const p = body.plasser || {};
   const galleri = Math.max(0, Math.min(6, parseInt(p.galleri, 10) || 0));
+  const hpl = (Array.isArray(p.hoydepunkter) ? p.hoydepunkter : []).slice(0, 8)
+    .map((h) => ({ n: kort(h && h.nokkel, 40), navn: kort(h && h.navn, 60), tekst: kort(h && h.tekst, 160) }))
+    .filter((h) => h.n && h.navn);
   const dager = (Array.isArray(p.dager) ? p.dager : []).slice(0, 30)
     .map((d) => ({ n: kort(d && d.nokkel, 40), dag: parseInt(d && d.dag, 10) || 0, tekst: [kort(d && d.overskrift, 120), kort(d && d.tekst, 600)].filter(Boolean).join(": ") }))
     .filter((d) => d.n);
@@ -1444,10 +1449,11 @@ async function handleKiBildeplassering(request, env) {
     ...bilder.map((b) => `- ${b.id} | ${b.tekst}${b.format ? ` | ${b.format}` : ""}`),
     "",
     "Plasser som skal fylles:",
+    ...(hpl.length ? ["- hoydepunkter:", ...hpl.map((h) => `  - ${h.n}: ${h.navn}${h.tekst ? ` (${h.tekst})` : ""}`)] : []),
+    ...(dager.length ? ["- dager:", ...dager.map((d) => `  - ${d.n} (dag ${d.dag}): ${d.tekst || "(ingen tekst)"}`)] : []),
     p.hoved ? "- hoved (1 bilde)" : "",
     p.avslutning ? "- avslutning (1 bilde)" : "",
     galleri ? `- galleri (${galleri} bilder)` : "",
-    ...(dager.length ? ["- dager:", ...dager.map((d) => `  - ${d.n} (dag ${d.dag}): ${d.tekst || "(ingen tekst)"}`)] : []),
   ].filter((l) => l !== "").join("\n");
   let res;
   try {
@@ -1465,19 +1471,24 @@ async function handleKiBildeplassering(request, env) {
   let j;
   try { j = JSON.parse(svar.slice(svar.indexOf("{"), svar.lastIndexOf("}") + 1)); } catch (err) { j = null; }
   if (!j || typeof j !== "object") return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
-  // Bare kjente id-er, og hvert bilde én gang (i rekkefølgen hoved,
-  // avslutning, galleri, dager) - uansett hva svaret inneholder.
+  // Bare kjente id-er, og hvert bilde én gang (i rekkefølgen høydepunkter,
+  // dager, hoved, avslutning, galleri) - uansett hva svaret inneholder.
   const kjent = new Set(bilder.map((b) => b.id)), brukt = new Set();
   const ta = (id) => { id = String(id || ""); if (!kjent.has(id) || brukt.has(id)) return null; brukt.add(id); return id; };
   const ut = {};
-  if (p.hoved) { const v = ta(j.hoved); if (v) ut.hoved = v; }
-  if (p.avslutning) { const v = ta(j.avslutning); if (v) ut.avslutning = v; }
-  if (galleri) ut.galleri = (Array.isArray(j.galleri) ? j.galleri : []).map(ta).filter(Boolean).slice(0, galleri);
+  if (hpl.length) {
+    ut.hoydepunkter = {};
+    const jh = j.hoydepunkter && typeof j.hoydepunkter === "object" ? j.hoydepunkter : {};
+    hpl.forEach((h) => { const v = ta(Array.isArray(jh[h.n]) ? jh[h.n][0] : jh[h.n]); if (v) ut.hoydepunkter[h.n] = v; });
+  }
   if (dager.length) {
     ut.dager = {};
     const jd = j.dager && typeof j.dager === "object" ? j.dager : {};
     dager.forEach((dg) => { const l = (Array.isArray(jd[dg.n]) ? jd[dg.n] : []).map(ta).filter(Boolean).slice(0, 2); if (l.length) ut.dager[dg.n] = l; });
   }
+  if (p.hoved) { const v = ta(j.hoved); if (v) ut.hoved = v; }
+  if (p.avslutning) { const v = ta(j.avslutning); if (v) ut.avslutning = v; }
+  if (galleri) ut.galleri = (Array.isArray(j.galleri) ? j.galleri : []).map(ta).filter(Boolean).slice(0, galleri);
   return jsonSvar(ut);
 }
 

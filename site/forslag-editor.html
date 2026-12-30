@@ -1407,8 +1407,8 @@
     <!-- 30.12.2026 (OK, FIRMA.moduler.ki): Claude fyller de tomme bildeplassene
          fra reisemålets bildebank ut fra bildenes beskrivelser. -->
     <div class="card" id="kiBildeKort" style="display:none;">
-      <div class="ki-tittel-rad"><div class="card-title">Bildeplassering</div><button type="button" class="ki-tekst-knapp" id="btnKiBilder">✦ Fyll tomme plasser med Claude</button><button type="button" class="small-btn" id="btnKiBilderAngre" style="display:none;">Angre</button><span class="ki-tekst-status" id="kiBilderStatus"></span></div>
-      <div class="field-hint">Claude velger bilder fra reisemålets bildebank til forsidebilde, avslutningsbilde, Om reisen og programdagene som er tomme. Bilder du har valgt selv blir stående. Du kan bytte hvert bilde etterpå.</div>
+      <div class="ki-tittel-rad"><div class="card-title">Bildeplassering</div><button type="button" class="ki-tekst-knapp" id="btnKiBilder">✦ La Claude velge bilder</button><button type="button" class="small-btn" id="btnKiBilderAngre" style="display:none;">Angre</button><span class="ki-tekst-status" id="kiBilderStatus"></span></div>
+      <div class="field-hint">Claude velger bilder fra reisemålets bildebank til programdager, forsidebilde, avslutningsbilde og Om reisen som er tomme. Høydepunktene får bildet som er valgt for dem under Reisemål. Bilder du har valgt selv blir stående. Du kan bytte hvert bilde etterpå.</div>
     </div>
     <div class="card">
       <div class="card-title">Hovedbilde, avslutningsbilde og høydepunkter</div>
@@ -4431,7 +4431,7 @@ function renderHoydepunkter(){
       e.preventDefault();
       const ny = hoydepunktBankOversikt.find(h=>h.id===nyId);
       if(!ny || state.hoydepunkter.some(h=>h.fields.hoydepunkt_id===nyId)) return;
-      Object.assign(f, { hoydepunkt_id:ny.id, navn_override: ny.navn || null, korttekst_override: ny.korttekst || null, valgt_bilde_id:null, bilde_url:null });
+      Object.assign(f, { hoydepunkt_id:ny.id, navn_override: ny.navn || null, korttekst_override: ny.korttekst || null, valgt_bilde_id: hpStandardBilde(ny), bilde_url:null });
       renderHoydepunkter();
       renderBilder();
     });
@@ -4467,6 +4467,16 @@ function renderHoydepunkter(){
 // første fra reisemålets bank automatisk (ved åpning og ved bytte av
 // reisemål) - de kan fjernes og byttes ut.
 const HOYDEPUNKT_ANTALL = 4;
+// 30.12.2026: høydepunktets ferdig valgte bilde fra reisemålet
+// (reisemaal_hoydepunkter.standard_bilde_id) - med mindre bildet alt er
+// brukt et annet sted i tilbudet (et bilde gjentas aldri i PDF-en).
+function hpStandardBilde(bank){
+  const id = bank && bank.standard_bilde_id;
+  if(!id) return null;
+  if(state.bilder.some(b=> b.fields.reisemaal_bilde_id === id)) return null;
+  if(state.hoydepunkter.some(h=> h.fields.valgt_bilde_id === id)) return null;
+  return id;
+}
 function autoVelgHoydepunkter(){
   if(state.hoydepunkter.length) return;
   hoydepunktBankForValgtReisemaal().slice(0, HOYDEPUNKT_ANTALL).forEach(bank=>{
@@ -4474,7 +4484,7 @@ function autoVelgHoydepunkter(){
       id:null, clientKey:newClientKey(),
       fields:{ hoydepunkt_id:bank.id, sortering: state.hoydepunkter.length,
         navn_override: bank.navn || null, korttekst_override: bank.korttekst || null,
-        valgt_bilde_id:null, bilde_url:null },
+        valgt_bilde_id: hpStandardBilde(bank), bilde_url:null },
     });
   });
   // Lagres som en vanlig endring (autolagringen er klar litt etter innlasting).
@@ -4493,7 +4503,7 @@ function leggTilHoydepunktFraBank(hoydepunktId){
     id:null, clientKey:newClientKey(),
     fields:{ hoydepunkt_id:hoydepunktId, sortering: state.hoydepunkter.length,
       navn_override: (bank && bank.navn) || null, korttekst_override: (bank && bank.korttekst) || null,
-      valgt_bilde_id:null, bilde_url:null },
+      valgt_bilde_id: hpStandardBilde(bank), bilde_url:null },
   });
   renderHoydepunkter();
   renderBilder(); // v21: nytt alternativ i Bilder-fanens høydepunkt-nedtrekk
@@ -5207,9 +5217,10 @@ const HOTELL_BILDER_MIN = 2;
 const HOTELL_BILDER_MAKS = (window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotellMosaikk === false) ? 8 : 10;   // 29.12.2026: mosaikk med 1-10 bilder (var 4)
 
 /* ---------- Bildeplassering med Claude (30.12.2026, bare OK) ----------
-   Fyller TOMME plasser fra reisemålets bildebank: forsidebilde,
-   avslutningsbilde, Om reisen-galleriet (hvis det er tomt) og programdager
-   med tekst og uten bilder. Grunnlaget er bankbildenes beskrivelser
+   Fyller TOMME plasser fra reisemålets bildebank: programdager med tekst og
+   uten bilder, forsidebilde, avslutningsbilde og Om reisen-galleriet (hvis
+   det er tomt). Høydepunkter uten bilde får sitt faste bilde fra reisemålet
+   (standard_bilde_id), ikke et valg fra Claude. Grunnlaget er bankbildenes beskrivelser
    (alt_tekst). Kjøres automatisk første gang Bilder-fanen åpnes på et
    tilbud der ingen bildeplasser er fylt, ellers med knappen. «Angre»
    setter bildene tilbake slik de var. */
@@ -5238,7 +5249,21 @@ async function fyllBilderMedClaude(){
   if(!rid){ sett("Koble tilbudet til et reisemål under Reiseinfo først.", true); return; }
   collectFieldsFromForm();
   const p = kiBilderPlasser();
-  if(!p.hoved && !p.avslutning && !p.galleri && !p.dager.length){ sett("Alle bildeplassene er allerede fylt."); return; }
+  // Høydepunkter uten bilde får sitt ferdig valgte bilde fra reisemålet
+  // (ikke Claude) - før resten velges, så det ikke brukes to steder.
+  const hpForrige = state.hoydepunkter.map(hp=> [hp.clientKey, hp.fields.valgt_bilde_id, hp.fields.bilde_url]);
+  let hpFylt = 0;
+  state.hoydepunkter.forEach(hp=>{
+    if(hp.fields.valgt_bilde_id || hp.fields.bilde_url) return;
+    const id = hpStandardBilde(hoydepunktBankOversikt.find(x=> x.id === hp.fields.hoydepunkt_id));
+    if(id){ hp.fields.valgt_bilde_id = id; hpFylt++; }
+  });
+  if(hpFylt){ renderBilder(); if(typeof renderHoydepunkter === "function") renderHoydepunkter(); markerSkittenEtterOpplasting(); }
+  if(!p.hoved && !p.avslutning && !p.galleri && !p.dager.length){
+    if(hpFylt){ kiBilderForrige = { bilder: JSON.parse(JSON.stringify(state.bilder)), hp: hpForrige }; el("btnKiBilderAngre").style.display = ""; }
+    sett(hpFylt ? `${hpFylt} høydepunkt${hpFylt===1?"":"er"} fikk sitt faste bilde. Resten av bildeplassene er allerede fylt.` : "Alle bildeplassene er allerede fylt.");
+    return;
+  }
   const bank = await hentReisemaalBank(rid);
   const brukt = new Set(state.bilder.map(b=> b.fields.reisemaal_bilde_id).filter(Boolean));
   state.hoydepunkter.forEach(hp=>{ if(hp.fields.valgt_bilde_id) brukt.add(hp.fields.valgt_bilde_id); });
@@ -5254,19 +5279,10 @@ async function fyllBilderMedClaude(){
     });
     // Bare plasser som ble bedt om, og aldri et bilde som alt er i bruk.
     const rad = id=> (brukt.has(id) ? null : (brukt.add(id), bank.find(b=> b.id === id)));
-    const forrige = JSON.parse(JSON.stringify(state.bilder));
-    let n = 0;
-    const hb = p.hoved && d.hoved ? rad(d.hoved) : null;
-    if(hb){ settRolleBilde("er_hovedbilde", hb.bilde_url, hb.id); n++; }
-    const ab = p.avslutning && d.avslutning ? rad(d.avslutning) : null;
-    if(ab){ settRolleBilde("er_avslutningsbilde", ab.bilde_url, ab.id); n++; }
-    (p.galleri ? (d.galleri || []).slice(0, p.galleri) : []).forEach((id, i)=>{
-      const b = rad(id); if(!b) return;
-      state.bilder.push({ id:null, clientKey:newClientKey(),
-        fields:{ kategori:"Destinasjon", bilde_url:b.bilde_url, alt_tekst:b.alt_tekst||null, sortering:i, er_hovedbilde:false, er_avslutningsbilde:false, reisemaal_bilde_id:b.id },
-        hotellopphold_client_key:null });
-      n++;
-    });
+    const forrige = { bilder: JSON.parse(JSON.stringify(state.bilder)), hp: hpForrige };
+    let n = hpFylt;
+    // Programdagene først - samme rekkefølge som i workeren, så de bildene
+    // som passer best til en bestemt dag, havner der.
     Object.entries(d.dager || {}).forEach(([nokkel, ider])=>{
       const dag = state.dagsprogram.find(x=> x.clientKey === nokkel);
       if(!dag || dagBilder(dag).length || !p.dager.some(x=> x.nokkel === nokkel)) return;
@@ -5278,8 +5294,20 @@ async function fyllBilderMedClaude(){
         n++;
       });
     });
+    const hb = p.hoved && d.hoved ? rad(d.hoved) : null;
+    if(hb){ settRolleBilde("er_hovedbilde", hb.bilde_url, hb.id); n++; }
+    const ab = p.avslutning && d.avslutning ? rad(d.avslutning) : null;
+    if(ab){ settRolleBilde("er_avslutningsbilde", ab.bilde_url, ab.id); n++; }
+    (p.galleri ? (d.galleri || []).slice(0, p.galleri) : []).forEach((id, i)=>{
+      const b = rad(id); if(!b) return;
+      state.bilder.push({ id:null, clientKey:newClientKey(),
+        fields:{ kategori:"Destinasjon", bilde_url:b.bilde_url, alt_tekst:b.alt_tekst||null, sortering:i, er_hovedbilde:false, er_avslutningsbilde:false, reisemaal_bilde_id:b.id },
+        hotellopphold_client_key:null });
+      n++;
+    });
     renderBilder();
     if(typeof renderProgram === "function") renderProgram();
+    if(typeof renderHoydepunkter === "function") renderHoydepunkter();
     markerSkittenEtterOpplasting();
     sett(n ? `Claude la inn ${n} bilde${n===1?"":"r"} - se gjennom og bytt det som ikke passer.` : "Claude fant ingen bilder som passet.");
     if(n){ kiBilderForrige = forrige; el("btnKiBilderAngre").style.display = ""; }
@@ -5289,9 +5317,12 @@ async function fyllBilderMedClaude(){
 }
 function angreKiBilder(){
   if(!kiBilderForrige) return;
-  state.bilder = kiBilderForrige; kiBilderForrige = null;
+  state.bilder = kiBilderForrige.bilder;
+  kiBilderForrige.hp.forEach(([k, id, url])=>{ const hp = state.hoydepunkter.find(x=> x.clientKey === k); if(hp){ hp.fields.valgt_bilde_id = id; hp.fields.bilde_url = url; } });
+  kiBilderForrige = null;
   renderBilder();
   if(typeof renderProgram === "function") renderProgram();
+  if(typeof renderHoydepunkter === "function") renderHoydepunkter();
   markerSkittenEtterOpplasting();
   el("btnKiBilderAngre").style.display = "none";
   el("kiBilderStatus").className = "ki-tekst-status"; el("kiBilderStatus").textContent = "Bildene er satt tilbake.";

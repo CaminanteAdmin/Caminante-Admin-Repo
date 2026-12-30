@@ -187,6 +187,17 @@
      til høydepunktet) er fjernet - bildet velges nå per forslag, se
      merknaden ved renderHoydepunkter() i scriptet. */
   .hp-bilde-hint{ font-size:11.5px; color:var(--ink-muted); }
+  /* 30.12.2026: ett ferdig valgt bilde per høydepunkt (standard_bilde_id). */
+  .hp-bilde-rad{ display:flex; align-items:center; gap:10px; margin-top:8px; }
+  .hp-bilde-rad img{ width:72px; height:54px; object-fit:cover; border-radius:5px; border:1px solid var(--hairline); display:block; }
+  .hp-bilde-tom{ width:72px; height:54px; border-radius:5px; border:1px dashed var(--hairline); display:flex; align-items:center; justify-content:center; font-size:10.5px; color:var(--ink-muted); }
+  .hp-bilde-rad button{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--surface-1); color:var(--ink-secondary); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .hp-bilde-rad button:hover{ background:var(--page); }
+  .hp-bilde-rad .hp-bilde-fjern{ color:#b3261e; font-weight:500; }
+  .hp-bilde-velger{ display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:6px; margin-top:8px; max-height:260px; overflow:auto; padding:6px; border:1px solid var(--hairline); border-radius:6px; background:var(--page); }
+  .hp-bilde-velger img{ width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:4px; cursor:pointer; display:block; border:2px solid transparent; }
+  .hp-bilde-velger img:hover{ border-color:var(--accent); }
+  .hp-bilde-velger img.valgt{ border-color:var(--accent); }
   .hp-ny-btn{ font-size:12.5px; padding:7px 12px; border:1px solid var(--hairline); border-radius:7px; background:var(--surface-1); color:var(--ink-secondary); cursor:pointer; }
   .hp-ny-btn:hover{ background:var(--page); }
   /* Claude-forslag til høydepunktbanken (29.12.2026), bare FIRMA.moduler.ki. */
@@ -794,8 +805,14 @@ function renderHoydepunkter(r){
       <textarea class="hp-korttekst" maxlength="120" placeholder="Kort tekst (maks 120 tegn, ca. 15-20 ord)…">${escapeHtml(h.korttekst)}</textarea>
       <div class="hp-card-bunn">
         ${FIRMA.moduler.ki ? '<button class="hp-ki-tekst" type="button">✦ Lag tekst med Claude</button>' : ""}
-        <div class="hp-bilde-hint">Bilde til dette høydepunktet velges per forslag, i Bilder-fanen i Forslag-editoren.</div>
       </div>
+      <div class="hp-bilde-rad">
+        <span class="hp-bilde-vis"></span>
+        <button type="button" class="hp-bilde-velg">Velg bilde</button>
+        <button type="button" class="hp-bilde-fjern" style="display:none;">Fjern</button>
+        <span class="hp-bilde-hint">Legges inn automatisk når høydepunktet velges i et tilbud, og kan byttes der.</span>
+      </div>
+      <div class="hp-bilde-velger" style="display:none;"></div>
     `;
     wrap.appendChild(card);
 
@@ -807,6 +824,25 @@ function renderHoydepunkter(r){
     card.querySelector(".hp-delete").addEventListener("click", ()=> deleteHoydepunkt(r, h));
     const kiTekst = card.querySelector(".hp-ki-tekst");
     if(kiTekst) kiTekst.addEventListener("click", ()=> kiHoydepunktTekst(r, h, card, kiTekst));
+    // 30.12.2026: standardbilde fra reisemålets bildebank.
+    const vis = card.querySelector(".hp-bilde-vis"), velger = card.querySelector(".hp-bilde-velger"), fjern = card.querySelector(".hp-bilde-fjern");
+    const tegnBilde = ()=>{
+      const b = h.standard_bilde_id ? r.bilder.find(x=> x.id === h.standard_bilde_id) : null;
+      vis.innerHTML = b ? `<img src="${escapeHtml(b.bilde_url)}" alt="" title="${escapeHtml(b.alt_tekst || "")}">` : '<span class="hp-bilde-tom">Uten bilde</span>';
+      fjern.style.display = b ? "" : "none";
+    };
+    tegnBilde();
+    card.querySelector(".hp-bilde-velg").addEventListener("click", ()=>{
+      if(velger.style.display !== "none"){ velger.style.display = "none"; return; }
+      if(!r.bilder.length){ alert("Reisemålet har ingen bilder i bildebanken ennå."); return; }
+      velger.innerHTML = r.bilder.map(b=> `<img src="${escapeHtml(b.bilde_url)}" data-id="${escapeHtml(b.id)}" title="${escapeHtml(b.alt_tekst || "")}" loading="lazy" class="${b.id === h.standard_bilde_id ? "valgt" : ""}">`).join("");
+      velger.style.display = "";
+      velger.querySelectorAll("img").forEach(img=> img.addEventListener("click", async ()=>{
+        await updateHoydepunkt(r, h, { standard_bilde_id: img.dataset.id });
+        velger.style.display = "none"; tegnBilde();
+      }));
+    });
+    fjern.addEventListener("click", async ()=>{ await updateHoydepunkt(r, h, { standard_bilde_id: null }); tegnBilde(); });
     const oppBtn = card.querySelector(".hp-opp");
     const nedBtn = card.querySelector(".hp-ned");
     if(!oppBtn.disabled) oppBtn.addEventListener("click", ()=> bytteHoydepunktRekkefolge(r, sorted, idx, idx-1));
