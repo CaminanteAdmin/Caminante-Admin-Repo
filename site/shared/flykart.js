@@ -79,6 +79,7 @@ window.FLYKART_KOORD = {"OSL":[11.1,60.194],"TRF":[10.259,59.187],"BGO":[5.218,6
     // flyikon midt på som peker i flyretningen. «Høyrekjøring»: hver strekning
     // buer ut til høyre for flyretningen, så A-B og B-A alltid ligger på hver
     // sin side av den rette linjen.
+    const rutePunkter = [];   // punkter langs rutene - navnene unngår dem om mulig
     const FLY = "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z";
     linjer.forEach(l=>{
       const [x0, y0] = proj(l.fra), [x1, y1] = proj(l.til);
@@ -87,21 +88,63 @@ window.FLYKART_KOORD = {"OSL":[11.1,60.194],"TRF":[10.259,59.187],"BGO":[5.218,6
       const nx = -dy / len, ny = dx / len;
       const bue = Math.min(60, len * 0.18);
       const cx = (x0 + x1) / 2 + nx * bue, cy = (y0 + y1) / 2 + ny * bue;
+      for(let k = 1; k < 24; k++){ const t = k / 24, u = 1 - t; rutePunkter.push([u*u*x0 + 2*u*t*cx + t*t*x1, u*u*y0 + 2*u*t*cy + t*t*y1]); }
       svg += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}" fill="none" stroke="${F.rute}" stroke-width="1.4" stroke-dasharray="5 4" stroke-linecap="round"/>`;
-      if(len > 46){
+      // 30.12.2026: flyene er mindre, og skaleres etter strekningens lengde
+      // (0,38-0,6), så også korte strekninger (internfly) får et fly.
+      if(len > 14){
         // Punkt og retning midt på kurven (t = 0,5).
         const mx = 0.25 * x0 + 0.5 * cx + 0.25 * x1, my = 0.25 * y0 + 0.5 * cy + 0.25 * y1;
         const vinkel = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI + 90;
-        svg += `<g transform="translate(${mx.toFixed(1)},${my.toFixed(1)}) rotate(${vinkel.toFixed(1)}) scale(0.82) translate(-12,-12)"><path d="${FLY}" fill="${F.fly}" stroke="${F.flyKant}" stroke-width="0.9" stroke-linejoin="round"/></g>`;
+        svg += `<g transform="translate(${mx.toFixed(1)},${my.toFixed(1)}) rotate(${vinkel.toFixed(1)}) scale(${Math.max(0.38, Math.min(0.6, len / 160)).toFixed(2)}) translate(-12,-12)"><path d="${FLY}" fill="${F.fly}" stroke="${F.flyKant}" stroke-width="0.9" stroke-linejoin="round"/></g>`;
       }
     });
-    plasser.forEach(p=>{
-      const [x, y] = proj(p.pos);
-      const venstre = x > W * 0.58;
-      svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#fff" stroke="${F.punkt}" stroke-width="1.6"/>`
-        + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="${F.punkt}"/>`
-        + `<text x="${(x + (venstre ? -11 : 11)).toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="${venstre ? "end" : "start"}" font-size="13" font-weight="700" fill="${F.tekst}" paint-order="stroke" stroke="${F.land}" stroke-width="3.5" stroke-linejoin="round">${esc(p.navn)} <tspan font-weight="400" fill="${F.kode}">${esc(p.kode)}</tspan></text>`;
+    // Navnene (30.12.2026): hvert navn prøver flere plasseringer rundt
+    // punktet - høyre/venstre, under, over og skrått - og får den første som
+    // ikke treffer et annet navn, et annet punkt, kanten eller «FLYRUTE»-
+    // overskriften øverst til venstre. Treffer alle noe, velges den som
+    // treffer minst; rutelinjene teller svakt. Plassene i rekkefølgen de
+    // først dukker opp i (hjemsted først). Bredden er et anslag (DM Sans/Roboto 13 px).
+    const opptatt = [[0, 0, 170, 66]];   // FLYRUTE-overskriften (HTML over kartet)
+    const punkter = [...plasser.values()].map(p=> proj(p.pos));
+    const overlapp = (a, b)=> Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+    let tekster = "";
+    [...plasser.values()].forEach((p, pi)=>{
+      const [x, y] = punkter[pi];
+      const w = p.navn.length * 7.6 + 4 + p.kode.length * 7.2;
+      const hoyreForst = x <= W * 0.58;
+      const kand = [
+        { a:"start", tx: x + 11, ty: y + 4.5 },        // høyre
+        { a:"end",   tx: x - 11, ty: y + 4.5 },        // venstre
+        { a:"middle", tx: x, ty: y + 21 },             // under
+        { a:"middle", tx: x, ty: y - 10 },             // over
+        { a:"start", tx: x + 7, ty: y + 18 },          // under til høyre
+        { a:"start", tx: x + 7, ty: y - 8 },           // over til høyre
+        { a:"end",   tx: x - 7, ty: y + 18 },          // under til venstre
+        { a:"end",   tx: x - 7, ty: y - 8 },           // over til venstre
+      ];
+      if(!hoyreForst){ const t = kand[0]; kand[0] = kand[1]; kand[1] = t; const u = kand[4]; kand[4] = kand[6]; kand[6] = u; const v = kand[5]; kand[5] = kand[7]; kand[7] = v; }
+      let best = null;
+      kand.forEach((k, ki)=>{
+        const x0 = k.a === "start" ? k.tx : k.a === "end" ? k.tx - w : k.tx - w / 2;
+        const boks = [x0 - 2, k.ty - 12, x0 + w + 2, k.ty + 3];
+        let straff = 0;
+        if(boks[0] < 6 || boks[2] > W - 6 || boks[1] < 6 || boks[3] > H - 6) straff += 5000;
+        opptatt.forEach(o=>{ straff += overlapp(boks, o) * 10; });
+        punkter.forEach((q, qi)=>{ if(qi !== pi) straff += overlapp(boks, [q[0] - 6, q[1] - 6, q[0] + 6, q[1] + 6]) * 10; });
+        rutePunkter.forEach(r=>{ if(r[0] > boks[0] && r[0] < boks[2] && r[1] > boks[1] && r[1] < boks[3]) straff += 3; });
+        straff += ki * 0.5;   // lik straff: rekkefølgen over avgjør
+        if(!best || straff < best.straff) best = { ...k, boks, straff };
+      });
+      opptatt.push(best.boks);
+      tekster += `<text x="${best.tx.toFixed(1)}" y="${best.ty.toFixed(1)}" text-anchor="${best.a}" font-size="13" font-weight="700" fill="${F.tekst}" paint-order="stroke" stroke="${F.land}" stroke-width="3.5" stroke-linejoin="round">${esc(p.navn)} <tspan font-weight="400" fill="${F.kode}">${esc(p.kode)}</tspan></text>`;
     });
+    // Punktene først, så alle navnene over (et navn dekker aldri et punkt).
+    punkter.forEach(([x, y])=>{
+      svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#fff" stroke="${F.punkt}" stroke-width="1.6"/>`
+        + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="${F.punkt}"/>`;
+    });
+    svg += tekster;
     svg += `</g><rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="10" fill="none" stroke="${F.ramme}"/></svg>`;
     return svg;
   };
