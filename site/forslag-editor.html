@@ -4044,11 +4044,9 @@ kobleTegnteller("vk-saerlige","vk-saerlige-teller",TEGN.vilkaar,false,1);
    for at den aldri bryter til to linjer. */
 function pdfTittel(){
   const f = state.forslag;
-  const dest = (el("g-destinasjon").value || f.tittel || "Reiseforslag").trim();
-  const r = f.reisemaal_id ? reisemaalOversikt.find(x=>x.id===f.reisemaal_id) : null;
-  const land = r && r.land ? r.land.trim() : "";
-  const medLand = land && dest.toLowerCase() !== land.toLowerCase();
-  return medLand ? `${dest}, ${land}` : dest;
+  // 30.12.2026: tittelen i PDF-en er nøyaktig det som står i Tittel-feltet
+  // (landet legges ikke lenger til).
+  return (el("g-destinasjon").value || f.tittel || "Reiseforslag").trim();
 }
 let tittelCanvas = null;
 // Bredde i piksler slik PDF-en setter teksten (samme font, størrelse og

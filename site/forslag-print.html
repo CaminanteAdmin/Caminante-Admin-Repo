@@ -996,12 +996,6 @@ async function main(){
   const dokType = erTilbud ? "Tilbud" : "Reiseforslag";
   document.title = `${f.tittel || dokType} – ${FIRMA.tekst.merke}`;
 
-  // v: reisemålLand skal ikke gjentas i H1 hvis destinasjonsteksten allerede
-  // ER landnavnet (f.eks. "Malta, Malta") - sammenlignes uten hensyn til
-  // store/små bokstaver og innledende/avsluttende mellomrom. Blir
-  // sammenligningen lik, droppes landdelen helt og kun destinasjonen vises.
-  const reisemaalLandSkalVises = reisemaalLand
-    && (f.destinasjon || "").trim().toLowerCase() !== reisemaalLand.trim().toLowerCase();
 
   const hotellIdSet = new Set(hoteller.map(h=>h.id));
   // v14: Hovedbilde/Avslutningsbilde er ikke lenger egne kategorier - de er
@@ -1120,7 +1114,8 @@ async function main(){
   // mellom canvas-måling og faktisk tekstsetting (målt: 664 px beregnet
   // brøt likevel i Chrome-PDF).
   const TITTEL_PX = 34, TITTEL_MIN_PX = 28, TITTEL_BREDDE_PX = 656;
-  const tittelTekst = `${f.destinasjon || f.tittel || "Reiseforslag"}${reisemaalLandSkalVises ? `, ${reisemaalLand}` : ""}`;
+  // 30.12.2026: nøyaktig det som står i Tittel-feltet, uten landet bak.
+  const tittelTekst = (f.destinasjon || f.tittel || "Reiseforslag").trim();
   function tittelStorrelse(tekst){
     const ctx = document.createElement("canvas").getContext("2d");
     ctx.font = `600 ${TITTEL_PX}px Fraunces, Georgia, serif`;
