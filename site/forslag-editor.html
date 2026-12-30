@@ -1404,6 +1404,12 @@
        ekstra bilder, ikke lenger delt med hoved-/avslutnings-/høydepunkt-
        bildene), og Hotell-boksen er uendret. -->
   <div class="tab-panel" data-tab="bilder">
+    <!-- 30.12.2026 (OK, FIRMA.moduler.ki): Claude fyller de tomme bildeplassene
+         fra reisemålets bildebank ut fra bildenes beskrivelser. -->
+    <div class="card" id="kiBildeKort" style="display:none;">
+      <div class="ki-tittel-rad"><div class="card-title">Bildeplassering</div><button type="button" class="ki-tekst-knapp" id="btnKiBilder">✦ Fyll tomme plasser med Claude</button><button type="button" class="small-btn" id="btnKiBilderAngre" style="display:none;">Angre</button><span class="ki-tekst-status" id="kiBilderStatus"></span></div>
+      <div class="field-hint">Claude velger bilder fra reisemålets bildebank til forsidebilde, avslutningsbilde, Om reisen og programdagene som er tomme. Bilder du har valgt selv blir stående. Du kan bytte hvert bilde etterpå.</div>
+    </div>
     <div class="card">
       <div class="card-title">Hovedbilde, avslutningsbilde og høydepunkter</div>
       <div class="field-hint" style="margin-bottom:12px;">Velg ett bilde fra reisemålets bildebank til hver plassering. Høydepunktene hentes fra listen i Presentasjon-fanen.</div>
@@ -1587,6 +1593,7 @@ function goToTab(tabName){
   panel.classList.add("active");
   oppdaterTabNavPiler();
   if(tabName === "program" && typeof renderProgram === "function") renderProgram();
+  if(tabName === "bilder" && typeof kiBilderAutomatisk === "function") kiBilderAutomatisk();
 }
 
 function oppdaterTabNavPiler(){
@@ -5198,6 +5205,110 @@ const REISEMAAL_GALLERI_MAKS = 6;
 const HOTELL_BILDER_MIN = 2;
 // 30.12.2026: 8 der FIRMA.moduler.hotellMosaikk er av (Caminante: rader à maks 4).
 const HOTELL_BILDER_MAKS = (window.FIRMA && FIRMA.moduler && FIRMA.moduler.hotellMosaikk === false) ? 8 : 10;   // 29.12.2026: mosaikk med 1-10 bilder (var 4)
+
+/* ---------- Bildeplassering med Claude (30.12.2026, bare OK) ----------
+   Fyller TOMME plasser fra reisemålets bildebank: forsidebilde,
+   avslutningsbilde, Om reisen-galleriet (hvis det er tomt) og programdager
+   med tekst og uten bilder. Grunnlaget er bankbildenes beskrivelser
+   (alt_tekst). Kjøres automatisk første gang Bilder-fanen åpnes på et
+   tilbud der ingen bildeplasser er fylt, ellers med knappen. «Angre»
+   setter bildene tilbake slik de var. */
+let kiBilderForrige = null, kiBilderAutoKjort = false, kiBilderPagar = false;
+function kiBilderGalleriAntall(){
+  // Om reisen-siden: lang tekst gir mindre plass til galleriet.
+  return ((state.forslag.om_reisen || "").length > 1000) ? 2 : 4;
+}
+function kiBilderPlasser(){
+  const galleriNa = state.bilder.filter(b=> b.fields.kategori==="Destinasjon" && !b.fields.er_hovedbilde && !b.fields.er_avslutningsbilde).length;
+  return {
+    hoved: !finnHovedbildeRad(),
+    avslutning: !finnAvslutningsbildeRad(),
+    galleri: galleriNa ? 0 : kiBilderGalleriAntall(),
+    dager: state.dagsprogram
+      .filter(d=> ((d.fields.overskrift||"").trim() || (d.fields.tekst||"").trim()) && !dagBilder(d).length)
+      .map(d=>({ nokkel:d.clientKey, dag:d.fields.dagnummer, overskrift:d.fields.overskrift||"", tekst:d.fields.tekst||"" })),
+  };
+}
+async function fyllBilderMedClaude(){
+  if(!FIRMA.moduler.ki || kiBilderPagar) return;
+  const status = el("kiBilderStatus"), knapp = el("btnKiBilder");
+  const sett = (t, feil)=>{ status.className = "ki-tekst-status" + (feil ? " feil" : ""); status.textContent = t; };
+  if(reisetype() === "kun_fly"){ sett("Kun fly har ingen bildeplasser fra reisemålet."); return; }
+  const rid = state.forslag.reisemaal_id;
+  if(!rid){ sett("Koble tilbudet til et reisemål under Reiseinfo først.", true); return; }
+  collectFieldsFromForm();
+  const p = kiBilderPlasser();
+  if(!p.hoved && !p.avslutning && !p.galleri && !p.dager.length){ sett("Alle bildeplassene er allerede fylt."); return; }
+  const bank = await hentReisemaalBank(rid);
+  const brukt = new Set(state.bilder.map(b=> b.fields.reisemaal_bilde_id).filter(Boolean));
+  state.hoydepunkter.forEach(hp=>{ if(hp.fields.valgt_bilde_id) brukt.add(hp.fields.valgt_bilde_id); });
+  const kandidater = bank.filter(b=> !brukt.has(b.id) && (b.alt_tekst||"").trim());
+  if(kandidater.length < 2){ sett("Reisemålets bildebank har for få ledige bilder med beskrivelse.", true); return; }
+  const rm = reisemaalOversikt.find(r=> r.id === rid);
+  kiBilderPagar = true; knapp.disabled = true; sett("Claude velger bilder …");
+  try{
+    const d = await hbApi("/api/ki/bildeplassering", {
+      reisemaal: rm ? rm.navn : "", tittel: state.forslag.destinasjon || "",
+      bilder: kandidater.map(b=>({ id:b.id, tekst:b.alt_tekst, url:b.bilde_url })),
+      plasser: p,
+    });
+    // Bare plasser som ble bedt om, og aldri et bilde som alt er i bruk.
+    const rad = id=> (brukt.has(id) ? null : (brukt.add(id), bank.find(b=> b.id === id)));
+    const forrige = JSON.parse(JSON.stringify(state.bilder));
+    let n = 0;
+    const hb = p.hoved && d.hoved ? rad(d.hoved) : null;
+    if(hb){ settRolleBilde("er_hovedbilde", hb.bilde_url, hb.id); n++; }
+    const ab = p.avslutning && d.avslutning ? rad(d.avslutning) : null;
+    if(ab){ settRolleBilde("er_avslutningsbilde", ab.bilde_url, ab.id); n++; }
+    (p.galleri ? (d.galleri || []).slice(0, p.galleri) : []).forEach((id, i)=>{
+      const b = rad(id); if(!b) return;
+      state.bilder.push({ id:null, clientKey:newClientKey(),
+        fields:{ kategori:"Destinasjon", bilde_url:b.bilde_url, alt_tekst:b.alt_tekst||null, sortering:i, er_hovedbilde:false, er_avslutningsbilde:false, reisemaal_bilde_id:b.id },
+        hotellopphold_client_key:null });
+      n++;
+    });
+    Object.entries(d.dager || {}).forEach(([nokkel, ider])=>{
+      const dag = state.dagsprogram.find(x=> x.clientKey === nokkel);
+      if(!dag || dagBilder(dag).length || !p.dager.some(x=> x.nokkel === nokkel)) return;
+      (ider || []).slice(0, 2).forEach(id=>{
+        const b = rad(id); if(!b) return;
+        state.bilder.push({ id:null, clientKey:newClientKey(),
+          fields:{ kategori:"Program", bilde_url:b.bilde_url, alt_tekst:b.alt_tekst||null, sortering:nesteBildeSorteringFor(dag), er_hovedbilde:false, er_avslutningsbilde:false, reisemaal_bilde_id:b.id },
+          hotellopphold_client_key:null, dagsprogram_client_key:dag.clientKey });
+        n++;
+      });
+    });
+    renderBilder();
+    if(typeof renderProgram === "function") renderProgram();
+    markerSkittenEtterOpplasting();
+    sett(n ? `Claude la inn ${n} bilde${n===1?"":"r"} - se gjennom og bytt det som ikke passer.` : "Claude fant ingen bilder som passet.");
+    if(n){ kiBilderForrige = forrige; el("btnKiBilderAngre").style.display = ""; }
+  } catch(err){
+    sett(err.message || "Noe gikk galt.", true);
+  } finally { kiBilderPagar = false; knapp.disabled = false; }
+}
+function angreKiBilder(){
+  if(!kiBilderForrige) return;
+  state.bilder = kiBilderForrige; kiBilderForrige = null;
+  renderBilder();
+  if(typeof renderProgram === "function") renderProgram();
+  markerSkittenEtterOpplasting();
+  el("btnKiBilderAngre").style.display = "none";
+  el("kiBilderStatus").className = "ki-tekst-status"; el("kiBilderStatus").textContent = "Bildene er satt tilbake.";
+}
+// Første gang Bilder-fanen åpnes: fyll automatisk hvis INGEN plass er fylt.
+function kiBilderAutomatisk(){
+  if(!FIRMA.moduler.ki || kiBilderAutoKjort) return;
+  kiBilderAutoKjort = true;
+  if(!state.forslag.reisemaal_id || reisetype() === "kun_fly") return;
+  const harBilder = state.bilder.some(b=> b.fields.kategori==="Destinasjon" || b.fields.kategori==="Program");
+  if(!harBilder) fyllBilderMedClaude();
+}
+if(FIRMA.moduler.ki){
+  el("kiBildeKort").style.display = "";
+  el("btnKiBilder").addEventListener("click", fyllBilderMedClaude);
+  el("btnKiBilderAngre").addEventListener("click", angreKiBilder);
+}
 
 function renderBilder(){
   // v22: Hovedbilde/Avslutningsbilde/hvert Høydepunkt tegnes nå som

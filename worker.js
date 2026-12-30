@@ -1336,6 +1336,151 @@ async function handleKiHoydepunkter(request, env) {
   return jsonSvar({ forslag });
 }
 
+// ---------- Automatisk bildeplassering (30.12.2026, bare OK) ----------
+// Claude velger bilder fra reisemålets bildebank til de tomme plassene i et
+// gruppetilbud: forsidebilde, avslutningsbilde, Om reisen-galleriet og
+// programdagene. Grunnlaget er bildenes beskrivelser (alt_tekst i
+// reisemaal_bilder) og format (liggende/stående, lest fra JPEG-hodet i R2).
+// Svaret er bare bank-id-er; editoren legger dem inn, og rådgiveren kan bytte.
+const KI_BILDEPLASSERING = `Du velger bilder til et reisetilbud fra et reisebyrå. Du får en liste med bilder fra reisemålets bildebank (id, beskrivelse, format) og plassene som skal fylles.
+
+Regler:
+- Bruk bare id-er fra listen. Hvert bilde brukes høyst én gang i hele tilbudet.
+- Forsidebilde ("hoved"): reisemålets mest kjente og karakteristiske motiv, i liggende format, gjerne dagslys eller blå time. Ikke mat, ikke nærbilder, ikke personer i fokus.
+- Avslutningsbilde ("avslutning"): et stemningsbilde i liggende format, gjerne utsikt, solnedgang eller kveldslys. Ikke samme motiv som forsidebildet.
+- Om reisen ("galleri"): nøyaktig så mange bilder som bedt om. En blanding som viser byen: severdighet, gate eller plass med stemning, og gjerne ett mat- eller drikkebilde. Unngå to bilder av samme severdighet. Foretrekk liggende bilder.
+- Programdager ("dager"): 0-2 bilder per dag som passer det dagen handler om (severdighet, aktivitet, mat). En dag om pizza- eller pastakurs skal ha matkurs- eller matbilder; en dag om Vatikanet bilder fra Vatikanet eller Peterskirken. Dager uten tekst, eller med bare reise (ankomst, hjemreise, fri), får 0 eller 1 nøytralt bilde. Bruk ikke bilder som er valgt til forside, avslutning eller galleri.
+- Velg heller færre bilder enn bilder som ikke passer.
+
+Svar bare med JSON, uten forklaring:
+{"hoved":"id","avslutning":"id","galleri":["id",...],"dager":{"dagnøkkel":["id",...]}}
+Utelat nøkler for plasser som ikke skal fylles.`;
+
+// Bredde og høyde fra JPEG-hodet (SOF-markøren), lest fra de første 64 kB i R2.
+async function jpegFormat(env, key) {
+  try {
+    const obj = await env.BILDEBANK.get(key, { range: { offset: 0, length: 65536 } });
+    if (!obj) return null;
+    const b = new Uint8Array(await obj.arrayBuffer());
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        const h = (b[i + 5] << 8) | b[i + 6], w = (b[i + 7] << 8) | b[i + 8];
+        return w && h ? (w >= h * 1.1 ? "liggende" : h >= w * 1.1 ? "stående" : "kvadratisk") : null;
+      }
+      i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    }
+  } catch (err) {}
+  return null;
+}
+
+// Kort beskrivelse av ett bankbilde (30.12.2026, bare OK). Lagres som
+// bildetekst (alt_tekst) i reisemaal_bilder og brukes av bildeplasseringen.
+const KI_BILDEBESKRIVELSE = `Du beskriver bilder i en bildebank for et reisebyrå. Skriv én kort beskrivelse på norsk bokmål (4-12 ord) av hva bildet viser: motiv, og gjerne tid på døgnet eller stemning. Navngi en severdighet eller et sted bare når du er helt sikker ut fra bildet og reisemålet; er du usikker, beskriv motivet uten stedsnavn (for eksempel «Smal gate med okerfargede hus»). Mat og drikke beskrives som det er. Ingen punktum til slutt. Svar bare med beskrivelsen.`;
+
+async function handleKiBildebeskrivelse(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const key = r2NokkelFraUrl(String(body.url || ""), env);
+  if (!key || key.startsWith("supabase/")) return jsonSvar({ error: "Ukjent bilde." }, 400);
+  if (!env.IMAGES) return jsonSvar({ error: "Bildetransformasjon er ikke konfigurert." }, 500);
+  const orig = await env.BILDEBANK.get(key);
+  if (!orig) return jsonSvar({ error: "Fant ikke bildet i bildebanken." }, 404);
+  let b64;
+  try {
+    const r = await env.IMAGES.input(orig.body).transform({ width: 1000, height: 1000, fit: "scale-down" }).output({ format: "image/jpeg", quality: 80 });
+    const bytes = new Uint8Array(await new Response(r.image()).arrayBuffer());
+    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    b64 = btoa(bin);
+  } catch (err) { return jsonSvar({ error: "Kunne ikke lese bildet." }, 500); }
+  const sted = String(body.reisemaal || "").replace(/\s+/g, " ").trim().slice(0, 100);
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_BILDEBESKRIVELSE, messages: [{ role: "user", content: [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
+        { type: "text", text: `Reisemål: ${sted || "ukjent"}. Beskriv bildet.` },
+      ] }] }),
+    });
+  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
+  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
+  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  const d = await res.json();
+  const tekst = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ") || "")
+    .replace(/^["«»]+|["«»]+$/g, "").replace(/\s+/g, " ").replace(/\.$/, "").trim().slice(0, 140);
+  if (!tekst) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  return jsonSvar({ tekst });
+}
+
+async function handleKiBildeplassering(request, env) {
+  const bruker = await krevInnlogget(request, env);
+  if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
+  if (!env.ANTHROPIC_API_KEY) return jsonSvar({ error: "Claude er ikke koblet til." }, 404);
+  let body;
+  try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
+  const kort = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const bilder = (Array.isArray(body.bilder) ? body.bilder : []).slice(0, 80)
+    .map((b) => ({ id: kort(b && b.id, 40), tekst: kort(b && b.tekst, 160), url: String((b && b.url) || "") }))
+    .filter((b) => b.id && b.tekst);
+  if (bilder.length < 2) return jsonSvar({ error: "Bildebanken har for få bilder med beskrivelse." }, 400);
+  await Promise.all(bilder.map(async (b) => { const k = r2NokkelFraUrl(b.url, env); b.format = k && k.startsWith("destinations/") ? await jpegFormat(env, k) : null; }));
+  const p = body.plasser || {};
+  const galleri = Math.max(0, Math.min(6, parseInt(p.galleri, 10) || 0));
+  const dager = (Array.isArray(p.dager) ? p.dager : []).slice(0, 30)
+    .map((d) => ({ n: kort(d && d.nokkel, 40), dag: parseInt(d && d.dag, 10) || 0, tekst: [kort(d && d.overskrift, 120), kort(d && d.tekst, 600)].filter(Boolean).join(": ") }))
+    .filter((d) => d.n);
+  const linjer = [
+    `Reisemål: ${kort(body.reisemaal, 100) || "ukjent"}`,
+    body.tittel ? `Reisen: ${kort(body.tittel, 120)}` : "",
+    "",
+    "Bilder:",
+    ...bilder.map((b) => `- ${b.id} | ${b.tekst}${b.format ? ` | ${b.format}` : ""}`),
+    "",
+    "Plasser som skal fylles:",
+    p.hoved ? "- hoved (1 bilde)" : "",
+    p.avslutning ? "- avslutning (1 bilde)" : "",
+    galleri ? `- galleri (${galleri} bilder)` : "",
+    ...(dager.length ? ["- dager:", ...dager.map((d) => `  - ${d.n} (dag ${d.dag}): ${d.tekst || "(ingen tekst)"}`)] : []),
+  ].filter((l) => l !== "").join("\n");
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_BILDEPLASSERING, messages: [{ role: "user", content: linjer }] }),
+    });
+  } catch (err) { return jsonSvar({ error: "Fikk ikke kontakt med Claude." }, 502); }
+  if (res.status === 401) return jsonSvar({ error: "Claude godtok ikke API-nøkkelen." }, 502);
+  if (!res.ok) return jsonSvar({ error: `Claude svarte med feil ${res.status}.` }, 502);
+  const d = await res.json();
+  const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
+  if (!svar) return jsonSvar({ error: kiTomtSvar(d) }, 502);
+  let j;
+  try { j = JSON.parse(svar.slice(svar.indexOf("{"), svar.lastIndexOf("}") + 1)); } catch (err) { j = null; }
+  if (!j || typeof j !== "object") return jsonSvar({ error: "Claude ga et svar som ikke kunne leses. Prøv igjen." }, 502);
+  // Bare kjente id-er, og hvert bilde én gang (i rekkefølgen hoved,
+  // avslutning, galleri, dager) - uansett hva svaret inneholder.
+  const kjent = new Set(bilder.map((b) => b.id)), brukt = new Set();
+  const ta = (id) => { id = String(id || ""); if (!kjent.has(id) || brukt.has(id)) return null; brukt.add(id); return id; };
+  const ut = {};
+  if (p.hoved) { const v = ta(j.hoved); if (v) ut.hoved = v; }
+  if (p.avslutning) { const v = ta(j.avslutning); if (v) ut.avslutning = v; }
+  if (galleri) ut.galleri = (Array.isArray(j.galleri) ? j.galleri : []).map(ta).filter(Boolean).slice(0, galleri);
+  if (dager.length) {
+    ut.dager = {};
+    const jd = j.dager && typeof j.dager === "object" ? j.dager : {};
+    dager.forEach((dg) => { const l = (Array.isArray(jd[dg.n]) ? jd[dg.n] : []).map(ta).filter(Boolean).slice(0, 2); if (l.length) ut.dager[dg.n] = l; });
+  }
+  return jsonSvar(ut);
+}
+
 // Kopierer ett Hotelbeds-bilde (største størrelse, faller tilbake til xl)
 // inn i hotellets mappe i bildebanken og returnerer adressen.
 async function handleHotelbedsKopier(request, env) {
@@ -1396,9 +1541,9 @@ export default {
     }
 
     // KI-tekster til tilbud: bare der ANTHROPIC_API_KEY finnes (OK).
-    if (url.pathname === "/api/ki/tilbudstekst" || url.pathname === "/api/ki/hoydepunkter" || url.pathname === "/api/ki/flyrute") {
+    if (url.pathname === "/api/ki/tilbudstekst" || url.pathname === "/api/ki/hoydepunkter" || url.pathname === "/api/ki/flyrute" || url.pathname === "/api/ki/bildeplassering" || url.pathname === "/api/ki/bildebeskrivelse") {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), origin);
-      const handler = { "/api/ki/tilbudstekst": handleKiTilbudstekst, "/api/ki/hoydepunkter": handleKiHoydepunkter, "/api/ki/flyrute": handleKiFlyrute }[url.pathname];
+      const handler = { "/api/ki/tilbudstekst": handleKiTilbudstekst, "/api/ki/hoydepunkter": handleKiHoydepunkter, "/api/ki/flyrute": handleKiFlyrute, "/api/ki/bildeplassering": handleKiBildeplassering, "/api/ki/bildebeskrivelse": handleKiBildebeskrivelse }[url.pathname];
       const resp = request.method === "POST" ? await handler(request, env) : jsonSvar({ error: "Ukjent endepunkt." }, 404);
       return cors(resp, origin);
     }

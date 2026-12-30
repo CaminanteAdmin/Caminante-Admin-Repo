@@ -538,6 +538,8 @@ function renderProfile(id){
     <div class="section">
       <h3>3. Bilder <span class="rm-bilde-teller" id="rmBildeTeller"></span></h3>
       <div class="upload-hint">Generelle bilder av reisemålet - brukes ved «Velg fra reisemål-oversikt» i Forslag.</div>
+      <!-- 30.12.2026 (OK): Claude skriver bildeteksten. Den brukes når Claude plasserer bildene i et tilbud. -->
+      <div class="hp-ki-linje" id="rmBildeKiLinje" style="display:none; margin-bottom:10px;"><button type="button" class="hp-ny-btn hp-ki-btn" id="rmBildeKiBtn">✦ Lag bildetekster med Claude</button> <span class="hp-ki-status" id="rmBildeKiStatus"></span></div>
       <div class="rm-img-grid" id="rmBildeGrid"></div>
       <input type="file" id="nyttRmBildeFile" accept="image/*" multiple style="margin-top:10px;">
     </div>
@@ -591,6 +593,22 @@ function renderProfile(id){
   // og må derfor oppdateres mellom hver fil). Stopper selv når grensen
   // nås underveis, i stedet for å telle kun ved starten - viktig hvis man
   // f.eks. velger 10 filer med bare 3 ledige plasser igjen.
+  // 30.12.2026: bildetekster med Claude til alle bilder som mangler.
+  document.getElementById("rmBildeKiBtn").addEventListener("click", async (e)=>{
+    const knapp = e.currentTarget, status = document.getElementById("rmBildeKiStatus");
+    const liste = r.bilder.filter(b=> !(b.alt_tekst || "").trim());
+    if(!liste.length) return;
+    knapp.disabled = true; status.className = "hp-ki-status";
+    let ok = 0, feil = 0, sisteFeil = "";
+    for(const [i, b] of liste.entries()){
+      status.textContent = `Claude ser på bilde ${i + 1} av ${liste.length} …`;
+      try{ if(await kiBildetekst(r, b)) ok++; } catch(err){ feil++; sisteFeil = err.message; }
+    }
+    knapp.disabled = false;
+    status.className = "hp-ki-status" + (feil ? " feil" : "");
+    status.textContent = `${ok} bildetekst${ok===1?"":"er"} lagt inn${feil ? ` - ${feil} feilet (${sisteFeil})` : ""}. Se over og rett det som ikke stemmer.`;
+    oppdaterRmBildeKi(r);
+  });
   document.getElementById("nyttRmBildeFile").addEventListener("change", async (e)=>{
     const filer = Array.from(e.target.files || []);
     if(!filer.length) return;
@@ -613,6 +631,7 @@ function renderProfile(id){
         r.bilder.push(data);
         lagtTil++;
         renderRmBilder(r);
+        if(FIRMA.moduler.ki) kiBildetekst(r, data);   // venter ikke - neste fil lastes opp imens
       } catch(err){ feilet++; console.error(err); }
     }
     if(feilet){ alert(`${feilet} av ${filer.length} bilder kunne ikke lastes opp.`); }
@@ -640,7 +659,37 @@ function renderProfile(id){
   });
 }
 
+/* ---------- Claude: bildetekster (30.12.2026, bare OK) ----------
+   Workeren (/api/ki/bildebeskrivelse) viser Claude en nedskalert kopi av
+   bildet og får en kort beskrivelse tilbake. Den lagres som bildetekst
+   (alt_tekst) og brukes av «Fyll tomme plasser med Claude» i tilbudet.
+   Bare bilder UTEN bildetekst får en - det du har skrevet selv blir stående. */
+async function kiBildetekst(r, b){
+  if(!FIRMA.moduler.ki || (b.alt_tekst || "").trim()) return false;
+  const headers = await bildebankAuthHeader();
+  const res = await fetch("/api/ki/bildebeskrivelse", { method:"POST", headers:{ ...headers, "Content-Type":"application/json" },
+    body: JSON.stringify({ url: b.bilde_url, reisemaal: [r.navn, r.land].filter(Boolean).join(", ") }) });
+  const data = await res.json().catch(()=> ({}));
+  if(!res.ok) throw new Error(data.error || "Noe gikk galt hos Claude.");
+  if((b.alt_tekst || "").trim()) return false;   // skrevet inn imens
+  const { error } = await window.sb.from("reisemaal_bilder").update({ alt_tekst: data.tekst }).eq("id", b.id);
+  if(error) throw new Error("Kunne ikke lagre bildetekst: " + error.message);
+  b.alt_tekst = data.tekst;
+  const felt = document.querySelector(`.rb-alt[data-id="${b.id}"]`);
+  if(felt && !felt.value) felt.value = data.tekst;
+  return true;
+}
+function oppdaterRmBildeKi(r){
+  const linje = document.getElementById("rmBildeKiLinje");
+  if(!linje) return;
+  const mangler = r.bilder.filter(b=> !(b.alt_tekst || "").trim()).length;
+  linje.style.display = FIRMA.moduler.ki && mangler ? "" : "none";
+  const knapp = document.getElementById("rmBildeKiBtn");
+  if(knapp && !knapp.disabled) knapp.textContent = `✦ Lag bildetekster med Claude (${mangler} mangler)`;
+}
+
 function renderRmBilder(r){
+  oppdaterRmBildeKi(r);
   const teller = document.getElementById("rmBildeTeller");
   if(teller) teller.textContent = `(${r.bilder.length} / ${REISEMAAL_BANK_BILDER_MAKS})`;
   const fileInput = document.getElementById("nyttRmBildeFile");
@@ -657,7 +706,7 @@ function renderRmBilder(r){
     card.innerHTML = `
       <img src="${escapeHtml(b.bilde_url)}">
       <div class="rm-img-body">
-        <input class="rb-alt" value="${escapeHtml(b.alt_tekst)}" placeholder="Bildetekst">
+        <input class="rb-alt" data-id="${escapeHtml(b.id)}" value="${escapeHtml(b.alt_tekst)}" placeholder="Bildetekst">
         <div class="rm-img-actions">
           <button class="rm-img-bytt">Bytt</button>
           <button class="rm-img-remove">Fjern</button>
@@ -670,6 +719,7 @@ function renderRmBilder(r){
       const { error } = await window.sb.from("reisemaal_bilder").update({ alt_tekst: e.target.value || null }).eq("id", b.id);
       if(error){ alert("Kunne ikke lagre bildetekst: " + error.message); return; }
       b.alt_tekst = e.target.value || null;
+      oppdaterRmBildeKi(r);
     });
     // v30: "Bytt" - laster opp en ny fil og ERSTATTER bilde_url på akkurat
     // denne raden (samme id/sortering/bildetekst beholdes), i stedet for at
