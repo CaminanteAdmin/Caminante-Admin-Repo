@@ -9,6 +9,7 @@
 <script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
 <style>
+  .toolbar .sidetittel{ font-size:19px; font-weight:650; margin:0 10px 0 0; white-space:nowrap; }
   .toolbar{
     display:flex;
     flex-wrap:wrap;
@@ -260,15 +261,8 @@
 </head>
 <body>
 
-<div class="topbar">
-  <a class="brand" href="index.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name">Reisemål</span></a>
-  <div class="user-area">
-    <span id="userName"></span>
-    <button class="logout-btn" id="logoutBtn">Logg ut</button>
-  </div>
-</div>
-
 <div class="toolbar">
+  <h1 class="sidetittel">Reisemål</h1>
   <input type="search" id="searchInput" placeholder="Søk på reisemål, by eller land…">
   <select id="filterLand"><option value="">Alle land</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>

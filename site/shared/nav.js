@@ -70,6 +70,23 @@
       .cam-sidebar-brand .cam-tagline{
         font-size:11px; color:#898781; margin-top:2px; display:block;
       }
+      .cam-bruker{
+        display:flex; align-items:center; gap:10px;
+        padding:12px 16px; border-top:1px solid var(--nav-kant, #e1e0d9);
+      }
+      .cam-bruker-bilde{
+        width:36px; height:36px; flex:0 0 36px; border-radius:50%;
+        object-fit:cover; background:${FIRMA.farger.navAktivBg};
+        display:flex; align-items:center; justify-content:center;
+        font-size:14px; font-weight:650; color:${FIRMA.farger.navAktiv};
+      }
+      .cam-bruker-tekst{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+      .cam-bruker-navn{ font-size:13.5px; font-weight:650; color:#0b0b0b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+      .cam-loggut{
+        border:0; background:none; padding:0; cursor:pointer;
+        font:inherit; font-size:12px; color:#6b6a66; text-decoration:underline; text-underline-offset:2px;
+      }
+      .cam-loggut:hover{ color:${FIRMA.farger.navAktiv}; }
       .cam-sidebar-nav{
         list-style:none; margin:0; padding:10px 0 16px;
         overflow-y:auto; flex:1 1 auto;
@@ -159,6 +176,7 @@
     aside.appendChild(brand);
 
     const nav = document.createElement("nav");
+    nav.style.cssText = "flex:1 1 auto; overflow-y:auto; min-height:0;";
     const ul = document.createElement("ul");
     ul.className = "cam-sidebar-nav";
 
@@ -211,7 +229,50 @@
 
     nav.appendChild(ul);
     aside.appendChild(nav);
+
+    // 31.12.2026: innlogget bruker nederst i menyen: bilde fra Personer
+    // (trip_leaders.profil_id), bare fornavn, og «Logg ut». Erstatter
+    // topplinjen som sidene hadde før.
+    const bruker = document.createElement("div");
+    bruker.className = "cam-bruker";
+    bruker.innerHTML = `<div class="cam-bruker-bilde" aria-hidden="true"></div>
+      <div class="cam-bruker-tekst"><span class="cam-bruker-navn"></span>
+      <button type="button" class="cam-loggut">Logg ut</button></div>`;
+    bruker.querySelector(".cam-loggut").addEventListener("click", async ()=>{
+      if(typeof doLogout === "function") return doLogout();
+      if(window.sb) await window.sb.auth.signOut();
+      location.href = "login.html";
+    });
+    aside.appendChild(bruker);
+    fyllBruker(bruker);
     return aside;
+  }
+
+  async function fyllBruker(el){
+    try{
+      if(!window.sb) return;
+      const { data: { session } } = await window.sb.auth.getSession();
+      if(!session) return;
+      const uid = session.user.id;
+      const [{ data: profil }, { data: person }] = await Promise.all([
+        window.sb.from("profiles").select("navn").eq("id", uid).maybeSingle(),
+        window.sb.from("trip_leaders").select("id").eq("profil_id", uid).limit(1).maybeSingle()
+      ]);
+      const fullt = (profil && profil.navn) || session.user.email || "";
+      const fornavn = String(fullt).trim().split(/[\s@]+/)[0];
+      el.querySelector(".cam-bruker-navn").textContent = fornavn;
+      const plass = el.querySelector(".cam-bruker-bilde");
+      plass.textContent = fornavn.charAt(0).toUpperCase();
+      if(person){
+        const { data: bilde } = await window.sb.from("trip_leader_images").select("bilde_url")
+          .eq("trip_leader_id", person.id).order("sortering").limit(1).maybeSingle();
+        if(bilde && bilde.bilde_url){
+          const img = document.createElement("img");
+          img.className = "cam-bruker-bilde"; img.alt = ""; img.src = bilde.bilde_url;
+          img.onload = ()=> plass.replaceWith(img);
+        }
+      }
+    } catch(err){ /* menyen virker uten brukerfeltet */ }
   }
 
   function init(){

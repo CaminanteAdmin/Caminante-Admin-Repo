@@ -50,6 +50,8 @@
      en fast top:74px og forsvant bak headeren så snart den vokste. */
   .sticky-topp{ position:sticky; top:0; z-index:5; background:var(--surface-1); }
   .editor-header .left{ flex:1 1 320px; min-width:260px; }
+  .editor-header .nr .sti{ color:var(--accent); text-decoration:none; font-weight:600; }
+  .editor-header .nr .sti:hover{ text-decoration:underline; }
   .editor-header .nr{ font-size:11.5px; color:var(--ink-muted); font-variant-numeric:tabular-nums; }
   .editor-header #f-tittel{
     font-size:19px;
@@ -966,14 +968,6 @@
 </head>
 <body>
 
-<div class="topbar">
-  <a class="brand" href="forslag.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name" data-f>{{Tilbud}}</span></a>
-  <div class="user-area">
-    <span id="userName"></span>
-    <button class="logout-btn" id="logoutBtn">Logg ut</button>
-  </div>
-</div>
-
 <div id="loadMsg" class="load-msg" data-f>Laster {{tilbud}}…</div>
 
 <div id="editorArea" style="display:none;">
@@ -981,7 +975,7 @@
   <div class="sticky-topp">
   <div class="editor-header">
     <div class="left">
-      <div class="nr" id="f-nr"></div>
+      <div class="nr"><a class="sti" href="forslag.html" data-f>{{Tilbud}}</a> / <span id="f-nr"></span></div>
       <!-- 29.12.2026: «Kunde – reisemål», regnes ut (lagres i forslag.tittel). -->
       <div id="f-tittel"></div>
       <div class="kalkyle-info" id="kalkyleInfo"></div>

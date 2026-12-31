@@ -24,6 +24,7 @@
      full begrunnelse) - overstyrer body-bakgrunnen lokalt, uendret i
      shared/style.css. */
   body{ background:var(--side-bg, var(--surface-1)); }
+  .toolbar .sidetittel{ font-size:19px; font-weight:650; margin:0 10px 0 0; white-space:nowrap; }
   .toolbar{
     display:flex;
     flex-wrap:wrap;
@@ -157,15 +158,8 @@
 </head>
 <body>
 
-<div class="topbar">
-  <a class="brand" href="index.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name" data-f>{{Tilbud}}</span></a>
-  <div class="user-area">
-    <span id="userName"></span>
-    <button class="logout-btn" id="logoutBtn">Logg ut</button>
-  </div>
-</div>
-
 <div class="toolbar">
+  <h1 class="sidetittel" data-f>{{Tilbud}}</h1>
   <input type="search" id="searchInput" placeholder="Søk på kunde eller destinasjon…">
   <select id="filterKundetype"><option value="">Alle kundetyper</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>

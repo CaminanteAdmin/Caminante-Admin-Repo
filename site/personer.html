@@ -24,6 +24,7 @@
      Samme mønster som reisemaal.html/hoteller.html: liste + profilpanel,
      hver endring lagres direkte når feltet forlates.
      ==================================================================== */
+  .toolbar .sidetittel{ font-size:19px; font-weight:650; margin:0 10px 0 0; white-space:nowrap; }
   .toolbar{
     display:flex; flex-wrap:wrap; gap:10px; align-items:center;
     padding:14px 24px; background:var(--surface-1);
@@ -164,15 +165,8 @@
 </head>
 <body>
 
-<div class="topbar">
-  <a class="brand" href="index.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name">Personer</span></a>
-  <div class="user-area">
-    <span id="userName"></span>
-    <button class="logout-btn" id="logoutBtn">Logg ut</button>
-  </div>
-</div>
-
 <div class="toolbar">
+  <h1 class="sidetittel">Personer</h1>
   <input type="search" id="searchInput" placeholder="Søk på navn…">
   <button class="action primary" id="newPersonBtn">+ Ny person</button>
   <span class="count-pill" id="countPill"></span>
