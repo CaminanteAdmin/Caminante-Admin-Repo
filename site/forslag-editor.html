@@ -1833,7 +1833,8 @@ function renderGrunninfo(){
   el("f-nr").textContent = f.forslagsnummer || "";
   setTimeout(oppdaterEditorNavn, 0);   // etter at kunde og reisemål er fylt inn
   el("f-status").value = f.status || "Utkast";
-  el("g-destinasjon").value = f.destinasjon || "";
+  // 31.12.2026: tom tittel med koblet reisemål viser navnet på reisemålet.
+  el("g-destinasjon").value = f.destinasjon || ((f.reisemaal_id && (reisemaalOversikt.find(x=> x.id === f.reisemaal_id) || {}).navn) || "").slice(0, 35);
   el("g-kundetype").value = f.kundetype || FIRMA.standardKundetype;
   el("g-kontaktperson").value = f.kontaktperson || "";
   radgiverValgFor(radgiverVerdi(f));
@@ -4168,6 +4169,15 @@ async function sjekkPdfTittel(){
   oppdaterPdfVarsler();
 }
 el("g-destinasjon").addEventListener("input", sjekkPdfTittel);
+// 31.12.2026: Tittel står aldri tom når et reisemål er koblet. Tømmer man
+// feltet, settes navnet på reisemålet inn igjen når man går ut av feltet
+// (før autolagringen, som lytter på dokumentet).
+el("g-destinasjon").addEventListener("change", ()=>{
+  const felt = el("g-destinasjon"), rid = state.forslag.reisemaal_id;
+  if(felt.value.trim() || !rid) return;
+  felt.value = ((reisemaalOversikt.find(x=> x.id === rid) || {}).navn || "").slice(0, 35);
+  sjekkPdfTittel();
+});
 
 /* Samler det som må rettes før dokumentet kan genereres, øverst i editoren.
    Alt regnes fra state (ikke DOM), samme kilde som lagringen. */
@@ -4422,6 +4432,13 @@ function velgReisemaalInn(id){
   // Siste rettingsrunde pkt 1: etter «Fjern» (reisemaal_id = null) skal en
   // ny kobling ikke rydde bort høydepunktene - bare et faktisk BYTTE gjør det.
   if(f.reisemaal_id && f.reisemaal_id !== r.id) state.hoydepunkter = [];
+  // 31.12.2026: Tittel blir navnet på reisemålet når feltet er tomt eller
+  // fortsatt har navnet på det forrige reisemålet. En tittel man har skrevet
+  // selv, blir stående.
+  const tittelFelt = el("g-destinasjon");
+  const forrigeNavn = ((reisemaalOversikt.find(x=> x.id === f.reisemaal_id) || {}).navn || "").trim();
+  const naaTittel = tittelFelt.value.trim();
+  if(!naaTittel || (forrigeNavn && naaTittel === forrigeNavn)){ tittelFelt.value = (r.navn || "").slice(0, 35); sjekkPdfTittel(); }
   const gammelDest = destinasjonFlyplass();
   f.reisemaal_id = r.id;
   if(brukDestinasjonFlyplass(gammelDest, destinasjonFlyplass())){ renderTransport(); syncOgRenderInkludert(); }
