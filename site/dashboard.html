@@ -61,7 +61,7 @@
         <a class="dknapp" href="forslag.html?ny=1" id="nyttTilbud" data-f>+ Nytt {{tilbud}}</a>
       </section>
       <section class="dkort" id="kortMinne">
-        <h2>Nytt i felles minne</h2>
+        <h2>Nytt i felles minne<a href="#" id="minneLenke" hidden>Felles minne</a></h2>
         <div id="minneListe"><div class="dtom">Henter …</div></div>
       </section>
     </div>
@@ -81,7 +81,18 @@ const grid = document.getElementById("dgrid");
 
 // Uten KI-chat (eller uten tilgang) får de andre kortene hele bredden.
 if(!FIRMA.moduler.kiChat){ grid.classList.add("uten-ki"); document.getElementById("kortMinne").remove(); }
-window.addEventListener("kiChat:tilgang", (e)=>{ if(!e.detail.ok) grid.classList.add("uten-ki"); });
+window.addEventListener("kiChat:tilgang", (e)=>{
+  if(!e.detail.ok){ grid.classList.add("uten-ki"); return; }
+  document.getElementById("minneLenke").hidden = false;
+});
+// «Felles minne» åpner lista i chat-kortet (samme som knappen der).
+document.getElementById("minneLenke").addEventListener("click", (e)=>{
+  e.preventDefault();
+  const k = document.querySelector('#kiChatInnebygd [data-k="minne"]');
+  if(!k) return;
+  if(!k.classList.contains("aktiv")) k.click();
+  document.getElementById("kiKort").scrollIntoView({ behavior:"smooth", block:"nearest" });
+});
 
 function hilsen(navn){
   const t = new Date().getHours();
