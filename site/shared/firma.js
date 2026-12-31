@@ -33,6 +33,7 @@ window.FIRMA = {
   ],
   "standardKundetype": "Annen gruppe",
   "moduler": {
+    "dashboard": false,   // Dashboard-siden (dashboard.html): KI-chatten som største kort, og snarveier
     "skoler": false,
     "nesteSamtale": false,
     "hotelbeds": false,
@@ -45,24 +46,13 @@ window.FIRMA = {
   },
   "meny": [
     {
-      "label": "Gruppetilbud",
-      "href": "forslag.html"
-    },
-    {
-      "label": "Reisemål",
-      "href": "reisemaal.html"
-    },
-    {
-      "label": "Hoteller",
-      "href": "hoteller.html"
-    },
-    {
-      "label": "Personer",
-      "href": "personer.html"
-    },
-    {
-      "label": "Standardtekster",
-      "href": "standardtekster.html"
+      "label": "Gruppetilbud", "href": "forslag.html", "ikon": "users-group", "ogsaa": ["forslag-editor.html"],
+      "under": [
+        { "label": "Reisemål", "href": "reisemaal.html" },
+        { "label": "Hoteller", "href": "hoteller.html" },
+        { "label": "Personer", "href": "personer.html" },
+        { "label": "Standardtekster", "href": "standardtekster.html" }
+      ]
     }
   ],
   "farger": {

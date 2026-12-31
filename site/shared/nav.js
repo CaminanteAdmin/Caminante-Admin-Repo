@@ -10,14 +10,26 @@
    knapp på mobil, overlay) - ingen andre endringer kreves på siden.
    Skal IKKE inkluderes på login.html.
 
-   Nytt menypunkt = én ny linje i CAM_NAV_ITEMS under. Sett `href` for
-   et fungerende punkt, eller `disabled:true` for et kommende punkt
-   (vises gråtonet med en "Snart"-merking, uten lenke).
+   Menypunktene står i FIRMA.meny (shared/firma.js). Sett `href` for et
+   fungerende punkt, eller `disabled:true` for et kommende punkt (vises
+   gråtonet med en "Snart"-merking, uten lenke).
+   31.12.2026: et punkt kan ha `under: [...]` med underpunkter. De vises
+   alltid, med mindre skrift og innrykk, under hovedpunktet. `ogsaa: [...]`
+   er andre sider som også markerer punktet (f.eks. forslag-editor.html
+   under Gruppetilbud). `ikon` er navnet på et ikon i IKONER under.
    ==================================================================== */
 (function(){
 
   // Menypunktene står i shared/firma.js (FIRMA.meny), ett sett per firma.
   const CAM_NAV_ITEMS = FIRMA.meny;
+  // Ikoner (Tabler Icons, MIT-lisens, outline), brukt med `ikon` i FIRMA.meny.
+  const IKONER = {
+    "layout-dashboard": ["M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1", "M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1", "M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1", "M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"],
+    "calculator": ["M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14", "M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1", "M8 14l0 .01", "M12 14l0 .01", "M16 14l0 .01", "M8 17l0 .01", "M12 17l0 .01", "M16 17l0 .01"],
+    "users-group": ["M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M8 20a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1", "M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M17 10h2a2 2 0 0 1 2 2a1 1 0 0 1 -1 1h-2", "M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M6 13h-2a1 1 0 0 1 -1 -1a2 2 0 0 1 2 -2h2"]
+  };
+  const ikonSvg = (navn)=> IKONER[navn] ? `<svg class="cam-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKONER[navn].map(d=> `<path d="${d}"/>`).join("")}</svg>` : "";
+  const ALLE_PUNKTER = CAM_NAV_ITEMS.flatMap(p=> [p, ...(p.under || [])]);
 
   const CAM_SIDEBAR_WIDTH = 208; // px
 
@@ -62,22 +74,33 @@
       }
       .cam-sidebar-nav li{ margin:0; }
       .cam-nav-item{
-        display:flex; align-items:center; justify-content:space-between;
-        gap:8px;
-        padding:9px 18px;
-        font-size:13.5px;
+        display:flex; align-items:center; gap:9px;
+        margin:1px 10px; padding:7px 10px;
+        border-radius:8px;
+        font-size:13.5px; font-weight:500;
         color:#3d3c39;
         text-decoration:none;
-        border-left:2.5px solid transparent;
         cursor:pointer;
       }
+      .cam-nav-item > span:first-of-type{ flex:1 1 auto; }
+      .cam-ikon{ width:17px; height:17px; flex:0 0 17px; }
       a.cam-nav-item:hover{ background:var(--nav-hover, #f4f3ef); }
       .cam-nav-item.cam-active{
-        border-left-color:${FIRMA.farger.navAktiv};
         background:${FIRMA.farger.navAktivBg};
-        color:#0b0b0b;
+        color:${FIRMA.farger.navAktiv};
         font-weight:650;
       }
+      .cam-nav-item.cam-forelder{ color:#0b0b0b; font-weight:650; }
+      .cam-nav-sub{
+        list-style:none; margin:2px 0 8px 28px; padding:0 0 0 6px;
+        border-left:2px solid color-mix(in srgb, ${FIRMA.farger.navAktiv} 30%, transparent);
+      }
+      .cam-nav-sub .cam-nav-item{
+        margin:0 10px 0 0; padding:4px 10px;
+        font-size:12.5px; font-weight:400;
+        color:color-mix(in srgb, ${FIRMA.farger.navAktiv} 30%, #555);
+      }
+      .cam-nav-sub .cam-nav-item.cam-active{ font-weight:650; color:${FIRMA.farger.navAktiv}; }
       .cam-nav-item.cam-disabled{
         color:#b3b1a9;
         cursor:default;
@@ -134,36 +157,50 @@
     const ul = document.createElement("ul");
     ul.className = "cam-sidebar-nav";
 
-    CAM_NAV_ITEMS.forEach(item=>{
-      const li = document.createElement("li");
-      // Et menypunkt kan peke på samme fil med ulik spørrestreng
-      // (reiser.html vs. reiser.html?type=bibelcamp). Aktiv-markeringen
-      // sammenligner derfor både fil og spørrestreng: et punkt MED
-      // spørrestreng er aktivt når den matcher nøyaktig, et punkt UTEN er
-      // aktivt når siden ikke har noen spørrestreng som et annet punkt eier.
-      const hrefFil = item.href ? item.href.split("?")[0] : null;
-      const hrefSporring = (item.href && item.href.includes("?")) ? item.href.split("?")[1] : "";
-      const sidensSporring = window.location.search.replace(/^\?/, "");
-      const eidAvAnnet = CAM_NAV_ITEMS.some(o => o !== item && o.href && o.href.split("?")[0] === file
+    // Et menypunkt kan peke på samme fil med ulik spørrestreng
+    // (reiser.html vs. reiser.html?type=bibelcamp). Aktiv-markeringen
+    // sammenligner derfor både fil og spørrestreng: et punkt MED
+    // spørrestreng er aktivt når den matcher nøyaktig, et punkt UTEN er
+    // aktivt når siden ikke har noen spørrestreng som et annet punkt eier.
+    const sidensSporring = window.location.search.replace(/^\?/, "");
+    function erAktiv(item){
+      if(item.disabled || !item.href) return false;
+      if((item.ogsaa || []).includes(file)) return true;
+      const hrefFil = item.href.split("?")[0];
+      const hrefSporring = item.href.includes("?") ? item.href.split("?")[1] : "";
+      const eidAvAnnet = ALLE_PUNKTER.some(o => o !== item && o.href && o.href.split("?")[0] === file
                                                 && o.href.includes("?") && o.href.split("?")[1] === sidensSporring);
-      const isActive = !item.disabled && hrefFil === file
-        && (hrefSporring ? hrefSporring === sidensSporring : !eidAvAnnet);
+      return hrefFil === file && (hrefSporring ? hrefSporring === sidensSporring : !eidAvAnnet);
+    }
+    function lagPunkt(item, ekstraKlasse){
       const el = document.createElement(item.disabled ? "span" : "a");
-      el.className = "cam-nav-item" + (isActive ? " cam-active" : "") + (item.disabled ? " cam-disabled" : "");
+      el.className = "cam-nav-item" + (erAktiv(item) ? " cam-active" : "") + (item.disabled ? " cam-disabled" : "") + (ekstraKlasse || "");
       if(!item.disabled) el.href = item.href;
-
+      if(item.ikon && IKONER[item.ikon]) el.insertAdjacentHTML("beforeend", ikonSvg(item.ikon));
       const labelSpan = document.createElement("span");
       labelSpan.textContent = item.label;
       el.appendChild(labelSpan);
-
       if(item.disabled){
         const tag = document.createElement("span");
         tag.className = "cam-soon-tag";
         tag.textContent = "Snart";
         el.appendChild(tag);
       }
+      return el;
+    }
 
-      li.appendChild(el);
+    CAM_NAV_ITEMS.forEach(item=>{
+      const li = document.createElement("li");
+      const under = item.under || [];
+      // Hovedpunktet er uthevet (men ikke markert) når man står på et underpunkt.
+      const barnAktivt = under.some(erAktiv);
+      li.appendChild(lagPunkt(item, barnAktivt && !erAktiv(item) ? " cam-forelder" : ""));
+      if(under.length){
+        const sub = document.createElement("ul");
+        sub.className = "cam-nav-sub";
+        under.forEach(u=>{ const l = document.createElement("li"); l.appendChild(lagPunkt(u)); sub.appendChild(l); });
+        li.appendChild(sub);
+      }
       ul.appendChild(li);
     });
 

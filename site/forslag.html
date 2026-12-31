@@ -517,6 +517,12 @@ document.querySelectorAll("thead th[data-key]").forEach(th=>{
   if(!ok) return;
   document.getElementById("mainArea").style.display = "block";
   renderList();
+  // 31.12.2026: «+ Nytt …» på Dashboard lenker hit med ?ny=1. Parameteren
+  // fjernes først, så en ny innlasting ikke lager et tilbud til.
+  if(new URLSearchParams(location.search).get("ny") === "1"){
+    history.replaceState(null, "", "forslag.html");
+    createForslag();
+  }
 })();
 </script>
 </body>

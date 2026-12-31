@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard – {{adminNavn}}</title>
+<meta name="firma-side" content="blaa">
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
+<link rel="stylesheet" href="shared/style.css">
+<!--
+  Dashboard (31.12.2026). Startsiden der FIRMA.moduler.dashboard er på (OK).
+  Siden er satt sammen av kort. KI-chatten er det største kortet: ki-chat.js
+  legger seg inn i #kiChatInnebygd (samme samtale som sidepanelet) og sender
+  "kiChat:tilgang". Uten tilgang skjules kortet, og de andre kortene får hele
+  bredden. Nye kort: et nytt <section class="dkort"> i #sidekort og en
+  funksjon som fyller det.
+-->
+<style>
+  .innhold{ padding:20px 24px 40px; max-width:1400px; }
+  .innhold h1{ font-size:20px; margin:0 0 16px; }
+  .dgrid{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(280px, 1fr); gap:16px; align-items:start; }
+  .dgrid.uten-ki{ grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+  .dgrid.uten-ki #kiKort{ display:none; }
+  #kiKort{ height:calc(100vh - 150px); min-height:520px; }
+  #kiChatInnebygd{ height:100%; }
+  #sidekort{ display:flex; flex-direction:column; gap:16px; }
+  .dgrid.uten-ki #sidekort{ display:contents; }
+  .dkort{ background:var(--surface-1); border:1px solid var(--card-border); border-radius:12px; padding:14px 16px; }
+  .dkort h2{ font-size:13px; font-weight:650; margin:0 0 10px; color:var(--ink-secondary); text-transform:uppercase; letter-spacing:.03em; display:flex; align-items:center; gap:8px; }
+  .dkort h2 a{ margin-left:auto; text-transform:none; letter-spacing:0; font-weight:600; font-size:12.5px; color:var(--accent); text-decoration:none; }
+  .drad{ display:block; padding:8px 0; border-top:1px solid var(--hairline); text-decoration:none; color:inherit; }
+  .drad:first-of-type{ border-top:0; padding-top:2px; }
+  a.drad:hover .dtittel{ color:var(--accent); }
+  .dtittel{ font-size:13.5px; font-weight:600; }
+  .dinfo{ font-size:12px; color:var(--ink-muted); margin-top:2px; }
+  .dtekst{ font-size:12.5px; color:var(--ink-secondary); margin-top:3px; line-height:1.45; }
+  .dtom{ font-size:13px; color:var(--ink-muted); }
+  .dknapp{ display:inline-block; margin-top:10px; padding:7px 12px; border-radius:7px; background:var(--accent); color:#fff; font-weight:600; font-size:13px; text-decoration:none; }
+  @media (max-width:1000px){ .dgrid{ grid-template-columns:1fr; } #kiKort{ height:70vh; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <a class="brand" href="index.html"><span class="company" data-f>{{adminNavn}}</span><span class="tool-name">Dashboard</span></a>
+  <div class="user-area">
+    <span id="userName"></span>
+    <button class="logout-btn" id="logoutBtn">Logg ut</button>
+  </div>
+</div>
+
+<div class="innhold">
+  <h1 id="hilsen">&nbsp;</h1>
+  <div class="dgrid" id="dgrid">
+    <section id="kiKort"><div id="kiChatInnebygd"></div></section>
+    <div id="sidekort">
+      <section class="dkort" id="kortTilbud">
+        <h2 data-f>Siste {{tilbud}}<a href="forslag.html">Se alle</a></h2>
+        <div id="tilbudListe"><div class="dtom">Henter …</div></div>
+        <a class="dknapp" href="forslag.html?ny=1" id="nyttTilbud" data-f>+ Nytt {{tilbud}}</a>
+      </section>
+      <section class="dkort" id="kortMinne">
+        <h2>Nytt i felles minne</h2>
+        <div id="minneListe"><div class="dtom">Henter …</div></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="shared/supabase-client.js"></script>
+<script src="shared/auth.js"></script>
+<script src="shared/nav.js"></script>
+<script>
+if(!FIRMA.moduler.dashboard) location.replace("forslag.html");
+const esc = (s)=> String(s == null ? "" : s).replace(/[&<>"']/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const dato = (t)=> t ? new Date(t).toLocaleDateString("nb-NO", { day:"numeric", month:"short" }) : "";
+const fornavn = (n)=> String(n || "").trim().split(/\s+/)[0];
+const grid = document.getElementById("dgrid");
+
+// Uten KI-chat (eller uten tilgang) får de andre kortene hele bredden.
+if(!FIRMA.moduler.kiChat){ grid.classList.add("uten-ki"); document.getElementById("kortMinne").remove(); }
+window.addEventListener("kiChat:tilgang", (e)=>{ if(!e.detail.ok) grid.classList.add("uten-ki"); });
+
+function hilsen(navn){
+  const t = new Date().getHours();
+  const h = t < 10 ? "God morgen" : t < 17 ? "Hei" : "God kveld";
+  document.getElementById("hilsen").textContent = navn ? `${h}, ${fornavn(navn)}` : h;
+}
+
+// «Kraków – Liknes skole, okt-27»: reisemålet (eller Tittel), kunden og
+// måned/år for avreise. Bare tilbud der brukeren er ansvarlig eller har laget det.
+const MND = ["jan","feb","mar","apr","mai","jun","jul","aug","sep","okt","nov","des"];
+const mndAar = (d)=>{ if(!d) return ""; const t = new Date(d); return isNaN(t) ? "" : `${MND[t.getMonth()]}-${String(t.getFullYear()).slice(2)}`; };
+async function visTilbud(bruker){
+  const boks = document.getElementById("tilbudListe");
+  const { data, error } = await window.sb.from("forslag")
+    .select("id,forslagsnummer,destinasjon,reisemaal_id,kunde_navn,fra_dato,status,sist_endret")
+    .or(`ansvarlig.eq.${bruker},opprettet_av.eq.${bruker}`)
+    .order("sist_endret", { ascending:false }).limit(6);
+  if(error){ boks.innerHTML = `<div class="dtom">${esc(error.message)}</div>`; return; }
+  if(!data.length){ boks.innerHTML = `<div class="dtom">Du har ingen ${esc(FIRMA.tekst.tilbud || "tilbud")} ennå.</div>`; return; }
+  const rid = [...new Set(data.map(f=> f.reisemaal_id).filter(Boolean))];
+  const rmNavn = new Map();
+  if(rid.length){ const { data: rm } = await window.sb.from("reisemaal").select("id,navn").in("id", rid); (rm || []).forEach(r=> rmNavn.set(r.id, r.navn)); }
+  boks.innerHTML = data.map(f=>{
+    const sted = (f.destinasjon || "").trim() || rmNavn.get(f.reisemaal_id) || "";
+    const forste = [sted, (f.kunde_navn || "").trim()].filter(Boolean).join(" – ") || "Uten tittel";
+    const naar = mndAar(f.fra_dato);
+    return `<a class="drad" href="forslag-editor.html?id=${encodeURIComponent(f.id)}">
+      <div class="dtittel">${esc(forste)}${naar ? `, ${esc(naar)}` : ""}</div>
+      <div class="dinfo">${esc([f.forslagsnummer, f.status].filter(Boolean).join(" · "))}</div></a>`;
+  }).join("");
+}
+
+async function visMinne(){
+  const boks = document.getElementById("minneListe"); if(!boks) return;
+  const { data, error } = await window.sb.from("ki_minne").select("id,tittel,sak,opprettet_av,opprettet").order("opprettet", { ascending:false }).limit(5);
+  if(error){ boks.innerHTML = `<div class="dtom">${esc(error.message)}</div>`; return; }
+  if(!data.length){ boks.innerHTML = '<div class="dtom">Ingen notater ennå.</div>'; return; }
+  const ider = [...new Set(data.map(r=> r.opprettet_av).filter(Boolean))];
+  const navn = new Map();
+  if(ider.length){ const { data: p } = await window.sb.from("profiles").select("id,navn").in("id", ider); (p || []).forEach(x=> navn.set(x.id, x.navn)); }
+  boks.innerHTML = data.map(r=> `<div class="drad">
+      <div class="dtittel">${esc(r.tittel)}</div>
+      <div class="dtekst">${esc(String(r.sak || "").slice(0, 140))}${String(r.sak || "").length > 140 ? " …" : ""}</div>
+      <div class="dinfo">${esc(fornavn(navn.get(r.opprettet_av)) || "Ukjent")} · ${esc(dato(r.opprettet))}</div></div>`).join("");
+}
+
+(async ()=>{
+  const session = await requireLogin();
+  if(!session) return;
+  const { data: profil } = await window.sb.from("profiles").select("navn").eq("id", session.user.id).maybeSingle();
+  hilsen(profil && profil.navn);
+  visTilbud(session.user.id);
+  visMinne();
+})();
+</script>
+</body>
+</html>

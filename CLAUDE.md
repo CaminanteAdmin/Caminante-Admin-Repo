@@ -75,3 +75,4 @@ Standardtekstene for nye gruppetilbud redigeres i fanen Standardtekster (tabelle
 - **Rutekart** mellom utreise og retur i PDF-en; «Tøm programmet» i Program-fanen.
 - Slått av i Caminante: Hotelbeds, Claude (`FIRMA.moduler.ki`, ingen nøkkel i workeren), formalia i PDF-bunnteksten (`FIRMA.moduler.pdfFormalia`) og «Tilbud gitt av» (`FIRMA.moduler.bruktAv`). Caminantes PDF-bunntekst skal ikke endres.
 - RGF-logoen i Caminantes PDF ble lagt inn for visuell test; det er ikke bekreftet at Jan Tores firma er medlem av Reisegarantifondet.
+- **Meny i to nivåer** (31.12.2026): Gruppetilbud er nivå 1, med Reisemål, Hoteller, Personer og Standardtekster under (`under` og `ogsaa` i `FIRMA.meny`, se `nav.js`). Caminante har ikke Dashboard (`FIRMA.moduler.dashboard = false`, `dashboard.html` sender til Gruppetilbud).

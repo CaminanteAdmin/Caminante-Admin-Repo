@@ -3,6 +3,11 @@
 // Knappen vises bare når workeren svarer ja på /api/ki/chat/tilgang
 // (KI_CHAT_BRUKERE i wrangler.jsonc). Navnet kommer fra FIRMA.tekst.kiNavn.
 //
+// 31.12.2026: har siden et element med id="kiChatInnebygd" (Dashboard),
+// vises chatten inne i det i stedet for som sidepanel, og knappen nede til
+// høyre vises ikke. Samtalen er den samme. Siden får hendelsen
+// "kiChat:tilgang" med detail {ok:true|false}.
+//
 // Samtalene ligger i ki_samtaler/ki_meldinger (private, RLS). Felles minne
 // ligger i ki_minne og lagres bare når rådgiveren trykker «Lagre for alle».
 // Svaret fra workeren strømmes som server-sent events: {t:"tekst"|"status"|
@@ -68,6 +73,8 @@
   .kc-panel{ position:fixed; top:0; right:0; bottom:0; width:630px; max-width:100vw; z-index:950; background:var(--surface-1, #fff); border-left:1px solid var(--hairline, #d8dee8); box-shadow:-8px 0 24px rgba(0,20,40,.12); display:flex; flex-direction:column; font-family:inherit; font-size:13.5px; color:var(--ink-primary, #1f2a37); transform:translateX(105%); transition:transform .18s ease; }
   body.kc-apen .kc-panel{ transform:none; }
   @media (max-width:700px){ .kc-panel{ width:100vw; } }
+  .kc-panel.kc-innebygd{ position:relative; top:auto; right:auto; bottom:auto; width:auto; max-width:none; height:100%; min-height:520px; z-index:auto; transform:none; transition:none; box-shadow:none; border:1px solid var(--card-border, #d8dee8); border-radius:12px; overflow:hidden; }
+  .kc-panel.kc-innebygd .kc-lukk{ display:none; }
   .kc-topp{ display:flex; align-items:center; gap:4px; padding:12px 10px 12px 14px; border-bottom:1px solid var(--hairline, #d8dee8); }
   .kc-tittel{ font-weight:700; font-size:19px; color:var(--accent, #0c5bd8); margin-right:auto; white-space:nowrap; }
   /* Knappene i aksentfargen, lys bakgrunn; aktiv visning fylt. */
@@ -176,7 +183,7 @@
   function tegnChat(){
     if(!meldinger.length && !utkast){
       const forslag = ["Hvilke hoteller har vi tilbudt i …?", "Skriv et svar til en kunde om …", "Foreslå et dagsprogram for …", "Oversett til engelsk: …"];
-      innhold.innerHTML = `<div class="kc-intro">Hei! Spør meg om tilbud, hoteller og reisemål i OK Admin, eller om alt annet du lurer på.</div>
+      innhold.innerHTML = `<div class="kc-intro">Hei! Spør meg om tilbud, hoteller og reisemål i ${esc(FIRMA.tekst.adminNavn)}, eller om alt annet du lurer på.</div>
         <div class="kc-forslag">${forslag.map(f=> `<button type="button">${esc(f)}</button>`).join("")}</div>`;
       innhold.querySelectorAll(".kc-forslag button").forEach(b=> b.addEventListener("click", ()=>{
         ta.value = b.textContent.replace(/…\??$/, ""); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -425,7 +432,7 @@
     if(k.dataset.k === "samtaler" || k.dataset.k === "minne"){ visning = visning === k.dataset.k ? "chat" : k.dataset.k; if(visning === "minne") minneRader = null; tegn(); return; }
     if(k.dataset.k === "minne-fast"){
       const t = ta.value.trim();
-      // Pamela lager notatet: av teksten i feltet, ellers av samtalen så langt.
+      // KI-hjelpen lager notatet: av teksten i feltet, ellers av samtalen så langt.
       if(pagar) return;
       if(t){ ta.value = ""; send("Lagre dette i felles minne: " + t); }
       else if(meldinger.some(m=> m.rolle === "user")) send("Lagre det viktigste fra samtalen over i felles minne.");
@@ -444,22 +451,25 @@
     if(filer.length){ e.preventDefault(); leggTilFiler(filer); }
   });
   panel.querySelector('input[type="file"]').addEventListener("change", (e)=>{ const f = [...e.target.files]; e.target.value = ""; leggTilFiler(f); });
-  document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && document.body.classList.contains("kc-apen")) lukk(); });
+  document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && document.body.classList.contains("kc-apen") && !panel.classList.contains("kc-innebygd")) lukk(); });
 
   // ---------- Start: bare når workeren sier ja ----------
   (async ()=>{
+    const meld = (ok)=> window.dispatchEvent(new CustomEvent("kiChat:tilgang", { detail:{ ok } }));
     try{
       const res = await fetch("/api/ki/chat/tilgang", { headers: await authHeader() });
-      if(!res.ok) return;
-    } catch(err){ return; }
-    document.body.appendChild(knapp);
-    document.body.appendChild(panel);
+      if(!res.ok){ meld(false); return; }
+    } catch(err){ meld(false); return; }
+    const plass = document.getElementById("kiChatInnebygd");
+    if(plass){ panel.classList.add("kc-innebygd"); plass.appendChild(panel); }
+    else { document.body.appendChild(knapp); document.body.appendChild(panel); }
+    meld(true);
     if(samtaleId){
       const { data } = await window.sb.from("ki_meldinger").select("rolle,innhold,opprettet").eq("samtale_id", samtaleId).order("opprettet", { ascending:true });
       if(data && data.length) meldinger = data.map(m=> ({ rolle: m.rolle, innhold: m.innhold }));
       else { samtaleId = null; lagerSett("samtale", null); }
     }
     tegn();
-    if(lagerHent("apen")) apne();
+    if(!plass && lagerHent("apen")) apne();
   })();
 })();
