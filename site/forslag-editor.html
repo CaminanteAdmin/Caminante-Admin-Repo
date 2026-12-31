@@ -1019,9 +1019,9 @@
   <div class="tab-nav" id="tabNav">
     <button class="tab-btn active" data-tab="grunninfo">Reiseinfo</button>
     <button class="tab-btn" data-tab="hotell">Hotell</button>
-    <button class="tab-btn" data-tab="program">Program</button>
     <button class="tab-btn" data-tab="pris">Priser</button>
     <button class="tab-btn" data-tab="presentasjon">Presentasjon</button>
+    <button class="tab-btn" data-tab="program">Program</button>
     <button class="tab-btn" data-tab="vilkaar">Vilkår og frister</button>
     <button class="tab-btn" data-tab="bilder">Bilder</button>
     <div class="tab-nav-arrows" id="tabNavArrows">
@@ -1171,7 +1171,7 @@
       <div class="grunninfo-col-flyki" id="flyKiKolonne" style="display:none;">
         <div class="card">
           <div class="ki-tittel-rad"><div class="card-title">Flyinformasjon</div><button type="button" class="small-btn" id="btnFlyManuell">Rediger manuelt</button></div>
-          <textarea class="fr-tekst" id="flyKiTekst" data-f placeholder="Lim inn reiserute eller et skjermbilde (Cmd+V). Du kan også slippe eller laste opp bilder eller PDF-er, gjerne flere samtidig (f.eks. utreise og retur). {{kiNavn}} fyller ut flightene med en gang."></textarea>
+          <textarea class="fr-tekst" id="flyKiTekst" data-f placeholder="Lim inn reiserute her. Du kan også laste opp reiseruten som bilde eller PDF, i én eller flere filer. {{kiNavn}} fyller ut flightene, husk å dobbeltsjekke."></textarea>
           <div class="fr-linje"><label class="small-btn fr-fil-knapp">Last opp filer<input type="file" id="flyKiFil" accept="image/*,application/pdf" multiple hidden></label><span class="fr-status" id="flyKiStatus"></span><button type="button" class="small-btn" id="btnFlyAngre" style="display:none;">Angre</button><span class="fr-valg" id="flyValg" style="display:none;"><button type="button" class="small-btn" id="btnFlyLeggTil">Legg til</button><button type="button" class="small-btn" id="btnFlyErstatt">Erstatt</button></span></div>
           <div id="flySammendrag"></div>
         </div>
