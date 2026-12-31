@@ -65,6 +65,8 @@
       .cam-sidebar-brand .cam-company{
         font-weight:650; font-size:14.5px; color:#0b0b0b; display:block;
       }
+      .cam-sidebar-brand .cam-logo{ display:block; height:42px; width:auto; }
+      .cam-sidebar-brand a{ text-decoration:none; display:inline-block; }
       .cam-sidebar-brand .cam-tagline{
         font-size:11px; color:#898781; margin-top:2px; display:block;
       }
@@ -150,7 +152,10 @@
 
     const brand = document.createElement("div");
     brand.className = "cam-sidebar-brand";
-    brand.innerHTML = `<span class="cam-company">${FIRMA.tekst.merke}</span><span class="cam-tagline">Admin</span>`;
+    // 31.12.2026: FIRMA.navLogo (bildefil i site/) vises i stedet for firmanavnet.
+    brand.innerHTML = FIRMA.navLogo
+      ? `<a href="index.html"><img class="cam-logo" src="${FIRMA.navLogo}" alt="${FIRMA.tekst.merke}"></a><span class="cam-tagline">Admin</span>`
+      : `<span class="cam-company">${FIRMA.tekst.merke}</span><span class="cam-tagline">Admin</span>`;
     aside.appendChild(brand);
 
     const nav = document.createElement("nav");
