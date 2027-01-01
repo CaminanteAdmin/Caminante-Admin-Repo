@@ -93,7 +93,7 @@
   .toolbar.fri .kun-mine{ padding:0 12px; margin:0; }
   .toolbar.fri .kun-mine:hover, .toolbar.fri button.reset:hover, .toolbar.fri select:hover{ border-color:var(--accent); background:#d6e4f8; }
   .toolbar.fri .kun-mine:has(input:checked){ background:#d6e4f8; border-color:var(--accent); color:var(--ink-primary); }
-  .toolbar.fri button.action.primary{ margin-left:auto; background:var(--accent); border-color:var(--accent); color:#fff; }
+  .toolbar.fri button.action.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
   .list-panel h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
   /* v1: samme kortstil som Priskalkulatorens oversiktsside - blå kant/
      tabelltopp/hover i stedet for nøytral grå, litt større padding. */
@@ -192,11 +192,11 @@
 <body>
 
 <div class="toolbar fri">
+  <button class="action primary" id="newForslagBtn" data-f>+ Nytt {{tilbud}}</button>
   <input type="search" id="searchInput" placeholder="Søk på kunde eller destinasjon…">
   <select id="filterKundetype"><option value="">Alle kundetyper</option></select>
   <label class="kun-mine"><input type="checkbox" id="kunMine"> <span data-f>Kun mine {{tilbud}}</span></label>
   <button class="reset" id="resetFilters">Nullstill filter</button>
-  <button class="action primary" id="newForslagBtn" data-f>+ Nytt {{tilbud}}</button>
 </div>
 
 <div id="loadMsg" class="load-msg" data-f>Laster {{tilbud}}…</div>

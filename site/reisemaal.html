@@ -80,7 +80,7 @@
   .toolbar.fri .kun-kvalitet{ padding:0 12px; }
   .toolbar.fri .kun-kvalitet:hover, .toolbar.fri button.reset:hover, .toolbar.fri select:hover{ border-color:var(--accent); background:#d6e4f8; }
   .toolbar.fri .kun-kvalitet:has(input:checked){ background:#fff3d1; border-color:#e0a800; color:var(--ink-primary); }
-  .toolbar.fri button.action.primary{ margin-left:auto; background:var(--accent); border-color:var(--accent); color:#fff; }
+  .toolbar.fri button.action.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
   .list-panel{
     background:var(--surface-1);
     border:1px solid var(--hairline);
@@ -324,11 +324,11 @@
 <body>
 
 <div class="toolbar fri">
+  <button class="action primary" id="newReisemaalBtn">+ Nytt reisemål</button>
   <input type="search" id="searchInput" placeholder="Søk på reisemål eller land…">
   <select id="filterLand"><option value="">Alle land</option></select>
   <label class="kun-kvalitet"><input type="checkbox" id="kunKvalitet"> Vis kun kvalitetssikrede reisemål</label>
   <button class="reset" id="resetFilters">Nullstill filter</button>
-  <button class="action primary" id="newReisemaalBtn">+ Nytt reisemål</button>
 </div>
 
 <div id="loadMsg" class="load-msg">Laster reisemål…</div>

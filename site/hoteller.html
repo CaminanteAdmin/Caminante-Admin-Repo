@@ -65,6 +65,21 @@
   .main{
     padding:16px 24px 32px;
   }
+  /* 2.1.2027: samme oppsett som Reisemål og Gruppetilbud - ingen hvit topplinje
+     eller overskrift, knapper og filtre står som egne elementer over boksen. */
+  .toolbar.fri{ background:none; border-bottom:none; position:static; padding:20px 24px 0; gap:8px; }
+  .toolbar.fri input[type="search"], .toolbar.fri select, .toolbar.fri button.reset, .toolbar.fri button.action{
+    height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); font-size:13px;
+  }
+  .toolbar.fri input[type="search"]{ flex:0 1 340px; padding:0 12px; }
+  /* Egen pil, så den ikke ligger helt inntil kanten. */
+  .toolbar.fri select{ -webkit-appearance:none; appearance:none; padding:0 32px 0 12px; cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235b6b82' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 12px center; }
+  .toolbar.fri button.reset, .toolbar.fri button.action{ padding:0 14px; font-weight:600; }
+  .toolbar.fri button.reset:hover, .toolbar.fri select:hover{ border-color:var(--accent); background:#d6e4f8; }
+  .toolbar.fri button.action.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .list-panel h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
   .list-panel{
     background:var(--surface-1);
     border:1px solid var(--hairline);
@@ -296,20 +311,18 @@
 </head>
 <body>
 
-<div class="toolbar">
-  <h1 class="sidetittel">Hoteller</h1>
+<div class="toolbar fri">
+  <button class="action primary" id="newHotelBtn">+ Nytt hotell</button>
   <input type="search" id="searchInput" placeholder="Søk på hotell eller reisemål…">
   <select id="filterLand"><option value="">Alle land</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
-  <button class="action primary" id="newHotelBtn">+ Nytt hotell</button>
-  <span class="count-pill" id="countPill"></span>
 </div>
 
 <div id="loadMsg" class="load-msg">Laster hoteller…</div>
 
 <div class="main" id="mainArea" style="display:none;">
   <div class="list-panel">
-    <h2>Hotelliste</h2>
+    <h2>Hoteller <span class="antall" id="countPill"></span></h2>
     <table>
       <thead>
         <tr>
@@ -541,7 +554,7 @@ function renderList(){
     tr.addEventListener("click", ()=> openProfile(h.id));
     body.appendChild(tr);
   });
-  document.getElementById("countPill").textContent = `${list.length} av ${hotels.length} hoteller vises`;
+  document.getElementById("countPill").textContent = `(${list.length})`;
 }
 
 /* ---------- Write helpers (Supabase) ---------- */
