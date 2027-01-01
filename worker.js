@@ -1320,6 +1320,15 @@ const KI_HOYDEPUNKT = `Du lager høydepunkter for et reisemål til gruppetilbud 
 - Bare steder og opplevelser som faktisk finnes på reisemålet eller i rimelig dagstur-avstand. Ikke finn på åpningstider, priser eller avstander.
 - Bland gjerne kjente severdigheter, nabolag, mat og drikke og dagsturer, slik at det er noe for ulike grupper.`;
 
+// Modus "om" (1.1.2027): tekst til feltet Om reisemålet i Reisemål. Teksten er
+// en kilde når forsideinfo og Om reisen skrives i et tilbud, og vises ikke i PDF-en.
+const KI_OM_REISEMAAL = `Du skriver en kort, saklig beskrivelse av et reisemål for reisebyrået OK Reiser (Norge), på norsk bokmål. Teksten er et internt oppslagsverk: den brukes som kilde når salgstekster til gruppetilbud skrives senere, og vises ikke for kunden.
+
+- 100-160 ord, to eller tre korte avsnitt, ingen overskrifter eller punktlister.
+- Fortell hvor reisemålet ligger, hva det er kjent for (historie, kultur, mat, natur, stemning) og hva det passer for når grupper reiser dit (skoler, bedrifter, foreninger).
+- Konkret og nøktern. Ingen tomme superlativer («fantastisk», «unik», «enestående»), ingen utropstegn.
+- Bare fakta du er sikker på. Ikke finn på priser, åpningstider, avstander eller tall du ikke vet.`;
+
 async function handleKiHoydepunkter(request, env) {
   const bruker = await krevInnlogget(request, env);
   if (!bruker) return jsonSvar({ error: "Ikke innlogget." }, 401);
@@ -1330,10 +1339,13 @@ async function handleKiHoydepunkter(request, env) {
   const sted = [kort(body.navn, 100), kort(body.by, 100), kort(body.land, 100)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
   if (!sted) return jsonSvar({ error: "Reisemålet mangler navn." }, 400);
   const finnes = (Array.isArray(body.eksisterende) ? body.eksisterende : []).map((v) => kort(v, 40)).filter(Boolean).slice(0, 40);
-  const modus = body.modus === "tekst" ? "tekst" : "forslag";
+  const modus = body.modus === "tekst" ? "tekst" : body.modus === "om" ? "om" : "forslag";
   const hpNavn = kort(body.hoydepunkt, 40);
   if (modus === "tekst" && !hpNavn) return jsonSvar({ error: "Høydepunktet mangler navn." }, 400);
-  const melding = modus === "tekst"
+  const finnesLang = (Array.isArray(body.eksisterende) ? body.eksisterende : []).map((v) => kort(v, 170)).filter(Boolean).slice(0, 20);
+  const melding = modus === "om"
+    ? `Reisemål: ${sted}\n${finnesLang.length ? `Høydepunkter vi bruker for reisemålet:\n${finnesLang.map((h) => "- " + h).join("\n")}\n` : ""}\nSkriv beskrivelsen. Svar bare med teksten.`
+    : modus === "tekst"
     ? `Reisemål: ${sted}\nHøydepunkt: ${hpNavn}\n\nSkriv den korte teksten til dette høydepunktet. Svar bare med teksten.`
     : `Reisemål: ${sted}\n${finnes.length ? `Høydepunkter som allerede finnes (ikke foreslå disse eller nesten like): ${finnes.join("; ")}\n` : ""}\nForeslå 8 høydepunkter. Svar bare med JSON, uten forklaring: [{"navn":"…","korttekst":"…"}, …]`;
   let res;
@@ -1341,13 +1353,18 @@ async function handleKiHoydepunkter(request, env) {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: KI_HOYDEPUNKT, messages: [{ role: "user", content: melding }] }),
+      body: JSON.stringify({ model: KI_MODELL, max_tokens: KI_MAKS_TOKENS, system: modus === "om" ? KI_OM_REISEMAAL : KI_HOYDEPUNKT, messages: [{ role: "user", content: melding }] }),
     });
   } catch (err) { return jsonSvar({ error: `Fikk ikke kontakt med ${kiNavn(env)}.` }, 502); }
   if (res.status === 401) return jsonSvar({ error: `${kiNavn(env)} fikk ikke logget inn (API-nøkkelen ble avvist).` }, 502);
   if (!res.ok) return jsonSvar({ error: `${kiNavn(env)} svarte med feil ${res.status}.` }, 502);
   const d = await res.json();
   const svar = ((d.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") || "").trim();
+  if (modus === "om") {
+    const tekst = svar.replace(/^["«»]+|["«»]+$/g, "").replace(/\n{3,}/g, "\n\n").trim();
+    if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);
+    return jsonSvar({ tekst: tekst.slice(0, 2000) });
+  }
   if (modus === "tekst") {
     const tekst = svar.replace(/^["«»]+|["«»]+$/g, "").replace(/\s+/g, " ").trim();
     if (!tekst) return jsonSvar({ error: kiTomtSvar(d, env) }, 502);

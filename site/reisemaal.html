@@ -111,6 +111,11 @@
   .list-panel tbody tr:hover td{ background:#d6e4f8; }
   .list-panel tbody tr.selected{ background:transparent; }
   .rm-name{ font-weight:600; }
+  .rm-deler{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; align-items:stretch; }
+  @media (max-width:1100px){ .rm-deler{ grid-template-columns:1fr; } .rm-deler .list-panel{ min-height:0; } }
+  .rm-deler .list-panel table{ margin-top:0; }
+  .rm-land{ text-align:right; color:var(--ink-muted); font-size:12.5px; }
+  .tom-del{ font-size:13px; color:var(--ink-muted); padding:6px 2px; }
   .rm-sub{ font-size:11.5px; color:var(--ink-muted); }
   .rm-flag{ width:20px; height:14px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:6px; border:1px solid var(--hairline); }
 
@@ -276,7 +281,7 @@
 
 <div class="toolbar">
   <h1 class="sidetittel">Reisemål</h1>
-  <input type="search" id="searchInput" placeholder="Søk på reisemål, by eller land…">
+  <input type="search" id="searchInput" placeholder="Søk på reisemål eller land…">
   <select id="filterLand"><option value="">Alle land</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newReisemaalBtn">+ Nytt reisemål</button>
@@ -287,19 +292,11 @@
 <div id="loadMsg" class="load-msg">Laster reisemål…</div>
 
 <div class="main" id="mainArea" style="display:none;">
-  <div class="list-panel">
-    <h2>Reisemålsliste</h2>
-    <table>
-      <thead>
-        <tr>
-          <th data-key="navn">Reisemål <span class="arrow"></span></th>
-          <th data-key="land">Land <span class="arrow"></span></th>
-          <th data-key="valuta">Valuta <span class="arrow"></span></th>
-          <th data-key="folketall">Folketall <span class="arrow"></span></th>
-        </tr>
-      </thead>
-      <tbody id="listBody"></tbody>
-    </table>
+  <!-- 1.1.2027: reisemålene delt etter verdensdel, alfabetisk i hver boks. -->
+  <div class="rm-deler">
+    <div class="list-panel"><h2>Europa</h2><table><tbody id="listEuropa"></tbody></table><div class="tom-del" id="tomEuropa" hidden>Ingen reisemål.</div></div>
+    <div class="list-panel"><h2>Amerika</h2><table><tbody id="listAmerika"></tbody></table><div class="tom-del" id="tomAmerika" hidden>Ingen reisemål.</div></div>
+    <div class="list-panel"><h2>Resten av verden</h2><table><tbody id="listResten"></tbody></table><div class="tom-del" id="tomResten" hidden>Ingen reisemål.</div></div>
   </div>
 </div>
 
@@ -394,7 +391,7 @@ function filteredReisemaal(){
   let list = reisemaal.filter(r=>{
     if(state.search){
       const q = state.search.toLowerCase();
-      if(!(r.navn||"").toLowerCase().includes(q) && !(r.by||"").toLowerCase().includes(q) && !(r.land||"").toLowerCase().includes(q)) return false;
+      if(!(r.navn||"").toLowerCase().includes(q) && !(r.land||"").toLowerCase().includes(q)) return false;
     }
     if(state.land && r.land !== state.land) return false;
     return true;
@@ -415,24 +412,37 @@ function filteredReisemaal(){
 
 /* ---------- Rendering: list ---------- */
 
+// Verdensdel ut fra flaggkoden (reisemålets flagg, ellers landnavnet slått opp i FLAGG_LISTE).
+// Amerika = Nord-, Mellom- og Sør-Amerika og Karibia. Alt annet, også ukjent land, er «Resten av verden».
+const EUROPA = new Set("ad al at ax ba be bg by ch cy cz de dk ee es eu fi fo fr gb gb-eng gb-nir gb-sct gb-wls gg gi gr hr hu ie im is it je li lt lu lv mc md me mk mt nl no pl pt ro rs ru se si sj sk sm tr ua va xk".split(" "));
+const AMERIKA = new Set("ag ai ar aw bb bl bm bo bq br bs bz ca cl co cr cu cw dm do ec fk gd gf gl gp gt gy hn ht jm kn ky lc mf mq ms mx ni pa pe pm pr py sr sv sx tc tt um us uy vc ve vg vi".split(" "));
+function flaggKode(r){
+  const m = /flags\/([a-z-]+)\.svg/.exec(r.flagg_bilde_url || "");
+  if(m) return m[1];
+  const norm = (t)=> String(t || "").toLowerCase().replace(/[^a-zæøåäöü]/g, "");
+  const land = norm(r.land);
+  const treff = land && (window.FLAGG_LISTE || []).find(f=> norm(f.navn) === land);
+  return treff ? treff.code : "";
+}
+function verdensdel(r){ const k = flaggKode(r); return EUROPA.has(k) ? "Europa" : AMERIKA.has(k) ? "Amerika" : "Resten"; }
+
 function renderList(){
-  const list = filteredReisemaal();
-  const body = document.getElementById("listBody");
-  body.innerHTML = "";
-  list.forEach(r=>{
-    const tr = document.createElement("tr");
-    if(r.id === state.selectedId) tr.classList.add("selected");
-    tr.innerHTML = `
-      <td>
-        ${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}
-        <span class="rm-name">${escapeHtml(r.navn)}</span>${r.by && r.by !== r.navn ? ` <span class="rm-sub">${escapeHtml(r.by)}</span>` : ""}
-      </td>
-      <td>${escapeHtml(r.land)}</td>
-      <td>${escapeHtml(r.valuta)}</td>
-      <td>${escapeHtml(r.folketall)}</td>
-    `;
-    tr.addEventListener("click", ()=> openProfile(r.id));
-    body.appendChild(tr);
+  const list = filteredReisemaal().slice().sort((a, b)=> (a.navn || "").localeCompare(b.navn || "", "nb"));
+  ["Europa", "Amerika", "Resten"].forEach(del=>{
+    const body = document.getElementById("list" + del);
+    body.innerHTML = "";
+    const rader = list.filter(r=> verdensdel(r) === del);
+    rader.forEach(r=>{
+      const tr = document.createElement("tr");
+      if(r.id === state.selectedId) tr.classList.add("selected");
+      tr.innerHTML = `
+        <td style="white-space:nowrap;">${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}<span class="rm-name">${escapeHtml(r.navn)}</span></td>
+        <td class="rm-land">${escapeHtml(r.land)}</td>
+      `;
+      tr.addEventListener("click", ()=> openProfile(r.id));
+      body.appendChild(tr);
+    });
+    document.getElementById("tom" + del).hidden = rader.length > 0;
   });
   document.getElementById("countPill").textContent = `${list.length} av ${reisemaal.length} reisemål vises`;
 }
@@ -449,15 +459,19 @@ async function updateReisemaal(id, patch){
   if(state.selectedId === id) renderProfile(id);
 }
 
+// Et nytt reisemål lagres med dette navnet til man skriver et eget; i skjemaet vises det som plassholder.
+const NYTT_NAVN = "Nytt reisemål";
 async function createReisemaal(){
   const { data, error } = await window.sb.from("reisemaal").insert({
-    navn: "Nytt reisemål", by: "", land: "", opprettet_av: currentUserId,
+    navn: NYTT_NAVN, by: "", land: "", opprettet_av: currentUserId,
   }).select().single();
   if(error){ alert("Kunne ikke opprette reisemål: " + error.message); return; }
   reisemaal.push({ ...data, kommentarer:[], bilder:[], hoydepunkter:[] });
   refreshLandFilter();
   renderList();
   openProfile(data.id);
+  const navn = document.getElementById("f-navn");
+  if(navn) navn.focus();
 }
 
 async function deleteReisemaal(id){
@@ -513,7 +527,7 @@ document.getElementById("overlayBg").addEventListener("click", closeProfile);
 function renderProfile(id){
   const r = reisemaal.find(x=>x.id===id);
   const panel = document.getElementById("profilePanel");
-  const sted = [r.by, r.land].filter(Boolean).join(", ") || "Sted ikke satt";
+  const sted = r.land || "Land ikke satt";
 
   panel.innerHTML = `
     <button class="profile-close" id="closeBtn" title="Lukk">✕</button>
@@ -528,11 +542,8 @@ function renderProfile(id){
     <div class="section">
       <h3>1. Fakta</h3>
       <div class="fact-grid">
-        <label>Navn</label><input id="f-navn" value="${escapeHtml(r.navn)}">
-        <label>By</label><input id="f-by" value="${escapeHtml(r.by)}">
+        <label>Navn</label><input id="f-navn" value="${r.navn === NYTT_NAVN ? "" : escapeHtml(r.navn)}" placeholder="${NYTT_NAVN}">
         <label>Land</label><input id="f-land" value="${escapeHtml(r.land)}">
-        <label>Valuta</label><input id="f-valuta" value="${escapeHtml(r.valuta)}" placeholder="F.eks. HRK / EUR">
-        <label>Folketall</label><input id="f-folketall" value="${escapeHtml(r.folketall)}" placeholder="F.eks. 178 000">
         <label>Flagg</label>
         <div class="flagg-row">
           ${r.flagg_bilde_url ? `<img class="flagg-preview" src="${escapeHtml(r.flagg_bilde_url)}">` : `<div class="flagg-preview"></div>`}
@@ -550,6 +561,7 @@ function renderProfile(id){
       <div class="fact-grid">
         <label>Om reisemålet</label><textarea id="f-om-reisemaalet" class="tall">${escapeHtml(r.om_reisemaalet)}</textarea>
       </div>
+      ${FIRMA.moduler.ki ? `<div class="hp-knapper"><button class="hp-ny-btn hp-ki-btn" id="kiOmBtn">✦ La ${FIRMA.tekst.kiNavn} skrive om reisemålet</button><span class="hp-ki-status" id="kiOmStatus"></span></div>` : ""}
     </div>
 
     <div class="section">
@@ -592,8 +604,13 @@ function renderProfile(id){
       await updateReisemaal(r.id, { [field]: e.target.value || null });
     });
   };
-  bind("f-navn","navn"); bind("f-by","by"); bind("f-land","land");
-  bind("f-valuta","valuta"); bind("f-folketall","folketall");
+  // Navnet kan ikke være tomt: tømmes feltet, beholdes det lagrede navnet.
+  document.getElementById("f-navn").addEventListener("change", async (e)=>{
+    const v = e.target.value.trim();
+    if(!v){ e.target.value = r.navn === NYTT_NAVN ? "" : r.navn; return; }
+    await updateReisemaal(r.id, { navn: v });
+  });
+  bind("f-land","land");
   bind("f-om-reisemaalet","om_reisemaalet");
 
   document.getElementById("f-flagg").addEventListener("change", async (e)=>{
@@ -660,6 +677,8 @@ function renderProfile(id){
   document.getElementById("nyttHoydepunktBtn").addEventListener("click", ()=> createHoydepunkt(r));
   const kiHpBtn = document.getElementById("kiHoydepunktBtn");
   if(kiHpBtn) kiHpBtn.addEventListener("click", ()=> kiForeslaHoydepunkter(r, kiHpBtn));
+  const kiOmBtn = document.getElementById("kiOmBtn");
+  if(kiOmBtn) kiOmBtn.addEventListener("click", ()=> kiSkrivOm(r, kiOmBtn));
 
   renderComments(r);
   document.getElementById("addCommentBtn").addEventListener("click", async ()=>{
@@ -866,6 +885,25 @@ async function kiHoydepunktApi(body){
   if(!res.ok) throw new Error(data.error || `Noe gikk galt hos ${FIRMA.tekst.kiNavn}.`);
   return data;
 }
+// «La … skrive om reisemålet» (1.1.2027): utkast til Om reisemålet fra navn, land og høydepunktene.
+// Teksten legges i feltet og lagres; les den gjennom før den brukes i tilbud.
+async function kiSkrivOm(r, knapp){
+  const felt = document.getElementById("f-om-reisemaalet"), status = document.getElementById("kiOmStatus");
+  if((felt.value || "").trim() && !confirm(`Erstatte teksten i Om reisemålet med en ny tekst fra ${FIRMA.tekst.kiNavn}?`)) return;
+  if(r.navn === NYTT_NAVN){ status.className = "hp-ki-status feil"; status.textContent = "Gi reisemålet et navn først."; return; }
+  knapp.disabled = true; status.className = "hp-ki-status"; status.textContent = `${FIRMA.tekst.kiNavn} skriver …`;
+  try{
+    const d = await kiHoydepunktApi({ modus:"om", navn:r.navn, by:r.by, land:r.land, eksisterende: r.hoydepunkter.map(h=> h.navn + (h.korttekst ? ": " + h.korttekst : "")) });
+    if(!d.tekst) throw new Error(`${FIRMA.tekst.kiNavn} ga ikke noe svar.`);
+    await updateReisemaal(r.id, { om_reisemaalet: d.tekst });
+    const s2 = document.getElementById("kiOmStatus");
+    if(s2){ s2.className = "hp-ki-status"; s2.textContent = `Skrevet av ${FIRMA.tekst.kiNavn} – les gjennom`; }
+  }catch(err){
+    const s2 = document.getElementById("kiOmStatus") || status;
+    s2.className = "hp-ki-status feil"; s2.textContent = err.message;
+    const k2 = document.getElementById("kiOmBtn"); if(k2) k2.disabled = false;
+  }
+}
 async function kiForeslaHoydepunkter(r, knapp){
   const status = document.getElementById("kiHpStatus"), boks = document.getElementById("kiHpForslag");
   knapp.disabled = true; status.className = "hp-ki-status"; status.textContent = `${FIRMA.tekst.kiNavn} tenker …`; boks.innerHTML = "";
@@ -980,7 +1018,7 @@ document.getElementById("resetFilters").addEventListener("click", ()=>{
 document.getElementById("newReisemaalBtn").addEventListener("click", createReisemaal);
 document.getElementById("exportBtn").addEventListener("click", exportCsv);
 
-document.querySelectorAll("thead th[data-key]").forEach(th=>{
+document.querySelectorAll(".rm-deler thead th[data-key]").forEach(th=>{
   th.addEventListener("click", ()=>{
     const key = th.dataset.key;
     if(state.sortKey === key){ state.sortDir *= -1; } else { state.sortKey = key; state.sortDir = 1; }
@@ -994,8 +1032,8 @@ document.querySelectorAll("thead th[data-key]").forEach(th=>{
 
 function exportCsv(){
   const list = filteredReisemaal();
-  const headers = ["Navn","By","Land","Valuta","Folketall"];
-  const rows = list.map(r => [r.navn, r.by, r.land, r.valuta, r.folketall]);
+  const headers = ["Navn","Land"];
+  const rows = list.map(r => [r.navn, r.land]);
   const csv = [headers, ...rows]
     .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
     .join("\r\n");
