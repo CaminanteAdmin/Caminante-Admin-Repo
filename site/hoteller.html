@@ -97,6 +97,15 @@
   tbody tr{ cursor:pointer; }
   tbody tr:hover{ background:var(--page); }
   tbody tr.selected{ background:var(--rad-valgt, #eaf1fb); }
+  /* 1.1.2027: samme listestil som Gruppetilbud - hver rad som egen lyseblå boks, og listeboksen går ned mot bunnen av skjermen. */
+  .list-panel{ border-color:var(--card-border); border-radius:10px; padding:16px 16px 48px; box-sizing:border-box; min-height:calc(100vh - 130px); }
+  .list-panel table{ border-collapse:separate; border-spacing:0 5px; margin-top:-5px; }
+  .list-panel thead th{ background:transparent; border-bottom:0; padding:6px 10px 2px; }
+  .list-panel tbody td{ background:var(--page); padding:8px 10px; border-top:1px solid #b9cdea; border-bottom:1px solid #b9cdea; }
+  .list-panel tbody td:first-child{ border-left:1px solid #b9cdea; border-radius:9px 0 0 9px; }
+  .list-panel tbody td:last-child{ border-right:1px solid #b9cdea; border-radius:0 9px 9px 0; }
+  .list-panel tbody tr:hover, .list-panel tbody tr.selected{ background:transparent; }
+  .list-panel tbody tr:hover td, .list-panel tbody tr.selected td{ border-color:var(--accent); }
   .hotel-name{ font-weight:600; }
   .hotel-sub{ font-size:11.5px; color:var(--ink-muted); }
 
