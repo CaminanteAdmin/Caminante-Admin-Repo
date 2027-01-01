@@ -83,6 +83,9 @@
   /* Hovedsiden: tre tall øverst, agenten som største kort, siste endringer ved siden av. */
   /* Romano til venstre i full høyde; tallene og siste endringer i en smal kolonne til høyre. Alt på én skjerm. */
   .hgrid{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(260px, 1fr); gap:14px; align-items:stretch; height:calc(100vh - 110px); min-height:520px; }
+  body.mf-hoved .toolbar{ display:none; }
+  body.mf-hoved .innhold{ padding-bottom:20px; }
+  body.mf-hoved .hgrid{ height:calc(100vh - 40px); }
   .hgrid.uten-ki{ grid-template-columns:minmax(0, 1fr); height:auto; }
   .hgrid.uten-ki #agentKort{ display:none; }
   #agentKort, #kiChatInnebygd{ height:100%; min-height:0; }
@@ -215,6 +218,8 @@ let brukerId = null;
 // ---------- Visning ----------
 // Hvert menypunkt er sin egen visning (?vis=), så venstremenyen markerer riktig.
 function visVisning(navn){
+  // Hovedsiden har ingen overskriftslinje (som Dashboard); menyen viser hvor man er.
+  document.body.classList.toggle("mf-hoved", navn === "oversikt");
   document.querySelectorAll(".panel").forEach(p=> p.classList.toggle("aktiv", p.id === "panel-" + navn));
   document.getElementById("sidetittel").textContent = navn === "rapport" ? "Rapporter" : (VISNINGER[navn] || "Markedsføring");
   const under = { oversikt: "Alle kanaler", "google-ads": "Måned og uke", rapporter: "Uke- og månedsrapporter", endringer: "Endringer i kontoene og på nettsiden" };

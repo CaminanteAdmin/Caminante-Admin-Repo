@@ -35,9 +35,12 @@
 
   const CAM_SIDEBAR_WIDTH = 208; // px
 
+  // Cloudflare serverer sidene uten .html (markedsforing.html → /markedsforing),
+  // så navnet får .html igjen før det sammenlignes med lenkene i menyen.
   function currentFile(){
-    const path = window.location.pathname.split("/").pop();
-    return path === "" ? "index.html" : path;
+    const path = decodeURIComponent(window.location.pathname.split("/").pop());
+    if(path === "") return "index.html";
+    return /\.[a-z0-9]+$/i.test(path) ? path : path + ".html";
   }
 
   function injectStyle(){
