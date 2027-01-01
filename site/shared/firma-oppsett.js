@@ -43,6 +43,22 @@
     + "[data-f]:not([data-f-ferdig]){visibility:hidden;}";
   document.head.appendChild(stil);
 
+  // Ikon i nettleserfanen (og snarvei på telefonen), fra FIRMA.favikon (1.1.2027).
+  // Ikke på PDF-siden. Uten FIRMA.favikon: som før.
+  if(F.favikon && side !== "print"){
+    const lenk = (rel, href, type, sizes) => {
+      if(!href) return;
+      const l = document.createElement("link");
+      l.rel = rel; l.href = href;
+      if(type) l.type = type;
+      if(sizes) l.setAttribute("sizes", sizes);
+      document.head.appendChild(l);
+    };
+    lenk("icon", F.favikon.svg, "image/svg+xml");
+    lenk("icon", F.favikon.png, "image/png", "32x32");
+    lenk("apple-touch-icon", F.favikon.apple, null, "180x180");
+  }
+
   function fyll(){
     document.querySelectorAll("[data-f]:not([data-f-ferdig])").forEach((el) => {
       el.childNodes.forEach((n) => {
