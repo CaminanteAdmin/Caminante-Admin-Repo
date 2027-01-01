@@ -118,7 +118,9 @@
   tbody tr{ cursor:pointer; }
   tbody tr:hover{ background:var(--card-bg); }
   /* 1.1.2027: hvert tilbud som egen boks inne i kortet (lyseblå med ramme). */
-  .list-panel table{ border-collapse:separate; border-spacing:0 6px; margin-top:-6px; }
+  .list-panel table{ border-collapse:separate; border-spacing:0 5px; margin-top:-5px; }
+  .list-panel tbody td{ padding-top:6px; padding-bottom:6px; }
+  .list-panel .icon-btn{ width:26px; height:26px; }
   .list-panel thead th{ background:transparent; border-bottom:0; padding:6px 10px 2px; }
   .list-panel tbody td{ background:var(--page); border-top:1px solid #b9cdea; border-bottom:1px solid #b9cdea; }
   .list-panel tbody td:first-child{ border-left:1px solid #b9cdea; border-radius:9px 0 0 9px; }
@@ -189,6 +191,7 @@
           <th data-key="reisemaal_visning">Destinasjon <span class="arrow"></span></th>
           <th data-key="fra_dato">Reiseperiode <span class="arrow"></span></th>
           <th data-key="antall_reisende">Antall <span class="arrow"></span></th>
+          <th data-key="kundetype">Kundetype <span class="arrow"></span></th>
           <th data-key="ansvarlig_navn">Rådgiver <span class="arrow"></span></th>
           <th data-key="sist_endret">Sist endret <span class="arrow"></span></th>
           <th style="width:1%;"></th>
@@ -250,12 +253,12 @@ function datoDeler(d){
 function fmtPeriode(f){
   const a = datoDeler(f.fra_dato), b = datoDeler(f.til_dato);
   if(a && b){
-    if(a.aar === b.aar && a.mnd === b.mnd && a.dag === b.dag) return `${a.dag}. ${MND_KORT[a.mnd-1]}`;
-    if(a.aar === b.aar && a.mnd === b.mnd) return `${a.dag}.-${b.dag}. ${MND_KORT[a.mnd-1]}`;
-    if(a.aar === b.aar) return `${a.dag}. ${MND_KORT[a.mnd-1]}-${b.dag}. ${MND_KORT[b.mnd-1]}`;
+    if(a.aar === b.aar && a.mnd === b.mnd && a.dag === b.dag) return `${a.dag}. ${MND_KORT[a.mnd-1]} ${a.aar}`;
+    if(a.aar === b.aar && a.mnd === b.mnd) return `${a.dag}.-${b.dag}. ${MND_KORT[a.mnd-1]} ${a.aar}`;
+    if(a.aar === b.aar) return `${a.dag}. ${MND_KORT[a.mnd-1]}-${b.dag}. ${MND_KORT[b.mnd-1]} ${a.aar}`;
     return `${a.dag}. ${MND_KORT[a.mnd-1]} ${a.aar}-${b.dag}. ${MND_KORT[b.mnd-1]} ${b.aar}`;
   }
-  if(a) return `${a.dag}. ${MND_KORT[a.mnd-1]}`;
+  if(a) return `${a.dag}. ${MND_KORT[a.mnd-1]} ${a.aar}`;
   if(f.periode_tekst) return f.periode_tekst;
   return "";
 }
@@ -358,16 +361,11 @@ function renderList(){
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="forslag-nr">${escapeHtml(f.forslagsnummer)}</td>
-      <td>
-        <div class="forslag-tittel">${escapeHtml(f.kunde_visning || "–")}</div>
-        <div class="forslag-sub">${escapeHtml(f.kundetype)}</div>
-      </td>
-      <td>
-        <div>${escapeHtml(f.reisemaal_visning || "–")}</div>
-        ${f.destinasjon && f.destinasjon !== f.reisemaal_visning ? `<div class="forslag-sub">${escapeHtml(f.destinasjon)}</div>` : ""}
-      </td>
+      <td class="forslag-tittel">${escapeHtml(f.kunde_visning || "–")}</td>
+      <td${f.destinasjon && f.destinasjon !== f.reisemaal_visning ? ` title="${escapeHtml(f.destinasjon)}"` : ""}>${escapeHtml(f.reisemaal_visning || "–")}</td>
       <td>${escapeHtml(fmtPeriode(f))}</td>
       <td>${f.antall_reisende ?? ""}</td>
+      <td>${escapeHtml(f.kundetype || "")}</td>
       <td title="${escapeHtml(f.ansvarlig_navn)}">${escapeHtml(fornavn(f.ansvarlig_navn))}</td>
       <td>${escapeHtml(fmtSistEndret(f.sist_endret))}</td>
       <td class="row-actions">
