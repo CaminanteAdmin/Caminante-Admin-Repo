@@ -143,6 +143,13 @@
   document.head.appendChild(stil);
 
   // ---------- Oppbygging ----------
+  // 1.1.2027: etter 10 minutter uten aktivitet starter en ny, tom samtale
+  // (når siden lastes, panelet åpnes eller fanen blir synlig igjen). Den gamle
+  // ligger under «Tidligere samtaler». Hver agent har sin egen tid.
+  const PAUSE_MS = 10 * 60 * 1000;
+  const merkAktiv = ()=> lagerSett("sist", String(Date.now()));
+  const forGammel = ()=>{ const t = Number(lagerHent("sist") || 0); return !t || Date.now() - t > PAUSE_MS; };
+  if(lagerHent("samtale") && forGammel()) lagerSett("samtale", null);
   let samtaleId = lagerHent("samtale");
   let visning = "chat";        // chat | samtaler | minne
   let meldinger = [];          // {rolle, innhold, kilder?, status?, feil?}
@@ -181,7 +188,13 @@
   const vedleggBoks = panel.querySelector(".kc-vedlegg");
   const bunn = panel.querySelector(".kc-bunn");
 
-  function apne(){ document.body.classList.add("kc-apen"); lagerSett("apen", "1"); if(visning === "chat") setTimeout(()=> ta.focus(), 50); }
+  // Ny samtale hvis den forrige har ligget i ro for lenge (ikke midt i et svar
+  // eller med tekst i feltet).
+  function nyHvisGammel(){
+    if(pagar || ta.value.trim() || !samtaleId || !forGammel()) return;
+    samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; visning = "chat"; tegn();
+  }
+  function apne(){ nyHvisGammel(); document.body.classList.add("kc-apen"); lagerSett("apen", "1"); if(visning === "chat") setTimeout(()=> ta.focus(), 50); }
   function lukk(){ document.body.classList.remove("kc-apen"); lagerSett("apen", null); }
 
   // ---------- Visning ----------
@@ -347,7 +360,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
   async function apneSamtale(id){
     const { data, error } = await window.sb.from("ki_meldinger").select("rolle,innhold,opprettet").eq("samtale_id", id).order("opprettet", { ascending:true });
     if(error){ alert(error.message); return; }
-    samtaleId = id; lagerSett("samtale", id);
+    samtaleId = id; lagerSett("samtale", id); merkAktiv();
     meldinger = (data || []).map(m=> ({ rolle: m.rolle, innhold: m.innhold }));
     utkast = null; instruks = null; visning = "chat"; tegn();
   }
@@ -437,6 +450,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
   // ---------- Sending og strømming ----------
   async function send(tekst){
     if(pagar) return;
+    merkAktiv();
     tekst = String(tekst || "").trim();
     if(!tekst && !vedlegg.length) return;
     const filer = vedlegg; vedlegg = []; tegnVedlegg();
@@ -476,7 +490,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
       if(err.name !== "AbortError") svar.feil = err.message || "Noe gikk galt.";
       else svar.innhold += (svar.innhold ? "\n\n" : "") + "(stoppet)";
     } finally {
-      pagar = null; svar.status = null; svar.ferdig = true;
+      pagar = null; svar.status = null; svar.ferdig = true; merkAktiv();
       sendKnapp.textContent = "Send"; sendKnapp.classList.remove("stopp");
       tegn();
     }
@@ -518,6 +532,8 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
     if(filer.length){ e.preventDefault(); leggTilFiler(filer); }
   });
   panel.querySelector('input[type="file"]').addEventListener("change", (e)=>{ const f = [...e.target.files]; e.target.value = ""; leggTilFiler(f); });
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible") nyHvisGammel(); });
+  ta.addEventListener("input", ()=>{ if(samtaleId) merkAktiv(); });
   document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && document.body.classList.contains("kc-apen") && !panel.classList.contains("kc-innebygd")) lukk(); });
 
   // ---------- Start: bare når workeren sier ja ----------
