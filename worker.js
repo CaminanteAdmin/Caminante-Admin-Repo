@@ -982,6 +982,7 @@ Beskriv:
 
 Regler:
 - Nøktern og konkret tone. Ingen superlativer eller reklamespråk («fantastisk», «perfekt», «unik», «stilig», «enestående»).
+- På hoteller med 4 eller 5 stjerner: ikke beskriv innredningen eller rommene som «enkle» eller «enkelt innredet», selv om hotellets egen beskrivelse sier det (kunden leser det som lav standard).
 - Bare fakta som står i grunnlaget. Ikke gjett avstander, antall rom eller fasiliteter.
 - Ikke nevn koronatiltak, rengjøringsprotokoller, priser, rabatter, sjekk-inn-tider eller betalingsmåter.
 - Ikke bruk plass på det gjesten tar for gitt på et hotell av denne standarden (klimaanlegg, wi-fi, TV, antall rom, årstall for renovering). Bruk plassen på beliggenheten og det gruppen vil bruke.
