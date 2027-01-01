@@ -82,7 +82,7 @@
   .seksjon{ margin-bottom:16px; }
   /* Hovedsiden: tre tall øverst, agenten som største kort, siste endringer ved siden av. */
   /* Romano til venstre i full høyde; tallene og siste endringer i en smal kolonne til høyre. Alt på én skjerm. */
-  .hgrid{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(260px, 1fr); gap:14px; align-items:stretch; height:calc(100vh - 110px); min-height:520px; }
+  .hgrid{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(260px, 320px); gap:14px; align-items:stretch; height:calc(100vh - 110px); min-height:520px; }
   body.mf-hoved .toolbar{ display:none; }
   body.mf-hoved .innhold{ padding-bottom:20px; }
   body.mf-hoved .hgrid{ height:calc(100vh - 40px); }
@@ -94,6 +94,10 @@
   .hkol .kort h2{ font-size:11.5px; margin:0 0 4px; }
   .hkol .stor{ font-size:22px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.15; }
   .hkol .sml{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; line-height:1.4; }
+  .hkol h2.tall-h2{ display:block; }
+  .hkol .h2-under{ display:block; font-size:11px; font-weight:400; text-transform:none; letter-spacing:0; color:var(--ink-muted); margin-top:1px; }
+  .hkol .tall-hoyre{ min-width:0 !important; }
+  .hkol .tall-venstre{ min-width:80px !important; }
   .hkol .tall-rad{ display:flex; gap:6px; align-items:stretch; }
   .hkol .tall-venstre{ min-width:96px; display:flex; flex-direction:column; justify-content:center; background:var(--page); border-radius:7px; padding:6px 12px; }
   .hkol .tall-hoyre{ flex:1; display:flex; flex-direction:column; gap:4px; min-width:150px; }
@@ -109,7 +113,7 @@
   .hkol .stolpe{ height:8px; margin:5px 0 3px; }
   #endringerKort{ flex:1; min-height:0; display:flex; }
   #endringerKort .kort{ flex:1; overflow:hidden; }
-  #endringerKort .endring{ grid-template-columns:62px 1fr; font-size:12.5px; padding:6px 0; }
+  #endringerKort .endring{ grid-template-columns:54px 1fr; font-size:12.5px; padding:5px 0; line-height:1.35; }
   @media (max-width:1000px){ .hgrid{ grid-template-columns:1fr; height:auto; } #agentKort{ height:70vh; } }
   .seksjon > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:15px; font-weight:650; color:var(--ink-primary); padding:6px 2px 10px; user-select:none; }
   .seksjon > summary::-webkit-details-marker{ display:none; }
@@ -347,7 +351,7 @@ function tegnOversikt(){
     return `<div class="sml-boks" title="Hittil i måneden sammenlignet med samme tid i ${esc(x.navn)}"><span class="endr ${klasse}">${txt}</span><span class="sml-navn">${esc(x.etikett)}</span></div>`;
   }).join("");
   // Én boks: tallet til venstre, opptil to halve bokser med prosent til høyre.
-  const tallKort = (tittel, verdi, ekstra, sammenl)=> `<div class="kort"><h2>${tittel}</h2><div class="tall-rad"><div class="tall-venstre"><div class="stor">${verdi}</div>${ekstra || ""}</div>${sammenl ? `<div class="tall-hoyre">${sammenl}</div>` : ""}</div></div>`;
+  const tallKort = (tittel, verdi, ekstra, sammenl)=> `<div class="kort"><h2 class="tall-h2">${tittel}<span class="h2-under">hittil i ${esc(mndN)}</span></h2><div class="tall-rad"><div class="tall-venstre"><div class="stor">${verdi}</div>${ekstra || ""}</div>${sammenl ? `<div class="tall-hoyre">${sammenl}</div>` : ""}</div></div>`;
   const mndN = mndNavn(denne).split(" ")[0];
   const ikke = '<div class="ikke-oppdatert">Ikke oppdatert ennå denne måneden</div>';
   const harTall = m && m.ekte_foresporsler != null;
@@ -357,14 +361,16 @@ function tegnOversikt(){
   const prognose = m && m.prognose != null ? Number(m.prognose) : null;
   const farge = (prognose != null ? prognose : kostnad) > ramme ? "rod" : (prognose != null ? prognose : kostnad) > ramme * 0.9 ? "gul" : "";
   document.getElementById("hovedTall").innerHTML =
-    tallKort(`Ekte forespørsler hittil i ${esc(mndN)}`, esc(tallF(foresp)), harTall ? "" : ikke, harTall ? endring(foresp, "f", "opp") : "")
-    + tallKort(`Kostnad per ekte forespørsel hittil i ${esc(mndN)}`, kpe != null ? esc(kr(kpe)) : "–", harTall ? "" : ikke, harTall ? endring(kpe, "kpe", "ned") : "")
-    + tallKort(`Markedsføringskostnad hittil i ${esc(mndN)}`, esc(kr(kostnad)),
+    tallKort("Ekte forespørsler", esc(tallF(foresp)), harTall ? "" : ikke, harTall ? endring(foresp, "f", "opp") : "")
+    + tallKort("Kostnad per ekte forespørsel", kpe != null ? esc(kr(kpe)) : "–", harTall ? "" : ikke, harTall ? endring(kpe, "kpe", "ned") : "")
+    + tallKort("Markedsføringskostnad", esc(kr(kostnad)),
         `<div class="stolpe" role="img" aria-label="${esc(kr(kostnad))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${Math.min(100, kostnad / ramme * 100)}%"></div></div>${m ? "" : ikke}`,
         "");
 
   const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 12);
-  document.getElementById("endringerKort").innerHTML = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(new Date(e.dato).toLocaleDateString("nb-NO", { day:"numeric", month:"short" }))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
+  // Kortversjon: første setning eller ledd (før parentes/punktum), høyst ca. 60 tegn. Hele teksten i verktøytipset og i Endringslogg.
+  const kortEndr = (t)=>{ let k = String(t || "").split(/\s*\(|\.\s/)[0].replace(/\.$/, ""); if(k.length > 60) k = k.slice(0, 58).replace(/\s+\S*$/, "") + " …"; return k; };
+  document.getElementById("endringerKort").innerHTML = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring kort-endring" title="${esc(e.endring)}"><div class="d">${esc(new Date(e.dato).toLocaleDateString("nb-NO", { day:"numeric", month:"short" }))}</div><div>${esc(kortEndr(e.endring))}</div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
   tilpassEndringer();
 }
 

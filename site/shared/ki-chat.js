@@ -84,6 +84,30 @@
   @media (max-width:700px){ .kc-panel{ width:100vw; } }
   .kc-panel.kc-innebygd{ position:relative; top:auto; right:auto; bottom:auto; width:auto; max-width:none; height:100%; min-height:520px; z-index:auto; transform:none; transition:none; box-shadow:none; border:1px solid var(--card-border, #d8dee8); border-radius:12px; overflow:hidden; }
   .kc-panel.kc-innebygd .kc-lukk{ display:none; }
+  .kc-hoved{ flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
+  /* Innebygd (Dashboard, Markedsføring): tidligere samtaler som åpen kolonne til høyre, kan skyves inn. */
+  .kc-sidekol{ display:none; }
+  .kc-panel.kc-innebygd{ flex-direction:row; }
+  .kc-panel.kc-innebygd [data-k="samtaler"]{ display:none; }
+  .kc-panel.kc-innebygd .kc-sidekol{ position:relative; display:flex; flex-direction:column; width:240px; flex:0 0 240px; border-left:1px solid var(--hairline, #d8dee8); min-height:0; transition:width .18s ease, flex-basis .18s ease; background:var(--page, #f4f7fb); }
+  .kc-side-topp{ display:flex; align-items:center; gap:6px; padding:14px 8px 10px 12px; }
+  .kc-side-tittel{ flex:1; font-size:12px; font-weight:650; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-secondary, #4b5563); white-space:nowrap; overflow:hidden; }
+  /* Knappen sitter på kanten mellom chatten og kolonnen, midt i høyden. › skjuler, ‹ viser. */
+  .kc-side-veksle{ position:absolute; left:-17px; top:50%; transform:translateY(-50%); z-index:2; border:1px solid var(--hairline, #d8dee8); background:var(--surface-1, #fff); border-radius:50%; width:34px; height:34px; padding:0; cursor:pointer; font-size:22px; line-height:29px; text-align:center; color:var(--ink-secondary, #4b5563); box-shadow:0 1px 3px rgba(0,20,40,.12); }
+  .kc-side-veksle:hover{ color:var(--accent, #0c5bd8); border-color:var(--accent, #0c5bd8); }
+  .kc-side-liste{ flex:1; overflow:auto; padding:0 8px 10px; }
+  .kc-side-rad{ position:relative; padding:7px 26px 7px 8px; border-radius:7px; cursor:pointer; margin-bottom:2px; }
+  .kc-side-rad:hover{ background:var(--surface-1, #fff); }
+  .kc-side-rad.kc-aktiv{ background:var(--surface-1, #fff); box-shadow:inset 3px 0 0 var(--accent, #0c5bd8); }
+  .kc-side-rad .kc-lt{ font-size:12.5px; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .kc-side-rad .kc-ls{ font-size:11px; color:var(--ink-muted, #6b7280); margin-top:1px; }
+  .kc-side-rad .kc-side-slett{ position:absolute; top:6px; right:4px; border:0; background:none; cursor:pointer; color:var(--ink-muted, #6b7280); font-size:14px; line-height:1; padding:2px 4px; opacity:0; }
+  .kc-side-rad:hover .kc-side-slett{ opacity:1; }
+  .kc-side-rad .kc-side-slett:hover{ color:#b3261e; }
+  .kc-side-tom{ font-size:12px; color:var(--ink-muted, #6b7280); padding:4px 8px; line-height:1.45; }
+  .kc-panel.kc-innebygd.kc-side-skjult .kc-sidekol{ width:18px; flex-basis:18px; }
+  .kc-panel.kc-side-skjult .kc-side-topp, .kc-panel.kc-side-skjult .kc-side-liste{ display:none; }
+  @media (max-width:900px){ .kc-panel.kc-innebygd .kc-sidekol{ display:none; } .kc-panel.kc-innebygd [data-k="samtaler"]{ display:inline-block; } }
   .kc-topp{ display:flex; align-items:center; gap:4px; padding:12px 10px 12px 14px; border-bottom:1px solid var(--hairline, #d8dee8); }
   .kc-tittel{ font-weight:700; font-size:19px; color:var(--accent, #0c5bd8); margin-right:auto; white-space:nowrap; }
   /* Knappene i aksentfargen, lys bakgrunn; aktiv visning fylt. */
@@ -164,6 +188,7 @@
   const panel = document.createElement("aside");
   panel.className = "kc-panel"; panel.setAttribute("aria-label", NAVN);
   panel.innerHTML = `
+    <div class="kc-hoved">
     <div class="kc-topp">
       <span class="kc-tittel">✦ ${esc(NAVN)}</span>
       <button type="button" class="kc-tbtn" data-k="ny">Ny samtale</button>
@@ -181,7 +206,13 @@
         <button type="button" class="kc-send">Send</button>
       </div>
       <div class="kc-merk">${esc(NAVN)} kan ta feil. ${AGENT ? "Endringer gjøres i Claude, ikke herfra." : "Ikke lim inn pass-, kort- eller helseopplysninger."}</div>
-    </div>`;
+    </div>
+    </div>
+    <aside class="kc-sidekol" aria-label="Tidligere samtaler">
+      <button type="button" class="kc-side-veksle" aria-label="Skjul tidligere samtaler" title="Skjul tidligere samtaler">›</button>
+      <div class="kc-side-topp"><span class="kc-side-tittel">Tidligere samtaler</span></div>
+      <div class="kc-side-liste"></div>
+    </aside>`;
   const innhold = panel.querySelector(".kc-innhold");
   const ta = panel.querySelector(".kc-tekst");
   const sendKnapp = panel.querySelector(".kc-send");
@@ -192,7 +223,7 @@
   // eller med tekst i feltet).
   function nyHvisGammel(){
     if(pagar || ta.value.trim() || !samtaleId || !forGammel()) return;
-    samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; visning = "chat"; tegn();
+    samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; visning = "chat"; tegn(); oppdaterSide();
   }
   function apne(){ nyHvisGammel(); document.body.classList.add("kc-apen"); lagerSett("apen", "1"); if(visning === "chat") setTimeout(()=> ta.focus(), 50); }
   function lukk(){ document.body.classList.remove("kc-apen"); lagerSett("apen", null); }
@@ -362,8 +393,41 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
     if(error){ alert(error.message); return; }
     samtaleId = id; lagerSett("samtale", id); merkAktiv();
     meldinger = (data || []).map(m=> ({ rolle: m.rolle, innhold: m.innhold }));
-    utkast = null; instruks = null; visning = "chat"; tegn();
+    utkast = null; instruks = null; visning = "chat"; tegn(); oppdaterSide();
   }
+
+  // Kolonnen med tidligere samtaler (bare innebygd). Skjult/vist huskes i nettleseren.
+  const sideliste = panel.querySelector(".kc-side-liste");
+  const veksle = panel.querySelector(".kc-side-veksle");
+  function settSide(skjult){
+    panel.classList.toggle("kc-side-skjult", skjult);
+    veksle.textContent = skjult ? "‹" : "›";
+    veksle.title = skjult ? "Vis tidligere samtaler" : "Skjul tidligere samtaler";
+    veksle.setAttribute("aria-label", skjult ? "Vis tidligere samtaler" : "Skjul tidligere samtaler");
+  }
+  veksle.addEventListener("click", ()=>{ const skjult = !panel.classList.contains("kc-side-skjult"); settSide(skjult); lagerSett("sideSkjult", skjult ? "1" : null); if(!skjult) tegnSideliste(); });
+  let sideTimer = null;
+  async function tegnSideliste(){
+    if(!panel.classList.contains("kc-innebygd") || panel.classList.contains("kc-side-skjult")) return;
+    let q = window.sb.from("ki_samtaler").select("id,tittel,sist_brukt");
+    q = AGENT ? q.eq("agent", AGENT) : q.is("agent", null);
+    const { data, error } = await q.order("sist_brukt", { ascending:false }).limit(60);
+    if(error){ sideliste.innerHTML = `<div class="kc-side-tom">${esc(error.message)}</div>`; return; }
+    if(!data.length){ sideliste.innerHTML = '<div class="kc-side-tom">Ingen tidligere samtaler ennå. De slettes automatisk 90 dager etter at de sist ble brukt.</div>'; return; }
+    sideliste.innerHTML = data.map(x=> `<div class="kc-side-rad${x.id === samtaleId ? " kc-aktiv" : ""}" data-id="${esc(x.id)}" title="${esc(x.tittel || "Uten tittel")}"><button type="button" class="kc-side-slett" aria-label="Slett samtalen" title="Slett">×</button><div class="kc-lt">${esc(x.tittel || "Uten tittel")}</div><div class="kc-ls">${esc(dato(x.sist_brukt))}</div></div>`).join("");
+    sideliste.querySelectorAll(".kc-side-rad").forEach(r=>{
+      r.addEventListener("click", ()=>{ if(!pagar) apneSamtale(r.dataset.id); });
+      r.querySelector(".kc-side-slett").addEventListener("click", async (e)=>{
+        e.stopPropagation();
+        if(!confirm("Slette samtalen? Den kan ikke hentes tilbake.")) return;
+        const { error } = await window.sb.from("ki_samtaler").delete().eq("id", r.dataset.id);
+        if(error){ alert(error.message); return; }
+        if(samtaleId === r.dataset.id){ samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; tegn(); }
+        tegnSideliste();
+      });
+    });
+  }
+  const oppdaterSide = ()=>{ clearTimeout(sideTimer); sideTimer = setTimeout(tegnSideliste, 300); };
 
   async function tegnMinne(){
     innhold.innerHTML = `<input class="kc-sok" placeholder="Søk i felles minne" value="${esc(minneSok)}"><div class="kc-minne-liste"><div class="kc-tom">Henter …</div></div>`;
@@ -477,7 +541,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
           const linje = buffer.slice(0, i); buffer = buffer.slice(i + 2);
           if(!linje.startsWith("data: ")) continue;
           let e; try{ e = JSON.parse(linje.slice(6)); } catch(err){ continue; }
-          if(e.t === "samtale"){ samtaleId = e.v; lagerSett("samtale", e.v); }
+          if(e.t === "samtale"){ samtaleId = e.v; lagerSett("samtale", e.v); oppdaterSide(); }
           else if(e.t === "tekst"){ svar.innhold += e.v; svar.status = null; tegnSnart(); }
           else if(e.t === "status"){ svar.status = e.v; tegnSnart(); }
           else if(e.t === "kilder"){ svar.kilder = e.v; }
@@ -490,7 +554,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
       if(err.name !== "AbortError") svar.feil = err.message || "Noe gikk galt.";
       else svar.innhold += (svar.innhold ? "\n\n" : "") + "(stoppet)";
     } finally {
-      pagar = null; svar.status = null; svar.ferdig = true; merkAktiv();
+      pagar = null; svar.status = null; svar.ferdig = true; merkAktiv(); oppdaterSide();
       sendKnapp.textContent = "Send"; sendKnapp.classList.remove("stopp");
       tegn();
     }
@@ -501,7 +565,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
   panel.addEventListener("click", (e)=>{
     const k = e.target.closest("[data-k]"); if(!k) return;
     if(k.dataset.k === "lukk") return lukk();
-    if(k.dataset.k === "ny"){ if(pagar) return; samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; visning = "chat"; tegn(); ta.focus(); return; }
+    if(k.dataset.k === "ny"){ if(pagar) return; samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; visning = "chat"; tegn(); oppdaterSide(); ta.focus(); return; }
     if(k.dataset.k === "samtaler" || k.dataset.k === "minne"){ visning = visning === k.dataset.k ? "chat" : k.dataset.k; if(visning === "minne") minneRader = null; tegn(); return; }
     if(k.dataset.k === "instruks-fast"){
       const t = ta.value.trim();
@@ -544,7 +608,7 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
       if(!res.ok){ meld(false); return; }
     } catch(err){ meld(false); return; }
     const plass = document.getElementById("kiChatInnebygd");
-    if(plass){ panel.classList.add("kc-innebygd"); plass.appendChild(panel); }
+    if(plass){ panel.classList.add("kc-innebygd"); settSide(lagerHent("sideSkjult") === "1"); plass.appendChild(panel); tegnSideliste(); }
     else { document.body.appendChild(knapp); document.body.appendChild(panel); }
     meld(true);
     if(samtaleId){
