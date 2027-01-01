@@ -965,7 +965,7 @@ const KI_MAKS_TOKENS = 8000;
 // Navnet på KI-hjelpen i meldingene til brukeren (KI_NAVN i wrangler.jsonc).
 const kiNavn = (env) => env.KI_NAVN || "Claude";
 const kiTomtSvar = (d, env) => `${kiNavn(env)} ga ikke noe svar${d && d.stop_reason ? ` (${d.stop_reason})` : ""}.`;
-const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er voksne grupper: skoler, firma, lag og foreninger.
+const KI_INSTRUKS = `Du skriver hotellbeskrivelser til gruppetilbud fra reisebyrået OK Reiser (Norge). Leserne er grupper, for det meste firmaturer og andre grupper av voksne (lag, foreninger, vennegjenger); skolegrupper forekommer også.
 
 Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
 
@@ -1077,7 +1077,7 @@ Svar bare med JSON, uten forklaring: {"tekst": "<beskrivelsen>", "egenskaper": [
 // tilbudet. Editoren sender bare reisemål, datoer, antall, gruppetype, fly
 // og hotell - ikke program, høydepunkter eller «inkludert». Ingen kundenavn
 // eller kontaktpersoner. Stilen følger OKs egne «Muligheter i …»-tekster (ni eksempler fra Canva).
-const KI_TILBUD_FELLES = `Du skriver tekster til gruppetilbud fra reisebyrået OK Reiser (Norge), på norsk bokmål. Leserne er grupper: skoler, firma, lag, foreninger og familier.
+const KI_TILBUD_FELLES = `Du skriver tekster til gruppetilbud fra reisebyrået OK Reiser (Norge), på norsk bokmål. Leserne er grupper, for det meste firmaturer og andre grupper av voksne (lag, foreninger, vennegjenger, påmeldingsturer); skolegrupper forekommer også.
 
 Regler:
 - Objektiv og konkret tone, som en erfaren reiserådgiver. Ikke rett teksten mot gruppetypen eller yrket til de reisende (ikke «perfekt for lærere»). Gruppetypen kan bare påvirke hva du vektlegger.
@@ -1325,7 +1325,7 @@ const KI_HOYDEPUNKT = `Du lager høydepunkter for et reisemål til gruppetilbud 
 const KI_OM_REISEMAAL = `Du skriver en kort, saklig beskrivelse av et reisemål for reisebyrået OK Reiser (Norge), på norsk bokmål. Teksten er et internt oppslagsverk: den brukes som kilde når salgstekster til gruppetilbud skrives senere, og vises ikke for kunden.
 
 - 100-160 ord, to eller tre korte avsnitt, ingen overskrifter eller punktlister.
-- Fortell hvor reisemålet ligger, hva det er kjent for (historie, kultur, mat, natur, stemning) og hva det passer for når grupper reiser dit (skoler, bedrifter, foreninger).
+- Fortell hvor reisemålet ligger, hva det er kjent for (historie, kultur, mat, natur, stemning) og hva det passer for når grupper reiser dit. Legg vekt på firmaturer og andre grupper av voksne (lag, foreninger, vennegjenger, påmeldingsturer). Skolegrupper kan nevnes kort når reisemålet passer godt for dem.
 - Konkret og nøktern. Ingen tomme superlativer («fantastisk», «unik», «enestående»), ingen utropstegn.
 - Bare fakta du er sikker på. Ikke finn på priser, åpningstider, avstander eller tall du ikke vet.`;
 
@@ -1596,6 +1596,7 @@ function kiChatInstruks(env) {
 - Svar på norsk bokmål, kort og direkte. Tekster til kunder skal være jordnære, uten reklamespråk.
 - OK skreddersyr reiser, særlig til USA, og selger også bare fly, hotell, leiebil eller cruise hver for seg. OK selger Royal Caribbean og Celebrity Cruises, og lager firma- og gruppeturer og egne påmeldingsturer. OK booker ikke parkbilletter i Florida.
 - Leverandører: Travelport (fly), Hotelbeds og WebBeds (hotell), CruisingPower (cruise), Avis og Alamo (leiebil).
+- Gruppene OK reiser med er for det meste firmaturer og andre grupper av voksne (lag, foreninger, vennegjenger, påmeldingsturer); skolegrupper forekommer også. Vinkle tekster om reisemål og gruppereiser etter det.
 - Rådgiverne er fagfolk. Ikke forklar det grunnleggende.
 - Du hjelper rådgiverne med det de ellers ville brukt tid på selv: svar og e-poster til kunder og leverandører, forslag til dagsprogram, research på reisemål, sammenligning av hoteller, oversettelse, og å lese skjermbilder og PDF-er (reiseruter, hotellbekreftelser, leverandørtilbud). Gjør jobben ferdig, så rådgiveren kan bruke svaret direkte.
 - Tekster til kunder: «du» til én person, «dere» til en gruppe eller et firma. Skriv ikke hilsen eller signatur nederst i e-poster, OK har autosignatur. Ikke finn på telefonnummer, e-postadresser eller andre kontaktopplysninger.
