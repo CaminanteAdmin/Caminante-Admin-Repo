@@ -68,6 +68,15 @@
   table.liste tr.snitt td{ background:var(--page); font-weight:600; }
   table.liste tr.egen td:first-child{ box-shadow:inset 3px 0 0 var(--accent); }
   .merknad{ color:var(--ink-secondary); font-size:12.5px; min-width:220px; }
+  /* Månedstabellen: tette kolonner, overskrifter på to linjer, grupper med skillelinje */
+  table.liste.mnd{ font-size:12.5px; }
+  table.liste.mnd th, table.liste.mnd td{ padding:6px 8px; vertical-align:middle; }
+  table.liste.mnd th{ white-space:normal; line-height:1.2; vertical-align:bottom; }
+  table.liste.mnd tr.gruppe th{ background:transparent; border-bottom:0; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-muted); padding-bottom:2px; }
+  table.liste.mnd .gs{ border-left:1px solid var(--hairline); }
+  table.liste.mnd td.merknad{ min-width:0; width:32%; max-width:360px; }
+  table.liste.mnd .mtekst{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  table.liste.mnd a.endr{ font-size:11.5px; }
   .tabellboks{ overflow-x:auto; }
   .graf svg{ width:100%; height:auto; display:block; }
   .tegnforklaring{ display:flex; gap:14px; font-size:12px; color:var(--ink-secondary); margin-top:6px; }
@@ -449,7 +458,8 @@ function tegnMaaned(){
     if(!liste.length) return "";
     const sum = (f)=> liste.reduce((s, p)=> s + Number(p[f] || 0), 0);
     const n = liste.length;
-    return `<tr class="snitt"><td style="white-space:nowrap;">${esc(navn)}</td><td></td><td class="n">${esc(tallF(sum("ekte_foresporsler") / n, 1))}</td><td class="n">${esc(kr(sum("kostnad") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("ekte_foresporsler")))}</td><td class="n">${esc(tallF(sum("klikk") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("klikk"), 2))}</td><td colspan="7"></td></tr>`;
+    return `<tr class="snitt"><td style="white-space:nowrap;">${esc(navn)}</td><td class="n">${esc(tallF(sum("ekte_foresporsler") / n, 1))}</td><td class="n">${esc(kr(sum("kostnad") / sum("ekte_foresporsler")))}</td><td></td><td></td>
+      <td class="n gs">${esc(kr(sum("kostnad") / n))}</td><td class="n">${esc(tallF(sum("klikk") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("klikk"), 2))}</td><td colspan="3"></td><td class="gs"></td></tr>`;
   };
   const ndw = rader.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
   const egen = rader.filter(p=> p.styring !== "NDW");
@@ -462,16 +472,21 @@ function tegnMaaned(){
     <div class="kort graf"><h2>Kostnad per ekte forespørsel</h2>${stolpegraf(ferdige, r=> del(Number(r.kostnad), Number(r.ekte_foresporsler)), v=> tallF(v), "Kostnad per ekte forespørsel per måned")}
       <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>${esc(egenNavn)}</span></div></div>
   </div>
-  <div class="kort"><h2>Per måned<span class="hoyre">Ekte forespørsler = forespørselsskjemaene uten spam og tester</span></h2><div class="tabellboks"><table class="liste bred">
-    <thead><tr><th>Måned</th><th>Styring</th><th class="n">Ekte foresp.</th><th class="n">Kostnad</th><th class="n">Kr per ekte foresp.</th><th class="n">Klikk</th><th class="n">Pris per klikk</th><th class="n">Visninger</th><th class="n">CTR</th><th class="n">Spam</th><th class="n">Spamandel</th><th class="n">Påmeldinger</th><th class="n">Konv. i Ads</th><th>Merknad</th><th>Endringer</th></tr></thead>
+  <div class="kort"><h2>Per måned<span class="hoyre">Ekte forespørsler = forespørselsskjemaene uten spam og tester</span></h2><div class="tabellboks"><table class="liste mnd">
+    <thead><tr class="gruppe"><th></th><th colspan="4">Forespørsler</th><th colspan="6" class="gs">Google Ads</th><th class="gs"></th></tr>
+    <tr><th>Måned</th><th class="n">Ekte</th><th class="n" title="Kr per ekte forespørsel">Per</th><th class="n">Spam</th><th class="n">%-andel</th>
+      <th class="n gs">Kostnad</th><th class="n">Klikk</th><th class="n" title="Kr per klikk">Per</th><th class="n">Visn.</th><th class="n">CTR</th><th class="n">Konv.</th><th class="gs">Merknad</th></tr></thead>
     <tbody>${snitt(ndw, "Snitt NDW")}${snitt(egen.filter(p=> p.ekte_foresporsler != null), "Snitt " + egenNavn)}
-    ${rader.slice().reverse().map(p=> `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;">${esc(mndKort(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td><td>${esc(p.styring || "")}</td>
-      <td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(kr(p.kostnad))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.ekte_foresporsler))))}</td>
-      <td class="n">${esc(tallF(p.klikk))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td><td class="n">${esc(tallF(p.visninger))}</td>
-      <td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td><td class="n">${esc(tallF(p.spam))}</td>
-      <td class="n">${esc(pst(p.spam != null && p.ekte_foresporsler != null ? p.spam / (p.spam + p.ekte_foresporsler) : null))}</td>
-      <td class="n">${esc(tallF(p.pameldinger))}</td><td class="n">${esc(p.konverteringer == null ? "–" : tallF(p.konverteringer, p.konverteringer % 1 ? 1 : 0))}</td><td class="merknad">${esc(p.merknad || "")}</td><td style="white-space:nowrap;">${(n=> n ? `<a href="${lenke("endringer", "&fra=" + p.fra + "&til=" + p.til)}">${n} ${n === 1 ? "endring" : "endringer"}</a>` : "")(endringerI(p).length)}</td></tr>`).join("")}
-    </tbody></table></div></div>`;
+    ${rader.slice().reverse().map(p=>{
+      const n = endringerI(p).length;
+      return `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;" title="Styring: ${esc(p.styring || "–")}">${esc(mndKort(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td>
+      <td class="n"><b>${esc(tallF(p.ekte_foresporsler))}</b></td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.ekte_foresporsler))))}</td>
+      <td class="n">${esc(tallF(p.spam))}</td><td class="n">${esc(pst(p.spam != null && p.ekte_foresporsler != null ? p.spam / (p.spam + p.ekte_foresporsler) : null))}</td>
+      <td class="n gs">${esc(kr(p.kostnad))}</td><td class="n">${esc(tallF(p.klikk))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td>
+      <td class="n">${esc(tallF(p.visninger))}</td><td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td>
+      <td class="n">${esc(p.konverteringer == null ? "–" : tallF(p.konverteringer, p.konverteringer % 1 ? 1 : 0))}</td>
+      <td class="gs merknad"><div class="mtekst" title="${esc(p.merknad || "")}">${esc(p.merknad || "")}</div>${n ? `<a class="endr" href="${lenke("endringer", "&fra=" + p.fra + "&til=" + p.til)}">${n} ${n === 1 ? "endring" : "endringer"}</a>` : ""}</td></tr>`;
+    }).join("")}</tbody></table></div></div>`;
 }
 
 // Endringer gjort i en periode (dato mellom fra og til), alle kanaler.
