@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Markedsføring – {{adminNavn}}</title>
+<title>{{adminNavn}} – Markedsføring</title>
 <meta name="firma-side" content="blaa">
 <meta name="ki-agent" content="markedsforing">
 <script src="shared/firma.js"></script>
@@ -219,7 +219,7 @@ function visVisning(navn){
   document.getElementById("sidetittel").textContent = navn === "rapport" ? "Rapporter" : (VISNINGER[navn] || "Markedsføring");
   const under = { oversikt: "Alle kanaler", "google-ads": "Måned og uke", rapporter: "Uke- og månedsrapporter", endringer: "Endringer i kontoene og på nettsiden" };
   document.getElementById("undertittel").textContent = under[navn] || "";
-  document.title = (navn === "rapport" ? "Rapporter" : VISNINGER[navn] || "Markedsføring") + " – " + (FIRMA.tekst.adminNavn || "");
+  document.title = (FIRMA.tekst.adminNavn || "") + " – " + (navn === "rapport" ? "Rapporter" : VISNINGER[navn] || "Markedsføring");
   window.scrollTo(0, 0);
 }
 // Kanalfilter (Rapporter og Endringslogg): bare kanalene som finnes i dataene.
