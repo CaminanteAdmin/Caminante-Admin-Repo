@@ -248,6 +248,7 @@ function fordelingKort(){
   const stolpe = rader.map((r, i)=> `<div style="width:${r.budsjett / Math.max(tak, sum) * 100}%;background:${farge(i)}" title="${esc(r.n)}: ${esc(kr(r.budsjett))} per dag"><span>${esc(tallF(r.budsjett))}</span></div>`).join("")
     + (tak > sum ? `<div class="ledig" style="width:${(tak - sum) / tak * 100}%" title="Ledig under taket"><span>${esc(tallF(tak - sum))}</span></div>` : "");
   return `<details class="seksjon"><summary><span class="pil"></span>Budsjett<span class="sek-info">${esc(tallF(sum))} av ${esc(kr(tak))} per dag</span></summary><div class="kort">
+    <h2>Budsjettfordeling<span class="hoyre">Tak ${esc(kr(tak))} per dag</span></h2>
     <div class="fordeling" role="img" aria-label="Dagsbudsjetter ${esc(kr(sum))} av taket ${esc(kr(tak))}">${stolpe}</div>
     <table class="liste fordeling-tabell">
       <thead><tr><th>Kampanje</th><th class="n">Budsjett</th><th class="n">Brukt${uke ? " uke " + esc(Number(uke.periode.slice(5))) : ""}</th></tr></thead>
