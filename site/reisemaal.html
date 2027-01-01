@@ -122,6 +122,10 @@
   .rm-rad:hover{ border-color:var(--accent); background:#d6e4f8; }
   .rm-rad.selected{ border-color:var(--accent); }
   .rm-rad .rm-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rm-stjerne{ color:#f7bb0a; margin-left:6px; font-size:14px; line-height:1; }
+  .kv-rad{ display:flex; align-items:center; gap:8px; font-size:13.5px; min-height:36px; }
+  .kv-rad{ justify-content:flex-start; }
+  .fact-grid .kv-rad input{ width:16px; height:16px; flex:none; margin:0; padding:0; accent-color:var(--blue); }
   .rm-land{ margin-left:auto; padding-left:8px; color:var(--ink-muted); font-size:12px; white-space:nowrap; }
   @media (max-width:1100px){ .rm-deler{ grid-template-columns:1fr; } .rm-europa .rm-liste{ grid-template-columns:repeat(2, minmax(0, 1fr)); } .rm-deler .rm-europa{ min-height:0; } }
   .tom-del{ font-size:13px; color:var(--ink-muted); padding:6px 2px; }
@@ -295,7 +299,6 @@
   <select id="filterLand"><option value="">Alle land</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newReisemaalBtn">+ Nytt reisemål</button>
-  <button class="action" id="exportBtn">Eksporter (CSV)</button>
   <span class="count-pill" id="countPill"></span>
 </div>
 
@@ -367,6 +370,7 @@ async function loadAllData(){
   }
   const nameById = {};
   (profileRows||[]).forEach(p=> nameById[p.id] = p.navn);
+  window.__profilNavn = nameById;
 
   reisemaal = (rmRows||[]).map(r => ({
     ...r,
@@ -440,6 +444,13 @@ function flaggKode(r){
 }
 function verdensdel(r){ const k = flaggKode(r); return EUROPA.has(k) ? "Europa" : AMERIKA.has(k) ? "Amerika" : "Resten"; }
 
+// Stjerne (1.1.2027): reisemålet er kvalitetssikret (tekst og bilder) av en rådgiver.
+// kvalitetssikret_av er brukeren som huket av; fornavnet vises i skjemaet og på stjernen.
+const erFerdig = (r)=> !!r.kvalitetssikret_av;
+// Hvem som kan huke av: FIRMA.kvalitetssikrere (bruker-id-er i firma.js). Databasen sjekker det samme.
+const kanKvalitetssikre = ()=> (FIRMA.kvalitetssikrere || []).includes(currentUserId);
+const fornavn = (id)=> String((window.__profilNavn || {})[id] || "").split(" ")[0];
+
 function renderList(){
   const list = filteredReisemaal().slice().sort((a, b)=> (a.navn || "").localeCompare(b.navn || "", "nb"));
   ["Europa", "Amerika", "Resten"].forEach(del=>{
@@ -450,7 +461,7 @@ function renderList(){
     rader.forEach(r=>{
       const rad = document.createElement("div");
       rad.className = "rm-rad" + (r.id === state.selectedId ? " selected" : "");
-      rad.innerHTML = `${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}<span class="rm-name">${escapeHtml(r.navn)}</span><span class="rm-land">${escapeHtml(r.land)}</span>`;
+      rad.innerHTML = `${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}<span class="rm-name">${escapeHtml(r.navn)}</span>${erFerdig(r) ? `<span class="rm-stjerne" title="Kvalitetssikret av ${escapeHtml(fornavn(r.kvalitetssikret_av) || "en rådgiver")} (tekst og bilder)">★</span>` : ""}<span class="rm-land">${escapeHtml(r.land)}</span>`;
       rad.addEventListener("click", ()=> openProfile(r.id));
       boks.appendChild(rad);
     });
@@ -563,6 +574,8 @@ function renderProfile(id){
             ${flaggOptionsHtml(r.flagg_bilde_url || (flaggKode(r) ? `flags/${flaggKode(r)}.svg` : ""))}
           </select>
         </div>
+        ${kanKvalitetssikre() || r.kvalitetssikret_av ? `<label>Status</label>
+        <div class="kv-rad"><input type="checkbox" id="f-kvalitetssikret" ${r.kvalitetssikret_av ? "checked" : ""} ${kanKvalitetssikre() ? "" : "disabled"}><span>Kvalitetssikret av ${escapeHtml(fornavn(r.kvalitetssikret_av || currentUserId) || "meg")} (tekst og bilder)</span></div>` : ""}
       </div>
     </div>
 
@@ -623,6 +636,10 @@ function renderProfile(id){
   });
   bind("f-om-reisemaalet","om_reisemaalet");
 
+  const kvBoks = document.getElementById("f-kvalitetssikret");
+  if(kvBoks && kanKvalitetssikre()) kvBoks.addEventListener("change", async (e)=>{
+    await updateReisemaal(r.id, { kvalitetssikret_av: e.target.checked ? currentUserId : null });
+  });
   // 1.1.2027: ett valg for land og flagg. Landet lagres med navnet fra flagglisten.
   document.getElementById("f-flagg").addEventListener("change", async (e)=>{
     const kode = e.target.value;
@@ -1029,7 +1046,6 @@ document.getElementById("resetFilters").addEventListener("click", ()=>{
   renderList();
 });
 document.getElementById("newReisemaalBtn").addEventListener("click", createReisemaal);
-document.getElementById("exportBtn").addEventListener("click", exportCsv);
 
 document.querySelectorAll(".rm-deler thead th[data-key]").forEach(th=>{
   th.addEventListener("click", ()=>{
@@ -1040,24 +1056,6 @@ document.querySelectorAll(".rm-deler thead th[data-key]").forEach(th=>{
     renderList();
   });
 });
-
-/* ---------- CSV-eksport ---------- */
-
-function exportCsv(){
-  const list = filteredReisemaal();
-  const headers = ["Navn","Land"];
-  const rows = list.map(r => [r.navn, r.land]);
-  const csv = [headers, ...rows]
-    .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
-    .join("\r\n");
-  const blob = new Blob(["﻿"+csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${FIRMA.filprefiks}-reisemaal-${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 /* ---------- Init ---------- */
 

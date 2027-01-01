@@ -302,7 +302,6 @@
   <select id="filterLand"><option value="">Alle land</option></select>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newHotelBtn">+ Nytt hotell</button>
-  <button class="action" id="exportBtn">Eksporter (CSV)</button>
   <span class="count-pill" id="countPill"></span>
 </div>
 
@@ -982,25 +981,6 @@ function renderComments(h){
   });
 }
 
-/* ---------- CSV-eksport ---------- */
-
-function exportCsv(){
-  const list = filteredHotels();
-  const brukt = FIRMA.moduler.bruktAv;
-  const headers = ["Navn","Stjerner","Reisemål","By","Land", ...(brukt ? ["Tilbud gitt av"] : []), "Antall tilbud","Siste tilbud","Kontaktperson","Telefon","E-post","Nettside"];
-  const rows = list.map(h => [h.navn, h.stjerner || "", reisemaalVisning(h).koblet ? reisemaalVisning(h).navn : "", h.by, h.land, ...(brukt ? [h.bruk ? h.bruk.radgivere.join(", ") : ""] : []), h.bruk ? h.bruk.antall : 0, sistBrukt(h) ? fmtDatoKort(sistBrukt(h)) : "", h.kontaktperson, h.telefon, h.epost, h.nettside]);
-  const csv = [headers, ...rows]
-    .map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(";"))
-    .join("\r\n");
-  const blob = new Blob(["﻿"+csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${FIRMA.filprefiks}-hoteller-${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 /* ---------- Wire up toolbar ---------- */
 
 document.getElementById("searchInput").addEventListener("input", (e)=>{ state.search = e.target.value; renderList(); });
@@ -1012,7 +992,6 @@ document.getElementById("resetFilters").addEventListener("click", ()=>{
   renderList();
 });
 document.getElementById("newHotelBtn").addEventListener("click", createHotell);
-document.getElementById("exportBtn").addEventListener("click", exportCsv);
 
 document.querySelectorAll("thead th[data-key]").forEach(th=>{
   th.addEventListener("click", ()=>{
