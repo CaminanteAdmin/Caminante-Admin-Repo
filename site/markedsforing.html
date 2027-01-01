@@ -65,7 +65,6 @@
   table.liste th{ text-align:left; font-weight:650; color:var(--ink-secondary); padding:8px 10px; border-bottom:1px solid var(--hairline); background:var(--page); white-space:nowrap; }
   table.liste td{ padding:8px 10px; border-bottom:1px solid var(--hairline); vertical-align:top; }
   table.liste td.n, table.liste th.n{ text-align:right; white-space:nowrap; }
-  table.liste tr.snitt td{ background:var(--page); font-weight:600; }
   table.liste tr.egen td:first-child{ box-shadow:inset 3px 0 0 var(--accent); }
   .merknad{ color:var(--ink-secondary); font-size:12.5px; min-width:220px; }
   /* Månedstabellen: tette kolonner, overskrifter på to linjer, grupper med skillelinje */
@@ -465,14 +464,7 @@ function tegnMaaned(){
   const el = document.getElementById("panel-maaned");
   const rader = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
   if(!rader.length){ el.innerHTML = '<div class="kort"><div class="tom">Ingen månedstall ennå.</div></div>'; return; }
-  const snitt = (liste, navn)=>{
-    if(!liste.length) return "";
-    const sum = (f)=> liste.reduce((s, p)=> s + Number(p[f] || 0), 0);
-    const n = liste.length;
-    return `<tr class="snitt"><td style="white-space:nowrap;">${esc(navn)}</td><td class="n">${esc(tallF(sum("ekte_foresporsler") / n, 1))}</td><td class="n">${esc(kr(sum("kostnad") / sum("ekte_foresporsler")))}</td><td></td><td></td>
-      <td class="n gs">${esc(kr(sum("kostnad") / n))}</td><td class="n">${esc(tallF(sum("klikk") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("klikk"), 2))}</td><td colspan="3"></td><td class="gs"></td></tr>`;
-  };
-  const ndw = rader.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
+
   const egen = rader.filter(p=> p.styring !== "NDW");
   // Navnet på styringen etter NDW hentes fra dataene (kolonnen styring).
   const egenNavn = (egen.slice().reverse().find(p=> p.styring) || {}).styring || "Egen styring";
@@ -487,7 +479,7 @@ function tegnMaaned(){
     <thead><tr class="gruppe"><th></th><th colspan="4">Forespørsler</th><th colspan="6" class="gs">Google Ads</th><th class="gs"></th></tr>
     <tr><th>Måned</th><th class="n">Ekte</th><th class="n" title="Kr per ekte forespørsel">Per</th><th class="n">Spam</th><th class="n">%-andel</th>
       <th class="n gs">Kostnad</th><th class="n">Klikk</th><th class="n" title="Kr per klikk">Per</th><th class="n">Visn.</th><th class="n">CTR</th><th class="n">Konv.</th><th class="gs">Merknad</th></tr></thead>
-    <tbody>${snitt(ndw, "Snitt NDW")}${snitt(egen.filter(p=> p.ekte_foresporsler != null), "Snitt " + egenNavn)}
+    <tbody>
     ${rader.slice().reverse().map(p=>{
       const n = endringerI(p).length;
       return `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;" title="Styring: ${esc(p.styring || "–")}">${esc(mndKort(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td>
