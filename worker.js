@@ -971,7 +971,9 @@ Skriv 2-3 setninger på norsk bokmål, til sammen høyst 350 tegn.
 
 Første setning skal alltid begynne slik: «<hotellnavn> er et <antall>-stjerners hotell som ligger …», med hotellnavnet nøyaktig slik det står i grunnlaget og antallet skrevet med tall og bindestrek: «et 2-stjerners», «et 3-stjerners», «et 4-stjerners», «et 5-stjerners». Er antall stjerner ikke oppgitt, skriv «<hotellnavn> er et hotell som ligger …».
 
-Ikke skriv hvilken by eller hvilket land hotellet ligger i - det står allerede i tilbudet. Beskriv i stedet beliggenheten inne i byen: bydel, gate, nærmeste stasjon eller kjente steder i nærheten (for eksempel «som ligger i Via Marsala, rett ved Termini stasjon»).
+Ikke skriv hvilken by eller hvilket land hotellet ligger i - det står allerede i tilbudet. Beskriv i stedet beliggenheten: i en storby bydel, gate, nærmeste stasjon eller kjente steder i nærheten (for eksempel «som ligger i Via Marsala, rett ved Termini stasjon»). På et feriested ved sjøen er det sjøen og stranden som teller: beskriv avstanden til stranden og sentrum, ikke gatenavnet.
+
+Avstander: «Strand» under «Avstander» er avstanden til nærmeste strand. Er den 100 meter eller mindre, ligger hotellet ved stranden, og det skal stå i første setning (for eksempel «som ligger rett ved stranden»). En navngitt strand under «I nærheten» er bare ett av stedene i området, ikke nødvendigvis den nærmeste stranden - ikke bruk den som hotellets avstand til stranden.
 
 Beskriv:
 - hvor i byen hotellet ligger og hva som er i nærheten (det viktigste for en reisende),
@@ -982,6 +984,7 @@ Regler:
 - Nøktern og konkret tone. Ingen superlativer eller reklamespråk («fantastisk», «perfekt», «unik», «stilig», «enestående»).
 - Bare fakta som står i grunnlaget. Ikke gjett avstander, antall rom eller fasiliteter.
 - Ikke nevn koronatiltak, rengjøringsprotokoller, priser, rabatter, sjekk-inn-tider eller betalingsmåter.
+- Ikke bruk plass på det gjesten tar for gitt på et hotell av denne standarden (klimaanlegg, wi-fi, TV, antall rom, årstall for renovering). Bruk plassen på beliggenheten og det gruppen vil bruke.
 - Svar bare med selve beskrivelsen, uten overskrift, anførselstegn eller forklaring.`;
 
 function kiGrunnlag(h) {
@@ -990,18 +993,25 @@ function kiGrunnlag(h) {
   // Betalingskort og tekniske felt er støy; tall tas med («Totalt antall rom: 117»).
   const stoy = /american express|jcb|diners|mastercard|visa|maestro|innsjekking|utsjekking|mobiltelefon|samtaler|røykvarsler/i;
   const fasiliteter = [...new Set((h.facilities || []).map((f) => {
-    const t = tekst(f.description); if (!t || stoy.test(t)) return "";
+    const t = tekst(f.description); if (!t || stoy.test(t) || String(f.facilityGroupCode) === "40") return "";
     if (f.number != null) return `${t}: ${f.number}`;
     if (f.indLogic === false || f.indYesOrNo === false) return "";
     return t;
   }).filter(Boolean))].slice(0, 60);
+  // 2.1.2027: avstandene i fasilitetslisten (gruppe 40, beliggenhet), for
+  // eksempel «Strand: 10 m». Uten dem trodde Claude at et hotell på stranden
+  // lå 1,7 km unna (avstanden til en navngitt strand i interestPoints).
+  const m = (v) => (v >= 1000 ? `${String(Math.round(v / 100) / 10).replace(".", ",")} km` : `${v} m`);
+  const avstander = [...new Set((h.facilities || []).filter((f) => String(f.facilityGroupCode) === "40" && f.distance != null && tekst(f.description))
+    .map((f) => `${tekst(f.description)}: ${m(Number(f.distance))}`))].slice(0, 10);
   const naer = (h.interestPoints || []).map((p) => `${p.poiName}${p.distance ? ` (${p.distance} m)` : ""}`).slice(0, 20);
   const steder = (h.terminals || []).map((t) => `${tekst(t.name) || t.terminalCode}${t.distance ? ` (${t.distance} km)` : ""}`).slice(0, 5);
   return [
     `Hotell: ${tekst(h.name)}`,
     kat ? `Kategori: ${kat[1]} stjerner` : "",
-    `By/område: ${tekst(h.city)}${h.zone && h.zone.name ? `, ${h.zone.name}` : ""}`,
+    `By/område: ${tekst(h.city)}${h.zone && h.zone.name && h.zone.name !== tekst(h.city) ? `, ${h.zone.name}` : ""}`,
     `Adresse: ${tekst(h.address)}`,
+    avstander.length ? `Avstander: ${avstander.join("; ")}` : "",
     naer.length ? `I nærheten: ${naer.join("; ")}` : "",
     steder.length ? `Flyplass/stasjon: ${steder.join("; ")}` : "",
     fasiliteter.length ? `Fasiliteter: ${fasiliteter.join("; ")}` : "",
@@ -1043,7 +1053,7 @@ async function handleKiHotellbeskrivelse(request, env) {
 
 Velg også hotellegenskaper fra denne listen, i listens rekkefølge, høyst 5: ${valgbare.join("; ")}.
 - Velg bare egenskaper som grunnlaget tydelig bekrefter (fasilitetene eller beskrivelsen). Er du i tvil, la den være.
-- «Sentral beliggenhet» bare når hotellet ligger i sentrum eller gamlebyen. «På stranden» bare når hotellet ligger rett ved stranden, ellers eventuelt «Nærhet til strand».
+- «Sentral beliggenhet» bare når hotellet ligger i sentrum eller gamlebyen. «På stranden» når «Strand» under «Avstander» er 100 meter eller mindre, ellers eventuelt «Nærhet til strand».
 - Ta med de viktigste for en gruppe først hvis flere enn 5 passer.
 
 Svar bare med JSON, uten forklaring: {"tekst": "<beskrivelsen>", "egenskaper": ["…"]}` : KI_INSTRUKS;
