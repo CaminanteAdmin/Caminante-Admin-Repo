@@ -85,11 +85,11 @@
         display:flex; align-items:center; justify-content:center;
         font-size:14px; font-weight:650; color:${FIRMA.farger.navAktiv};
       }
-      .cam-bruker-tekst{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
-      .cam-bruker-navn{ font-size:13.5px; font-weight:650; color:#0b0b0b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+      .cam-bruker-navn{ flex:1 1 auto; min-width:0; font-size:15px; font-weight:650; color:#0b0b0b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .cam-loggut{
         border:0; background:none; padding:0; cursor:pointer;
         font:inherit; font-size:12px; color:#6b6a66; text-decoration:underline; text-underline-offset:2px;
+        flex:0 0 auto; margin-left:auto; align-self:flex-end;
       }
       .cam-loggut:hover{ color:${FIRMA.farger.navAktiv}; }
       .cam-sidebar-nav{
@@ -251,8 +251,8 @@
     const bruker = document.createElement("div");
     bruker.className = "cam-bruker";
     bruker.innerHTML = `<div class="cam-bruker-bilde" aria-hidden="true"></div>
-      <div class="cam-bruker-tekst"><span class="cam-bruker-navn"></span>
-      <button type="button" class="cam-loggut">Logg ut</button></div>`;
+      <span class="cam-bruker-navn"></span>
+      <button type="button" class="cam-loggut">Logg ut</button>`;
     bruker.querySelector(".cam-loggut").addEventListener("click", async ()=>{
       if(typeof doLogout === "function") return doLogout();
       if(window.sb) await window.sb.auth.signOut();
