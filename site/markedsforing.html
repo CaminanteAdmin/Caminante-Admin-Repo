@@ -270,7 +270,7 @@ function tegnMaaned(){
   <div class="kort"><h2>Per måned<span class="hoyre">Ekte forespørsler = forespørselsskjemaene uten spam og tester</span></h2><div class="tabellboks"><table class="liste bred">
     <thead><tr><th>Måned</th><th>Styring</th><th class="n">Ekte foresp.</th><th class="n">Kostnad</th><th class="n">Kr per ekte foresp.</th><th class="n">Klikk</th><th class="n">Pris per klikk</th><th class="n">Visninger</th><th class="n">CTR</th><th class="n">Spam</th><th class="n">Spamandel</th><th class="n">Påmeldinger</th><th class="n">Konv. i Ads</th><th>Merknad</th><th>Endringer</th></tr></thead>
     <tbody>${snitt(ndw, "Snitt NDW jun–nov 2026")}${snitt(egen.filter(p=> p.ekte_foresporsler != null), "Snitt egen styring")}
-    ${rader.map(p=> `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;">${esc(mndNavn(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td><td>${esc(p.styring || "")}</td>
+    ${rader.slice().reverse().map(p=> `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;">${esc(mndNavn(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td><td>${esc(p.styring || "")}</td>
       <td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(kr(p.kostnad))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.ekte_foresporsler))))}</td>
       <td class="n">${esc(tallF(p.klikk))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td><td class="n">${esc(tallF(p.visninger))}</td>
       <td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td><td class="n">${esc(tallF(p.spam))}</td>
