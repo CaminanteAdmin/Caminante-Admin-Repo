@@ -65,6 +65,19 @@
   .main{
     padding:16px 24px 32px;
   }
+  /* 2.1.2027: ingen hvit topplinje eller overskrift - søk, filtre og knapper
+     står som egne elementer rett over boksene. */
+  .toolbar.fri{ background:none; border-bottom:none; position:static; padding:20px 24px 0; gap:8px; }
+  .toolbar.fri input[type="search"], .toolbar.fri select, .toolbar.fri button.reset, .toolbar.fri button.action, .toolbar.fri .kun-kvalitet{
+    height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); font-size:13px;
+  }
+  .toolbar.fri input[type="search"]{ flex:0 1 340px; padding:0 12px; }
+  .toolbar.fri select{ padding:0 10px; }
+  .toolbar.fri button.reset, .toolbar.fri button.action{ padding:0 14px; font-weight:600; }
+  .toolbar.fri .kun-kvalitet{ padding:0 12px; }
+  .toolbar.fri .kun-kvalitet:hover, .toolbar.fri button.reset:hover, .toolbar.fri select:hover{ border-color:var(--accent); background:#d6e4f8; }
+  .toolbar.fri .kun-kvalitet:has(input:checked){ background:#fff3d1; border-color:#e0a800; color:var(--ink-primary); }
+  .toolbar.fri button.action.primary{ margin-left:auto; background:var(--accent); border-color:var(--accent); color:#fff; }
   .list-panel{
     background:var(--surface-1);
     border:1px solid var(--hairline);
@@ -123,6 +136,12 @@
   .rm-rad.selected{ border-color:var(--accent); }
   .rm-rad .rm-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .rm-stjerne{ color:#f7bb0a; margin-left:6px; font-size:14px; line-height:1; }
+  /* 2.1.2027: kvalitetssikrede reisemål får lys gul bakgrunn i tillegg til stjernen. */
+  .rm-rad.kvalitetssikret{ background:#fff3d1; border-color:#f3cd6b; }
+  .rm-rad.kvalitetssikret:hover{ background:#ffe8a8; border-color:#e0a800; }
+  .rm-rad.kvalitetssikret .rm-stjerne{ color:#e0a800; }
+  .kun-kvalitet{ display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-secondary); cursor:pointer; user-select:none; white-space:nowrap; }
+  .kun-kvalitet input{ width:15px; height:15px; margin:0; accent-color:var(--blue); cursor:pointer; }
   .kv-rad{ display:flex; align-items:center; gap:8px; font-size:13.5px; min-height:36px; }
   .kv-rad{ justify-content:flex-start; }
   .fact-grid .kv-rad input{ width:16px; height:16px; flex:none; margin:0; padding:0; accent-color:var(--blue); }
@@ -300,13 +319,12 @@
 </head>
 <body>
 
-<div class="toolbar">
-  <h1 class="sidetittel">Reisemål</h1>
+<div class="toolbar fri">
   <input type="search" id="searchInput" placeholder="Søk på reisemål eller land…">
   <select id="filterLand"><option value="">Alle land</option></select>
+  <label class="kun-kvalitet"><input type="checkbox" id="kunKvalitet"> Vis kun kvalitetssikrede reisemål</label>
   <button class="reset" id="resetFilters">Nullstill filter</button>
   <button class="action primary" id="newReisemaalBtn">+ Nytt reisemål</button>
-  <span class="count-pill" id="countPill"></span>
 </div>
 
 <div id="loadMsg" class="load-msg">Laster reisemål…</div>
@@ -338,7 +356,7 @@
 
 let reisemaal = [];       // reisemaal-rader + .kommentarer[]/.bilder[] tilknyttet klientsidig
 let currentUserId = null;
-let state = { search:"", land:"", sortKey:"navn", sortDir:1, selectedId:null };
+let state = { search:"", land:"", kunKvalitet:false, sortKey:"navn", sortDir:1, selectedId:null };
 
 // v21c: øvre grense på reisemålets bildebank - banken skal romme et
 // realistisk, fyldig utvalg (Forslag plukker sitt eget, mindre utvalg
@@ -422,6 +440,7 @@ function filteredReisemaal(){
       if(!(r.navn||"").toLowerCase().includes(q) && !(r.land||"").toLowerCase().includes(q)) return false;
     }
     if(state.land && r.land !== state.land) return false;
+    if(state.kunKvalitet && !r.kvalitetssikret_av) return false;
     return true;
   });
   const key = state.sortKey, dir = state.sortDir;
@@ -470,14 +489,13 @@ function renderList(){
     // Europa: tre kolonner, alfabetisk bortover rad for rad (A øverst, Å nederst).
     rader.forEach(r=>{
       const rad = document.createElement("div");
-      rad.className = "rm-rad" + (r.id === state.selectedId ? " selected" : "");
+      rad.className = "rm-rad" + (erFerdig(r) ? " kvalitetssikret" : "") + (r.id === state.selectedId ? " selected" : "");
       rad.innerHTML = `${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}<span class="rm-name">${escapeHtml(r.navn)}</span>${erFerdig(r) ? `<span class="rm-stjerne" title="Kvalitetssikret av ${escapeHtml(fornavn(r.kvalitetssikret_av) || "en rådgiver")} (tekst og bilder)">★</span>` : ""}<span class="rm-land">${escapeHtml(r.land)}</span>`;
       rad.addEventListener("click", ()=> openProfile(r.id));
       boks.appendChild(rad);
     });
     document.getElementById("tom" + del).hidden = rader.length > 0;
   });
-  document.getElementById("countPill").textContent = `${list.length} av ${reisemaal.length} reisemål vises`;
 }
 
 /* ---------- Write helpers (Supabase) ---------- */
@@ -1125,11 +1143,13 @@ function renderComments(r){
 document.getElementById("searchInput").addEventListener("input", (e)=>{ state.search = e.target.value; renderList(); });
 document.getElementById("filterLand").addEventListener("change", (e)=>{ state.land = e.target.value; renderList(); });
 document.getElementById("resetFilters").addEventListener("click", ()=>{
-  state.search=""; state.land="";
+  state.search=""; state.land=""; state.kunKvalitet=false;
+  document.getElementById("kunKvalitet").checked = false;
   document.getElementById("searchInput").value = "";
   document.getElementById("filterLand").value = "";
   renderList();
 });
+document.getElementById("kunKvalitet").addEventListener("change", (e)=>{ state.kunKvalitet = e.target.checked; renderList(); });
 document.getElementById("newReisemaalBtn").addEventListener("click", createReisemaal);
 
 document.querySelectorAll(".rm-deler thead th[data-key]").forEach(th=>{
