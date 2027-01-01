@@ -79,6 +79,19 @@
   .toolbar.fri button.reset, .toolbar.fri button.action{ padding:0 14px; font-weight:600; }
   .toolbar.fri button.reset:hover, .toolbar.fri select:hover{ border-color:var(--accent); background:#d6e4f8; }
   .toolbar.fri button.action.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* 2.1.2027: hotellisten tar 2/3, og de mest brukte landene og byene står som
+     filterknapper i 1/3 til høyre. */
+  .hotell-deler{ display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start; }
+  .hotell-hoyre{ display:flex; flex-direction:column; gap:16px; }
+  .hotell-hoyre .list-panel{ min-height:0; padding-bottom:16px; }
+  .filterknapper{ display:flex; flex-wrap:wrap; gap:6px; }
+  .filterknapp{ display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border:1px solid #b9cdea; border-radius:8px; background:var(--page); font:inherit; font-size:13px; color:var(--ink-primary); cursor:pointer; }
+  .filterknapp:hover{ border-color:var(--accent); background:#d6e4f8; }
+  .filterknapp.valgt{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .filterknapp.valgt .fk-antall{ color:rgba(255,255,255,.8); }
+  .filterknapp img{ width:18px; height:12px; object-fit:cover; border-radius:2px; }
+  .fk-antall{ color:var(--ink-muted); font-size:12px; }
+  @media (max-width:1100px){ .hotell-deler{ grid-template-columns:1fr; } }
   .list-panel h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
   .list-panel{
     background:var(--surface-1);
@@ -321,6 +334,7 @@
 <div id="loadMsg" class="load-msg">Laster hoteller…</div>
 
 <div class="main" id="mainArea" style="display:none;">
+ <div class="hotell-deler">
   <div class="list-panel">
     <h2>Hoteller <span class="antall" id="countPill"></span></h2>
     <table>
@@ -338,6 +352,11 @@
       <tbody id="listBody"></tbody>
     </table>
   </div>
+  <div class="hotell-hoyre">
+    <div class="list-panel"><h2>Land</h2><div class="filterknapper" id="fkLand"></div></div>
+    <div class="list-panel"><h2>Byer</h2><div class="filterknapper" id="fkBy"></div></div>
+  </div>
+ </div>
 </div>
 
 <div class="overlay-bg" id="overlayBg"></div>
@@ -378,7 +397,7 @@ const HOTELLEGENSKAPER_OPTIONS = ["Klimaanlegg","Restaurant","Bar","Konferansero
 let hotels = [];          // hoteller-rader + .kommentarer[] tilknyttet klientsidig
 let reisemaalOversikt = []; // { id, navn, land, by } - til "Reisemål"-nedtrekket
 let currentUserId = null;
-let state = { search:"", land:"", sortKey:"navn", sortDir:1, selectedId:null };
+let state = { search:"", land:"", by:"", sortKey:"navn", sortDir:1, selectedId:null };
 const STJERNE_ALTERNATIVER = [2,3,4,5];
 // v21c: samme resonnement som REISEMAAL_BANK_BILDER_MAKS i reisemaal.html,
 // bare en lavere grense siden et enkelthotell normalt trenger et mindre
@@ -459,6 +478,7 @@ function filteredHotels(){
       if(![h.navn, h.by, h.land, reisemaalVisning(h).navn].some(t=> (t||"").toLowerCase().includes(q))) return false;
     }
     if(state.land && h.land !== state.land) return false;
+    if(state.by && reisemaalVisning(h).navn !== state.by) return false;
     return true;
   });
   const key = state.sortKey, dir = state.sortDir;
@@ -555,6 +575,34 @@ function renderList(){
     body.appendChild(tr);
   });
   document.getElementById("countPill").textContent = `(${list.length})`;
+  renderFilterknapper();
+}
+
+// De mest brukte landene og byene (flest hoteller), som filterknapper.
+// Et klikk filtrerer, et nytt klikk på samme knapp fjerner filteret.
+const FK_LAND_MAKS = 8, FK_BY_MAKS = 12;
+function renderFilterknapper(){
+  const tell = (nokkel)=>{
+    const m = new Map();
+    hotels.forEach(h=>{ const k = nokkel(h); if(!k) return; const e = m.get(k) || { n:0, h }; e.n++; m.set(k, e); });
+    return [...m.entries()].sort((a,b)=> b[1].n - a[1].n || a[0].localeCompare(b[0], "nb"));
+  };
+  const tegn = (id, liste, maks, valgt, settVerdi)=>{
+    const boks = document.getElementById(id);
+    boks.innerHTML = "";
+    liste.slice(0, maks).forEach(([navn, e])=>{
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "filterknapp" + (valgt === navn ? " valgt" : "");
+      const flagg = hotellFlagg(e.h);
+      b.innerHTML = `${flagg ? `<img src="${escapeHtml(flagg)}" alt="">` : ""}${escapeHtml(navn)} <span class="fk-antall">${e.n}</span>`;
+      b.addEventListener("click", ()=>{ settVerdi(valgt === navn ? "" : navn); renderList(); });
+      boks.appendChild(b);
+    });
+  };
+  // Land og by er ett valg om gangen, så de aldri stenger hverandre ute.
+  tegn("fkLand", tell(h=> h.land), FK_LAND_MAKS, state.land, (v)=>{ state.land = v; state.by = ""; document.getElementById("filterLand").value = v; });
+  tegn("fkBy", tell(h=> reisemaalVisning(h).navn), FK_BY_MAKS, state.by, (v)=>{ state.by = v; state.land = ""; document.getElementById("filterLand").value = ""; });
 }
 
 /* ---------- Write helpers (Supabase) ---------- */
@@ -997,9 +1045,9 @@ function renderComments(h){
 /* ---------- Wire up toolbar ---------- */
 
 document.getElementById("searchInput").addEventListener("input", (e)=>{ state.search = e.target.value; renderList(); });
-document.getElementById("filterLand").addEventListener("change", (e)=>{ state.land = e.target.value; renderList(); });
+document.getElementById("filterLand").addEventListener("change", (e)=>{ state.land = e.target.value; state.by = ""; renderList(); });
 document.getElementById("resetFilters").addEventListener("click", ()=>{
-  state.search=""; state.land="";
+  state.search=""; state.land=""; state.by="";
   document.getElementById("searchInput").value = "";
   ["filterLand"].forEach(id=> document.getElementById(id).value = "");
   renderList();

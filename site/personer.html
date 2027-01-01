@@ -170,16 +170,26 @@
   .delete-p:hover{ background:#fbeaea; border-color:#d03b3b; }
   .load-msg{ padding:40px 24px; color:var(--ink-muted); font-size:13px; }
   .save-hint{ font-size:12px; color:var(--ink-muted); }
+  /* 2.1.2027: samme oppsett som Gruppetilbud, Reisemål og Hoteller - ingen hvit
+     topplinje eller overskrift, knapper og søk står som egne elementer over boksen. */
+  .toolbar.fri{ display:flex; flex-wrap:wrap; align-items:center; background:none; border-bottom:none; position:static; padding:20px 24px 0; gap:8px; margin:0; }
+  .toolbar.fri input[type="search"], .toolbar.fri button.action{
+    height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); font-size:13px;
+  }
+  .toolbar.fri input[type="search"]{ flex:0 1 340px; min-width:160px; padding:0 12px; color:var(--ink-primary, var(--ink)); }
+  .toolbar.fri button.action{ padding:0 14px; font-weight:600; font-family:inherit; cursor:pointer; }
+  .toolbar.fri button.action.primary{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
+  .toolbar.fri button.action.primary:hover{ background:var(--knapp-hover, var(--blue-dark)); }
+  .list-panel h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
+  .toolbar.fri .save-status{ margin-left:auto; }
 </style>
 <link rel="stylesheet" href="shared/blaa-stil.css">
 </head>
 <body>
 
-<div class="toolbar">
-  <h1 class="sidetittel">Personer</h1>
-  <input type="search" id="searchInput" placeholder="Søk på navn…">
+<div class="toolbar fri">
   <button class="action primary" id="newPersonBtn">+ Ny person</button>
-  <span class="count-pill" id="countPill"></span>
+  <input type="search" id="searchInput" placeholder="Søk på navn…">
   <span class="save-status" id="saveStatus"></span>
 </div>
 
@@ -188,7 +198,7 @@
 <div class="main" id="mainArea" style="display:none;">
   <!-- To grupper (29.12.2026): Reiserådgivere og Eksterne (trip_leaders.type). -->
   <div class="list-panel">
-    <h2>Reiserådgivere</h2>
+    <h2>Reiserådgivere <span class="antall" id="antallRadgivere"></span></h2>
     <table>
       <thead>
         <tr>
@@ -200,7 +210,7 @@
     </table>
   </div>
   <div class="list-panel" style="margin-top:18px;">
-    <h2>Eksterne</h2>
+    <h2>Eksterne <span class="antall" id="antallEksterne"></span></h2>
     <table>
       <thead>
         <tr>
@@ -331,7 +341,9 @@ function renderList(){
   });
   if(!bodyR.children.length) bodyR.innerHTML = tom("Ingen reiserådgivere.");
   if(!bodyE.children.length) bodyE.innerHTML = tom("Ingen eksterne.");
-  document.getElementById("countPill").textContent = `${list.length} av ${personer.length} personer vises`;
+  const nR = list.filter(p=> p.type === "radgiver").length;
+  document.getElementById("antallRadgivere").textContent = `(${nR})`;
+  document.getElementById("antallEksterne").textContent = `(${list.length - nR})`;
   document.querySelectorAll("thead th").forEach(th=>{
     th.querySelector(".arrow").textContent = th.dataset.key === state.sortKey ? (state.sortDir === 1 ? "▲" : "▼") : "";
   });

@@ -263,7 +263,7 @@ function visVisning(navn){
   // Agentsiden bruker samme panel som hovedsiden, men uten tallene til høyre.
   // Hovedsiden, agentsiden og Google Ads har ingen overskriftslinje; menyen viser hvor man er.
   document.body.classList.toggle("mf-hoved", navn === "oversikt" || navn === "romano");
-  document.body.classList.toggle("mf-uten-linje", navn === "google-ads");
+  document.body.classList.toggle("mf-uten-linje", ["google-ads", "rapporter", "endringer", "rapport"].includes(navn));
   document.body.classList.toggle("mf-agent", navn === "romano");
   const panel = navn === "romano" ? "oversikt" : navn;
   document.querySelectorAll(".panel").forEach(p=> p.classList.toggle("aktiv", p.id === "panel-" + panel));

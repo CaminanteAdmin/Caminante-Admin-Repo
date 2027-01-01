@@ -96,10 +96,21 @@
   }
   .remove-btn:hover{ background:rgba(208,59,59,0.08); }
   main{
-    padding:0 24px 48px;
-    max-width:1320px;
-    margin:0 auto;
+    padding:16px 24px 48px;
   }
+  /* 2.1.2027: samme oppsett som Gruppetilbud, Reisemål og Hoteller - ingen hvit
+     topplinje eller overskrift, knapper og søk står som egne elementer over boksen. */
+  .toolbar.fri{ display:flex; flex-wrap:wrap; align-items:center; background:none; border-bottom:none; position:static; padding:20px 24px 0; gap:8px; margin:0; }
+  .toolbar.fri input[type="search"], .toolbar.fri button.action{
+    height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); font-size:13px;
+  }
+  .toolbar.fri input[type="search"]{ flex:0 1 340px; min-width:160px; padding:0 12px; color:var(--ink-primary, var(--ink)); }
+  .toolbar.fri button.action{ padding:0 14px; font-weight:600; font-family:inherit; cursor:pointer; }
+  .toolbar.fri button.action.primary{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
+  .toolbar.fri button.action.primary:hover{ background:var(--knapp-hover, var(--blue-dark)); }
+  .list-panel h2{ font-size:13px; font-weight:650; margin:0 0 10px; color:var(--ink-2); text-transform:uppercase; letter-spacing:0.03em; }
+  .list-panel h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
+
   .hero{
     display:flex;
     align-items:center;
@@ -152,7 +163,7 @@
   .row-actions{ white-space:nowrap; text-align:right; }
   .row-actions .icon-btn + .icon-btn{ margin-left:6px; }
   /* 1.1.2027: samme listestil som Gruppetilbud - hver rad som egen lyseblå boks, og listeboksen går ned mot bunnen av skjermen. */
-  .list-panel{ border-color:var(--card-border); border-radius:10px; padding:16px 16px 48px; box-sizing:border-box; min-height:calc(100vh - 240px); }
+  .list-panel{ border-color:var(--card-border); border-radius:10px; padding:16px 16px 48px; box-sizing:border-box; min-height:calc(100vh - 130px); }
   .list-panel table{ border-collapse:separate; border-spacing:0 5px; margin-top:-5px; }
   .list-panel thead th{ background:transparent; border-bottom:0; padding:6px 10px 2px; }
   .list-panel tbody td{ background:var(--page); padding:7px 10px; border-top:1px solid #b9cdea; border-bottom:1px solid #b9cdea; }
@@ -187,25 +198,18 @@
 </head>
 <body>
 
-<header class="app-header">
-  <div>
-    <h1>Priskalkulator</h1>
-  </div>
-</header>
+<div class="toolbar fri">
+  <button class="action primary" id="btnOpprettKalkyle">+ Opprett ny reise</button>
+  <input type="search" id="searchInput" placeholder="Søk på kundenavn eller reisemål…">
+</div>
 
 <main>
-  <div class="hero">
-    <button class="btn primary big" id="btnOpprettKalkyle">+ Opprett ny reise</button>
-  </div>
 
   <div id="loadMsg" class="load-msg">Laster kalkyler…</div>
 
   <div id="mainArea" style="display:none;">
-    <div class="toolbar">
-      <input type="search" id="searchInput" placeholder="Søk på kundenavn eller reisemål…">
-      <span class="count-pill" id="countPill"></span>
-    </div>
     <div class="list-panel">
+      <h2>Kalkyler <span class="antall" id="countPill"></span></h2>
       <table>
         <thead>
           <tr>
@@ -355,7 +359,7 @@ function renderList(){
     body.appendChild(tr);
   });
   document.getElementById('emptyMsg').style.display = list.length===0 ? 'block' : 'none';
-  document.getElementById('countPill').textContent = `${list.length} av ${kalkylerListe.length} kalkyler vises`;
+  document.getElementById('countPill').textContent = `(${list.length})`;
 
   body.querySelectorAll('button[data-action="dupliser"]').forEach(btn=>{
     btn.addEventListener('click', (e)=>{ e.stopPropagation(); dupliserKalkyle(btn.dataset.id); });
