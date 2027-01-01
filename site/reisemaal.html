@@ -230,6 +230,13 @@
   .hp-bilde-velger img{ width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:4px; cursor:pointer; display:block; border:2px solid transparent; }
   .hp-bilde-velger img:hover{ border-color:var(--accent); }
   .hp-bilde-velger img.valgt{ border-color:var(--accent); }
+  /* 2.1.2027: bilder fra stedet, for høydepunkter utenfor selve reisemålet. */
+  .hp-sted{ margin-top:10px; padding-top:10px; border-top:1px solid var(--hairline); }
+  .hp-sted-topp{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .hp-sted-tittel{ font-size:12.5px; font-weight:600; color:var(--ink-secondary); }
+  .hp-sted-last-opp{ height:28px; padding:0 12px; border-radius:7px; border:1px solid var(--hairline); background:var(--surface-1); color:var(--ink-secondary); font-size:12.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; }
+  .hp-sted-last-opp:hover{ background:var(--page); }
+  .hp-sted-forklaring{ font-size:11.5px; color:var(--ink-muted); margin:4px 0 8px; }
   .hp-ny-btn{ font-size:12.5px; padding:7px 12px; border:1px solid var(--hairline); border-radius:7px; background:var(--surface-1); color:var(--ink-secondary); cursor:pointer; }
   .hp-ny-btn:hover{ background:var(--page); }
   /* Claude-forslag til høydepunktbanken (29.12.2026), bare FIRMA.moduler.ki. */
@@ -378,7 +385,10 @@ async function loadAllData(){
       ...c,
       forfatter_navn: nameById[c.forfatter] || "Ukjent",
     })),
-    bilder: (bildeRows||[]).filter(b=>b.reisemaal_id===r.id),
+    // 2.1.2027: bilder med hoydepunkt_id er fra et sted utenfor selve reisemålet
+    // og hører til høydepunktet (se renderHoydepunkter), ikke til reisemålets bank.
+    bilder: (bildeRows||[]).filter(b=>b.reisemaal_id===r.id && !b.hoydepunkt_id),
+    hpBilder: (bildeRows||[]).filter(b=>b.reisemaal_id===r.id && b.hoydepunkt_id),
     hoydepunkter: (hpRows||[]).filter(h=>h.reisemaal_id===r.id),
   }));
   return true;
@@ -659,7 +669,7 @@ function renderProfile(id){
   // 30.12.2026: bildetekster med Claude til alle bilder som mangler.
   document.getElementById("rmBildeKiBtn").addEventListener("click", async (e)=>{
     const knapp = e.currentTarget, status = document.getElementById("rmBildeKiStatus");
-    const liste = r.bilder.filter(b=> !(b.alt_tekst || "").trim());
+    const liste = [...r.bilder, ...(r.hpBilder || [])].filter(b=> !(b.alt_tekst || "").trim());
     if(!liste.length){ oppdaterRmBildeKi(r); return; }
     knapp.disabled = true; status.className = "hp-ki-status";
     let ok = 0, feil = 0, sisteFeil = "";
@@ -748,7 +758,7 @@ async function kiBildetekst(r, b){
 function oppdaterRmBildeKi(r){
   const linje = document.getElementById("rmBildeKiLinje");
   if(!linje) return;
-  const mangler = r.bilder.filter(b=> !(b.alt_tekst || "").trim()).length;
+  const mangler = [...r.bilder, ...(r.hpBilder || [])].filter(b=> !(b.alt_tekst || "").trim()).length;
   linje.style.display = FIRMA.moduler.ki && mangler ? "" : "none";
   const knapp = document.getElementById("rmBildeKiBtn");
   if(knapp && !knapp.disabled) knapp.textContent = `✦ Legg til bildetekster (${mangler} mangler)`;
@@ -868,6 +878,14 @@ function renderHoydepunkter(r){
         <span class="hp-bilde-hint">Legges inn automatisk når høydepunktet velges i et tilbud, og kan byttes der.</span>
       </div>
       <div class="hp-bilde-velger" style="display:none;"></div>
+      <div class="hp-sted">
+        <div class="hp-sted-topp">
+          <span class="hp-sted-tittel">Bilder fra stedet</span>
+          <label class="hp-sted-last-opp">Last opp<input type="file" accept="image/*" multiple style="display:none"></label>
+        </div>
+        <div class="hp-sted-forklaring">For steder utenfor ${escapeHtml(r.navn || "reisemålet")}. Brukes bare når høydepunktet er valgt, aldri som forside- eller avslutningsbilde.</div>
+        <div class="rm-img-grid hp-sted-grid"></div>
+      </div>
     `;
     wrap.appendChild(card);
 
@@ -880,17 +898,19 @@ function renderHoydepunkter(r){
     const kiTekst = card.querySelector(".hp-ki-tekst");
     if(kiTekst) kiTekst.addEventListener("click", ()=> kiHoydepunktTekst(r, h, card, kiTekst));
     // 30.12.2026: standardbilde fra reisemålets bildebank.
+    const egne = ()=> (r.hpBilder || []).filter(b=> b.hoydepunkt_id === h.id);
     const vis = card.querySelector(".hp-bilde-vis"), velger = card.querySelector(".hp-bilde-velger"), fjern = card.querySelector(".hp-bilde-fjern");
     const tegnBilde = ()=>{
-      const b = h.standard_bilde_id ? r.bilder.find(x=> x.id === h.standard_bilde_id) : null;
+      const b = h.standard_bilde_id ? [...egne(), ...r.bilder].find(x=> x.id === h.standard_bilde_id) : null;
       vis.innerHTML = b ? `<img src="${escapeHtml(b.bilde_url)}" alt="" title="${escapeHtml(b.alt_tekst || "")}">` : '<span class="hp-bilde-tom">Uten bilde</span>';
       fjern.style.display = b ? "" : "none";
     };
     tegnBilde();
     card.querySelector(".hp-bilde-velg").addEventListener("click", ()=>{
       if(velger.style.display !== "none"){ velger.style.display = "none"; return; }
-      if(!r.bilder.length){ alert("Reisemålet har ingen bilder i bildebanken ennå."); return; }
-      velger.innerHTML = r.bilder.map(b=> `<img src="${escapeHtml(b.bilde_url)}" data-id="${escapeHtml(b.id)}" title="${escapeHtml(b.alt_tekst || "")}" loading="lazy" class="${b.id === h.standard_bilde_id ? "valgt" : ""}">`).join("");
+      const valgbare = [...egne(), ...r.bilder];
+      if(!valgbare.length){ alert("Reisemålet har ingen bilder i bildebanken ennå."); return; }
+      velger.innerHTML = valgbare.map(b=> `<img src="${escapeHtml(b.bilde_url)}" data-id="${escapeHtml(b.id)}" title="${escapeHtml(b.alt_tekst || "")}" loading="lazy" class="${b.id === h.standard_bilde_id ? "valgt" : ""}">`).join("");
       velger.style.display = "";
       velger.querySelectorAll("img").forEach(img=> img.addEventListener("click", async ()=>{
         await updateHoydepunkt(r, h, { standard_bilde_id: img.dataset.id });
@@ -898,11 +918,73 @@ function renderHoydepunkter(r){
       }));
     });
     fjern.addEventListener("click", async ()=>{ await updateHoydepunkt(r, h, { standard_bilde_id: null }); tegnBilde(); });
+    renderHpStedBilder(r, h, card, tegnBilde);
     const oppBtn = card.querySelector(".hp-opp");
     const nedBtn = card.querySelector(".hp-ned");
     if(!oppBtn.disabled) oppBtn.addEventListener("click", ()=> bytteHoydepunktRekkefolge(r, sorted, idx, idx-1));
     if(!nedBtn.disabled) nedBtn.addEventListener("click", ()=> bytteHoydepunktRekkefolge(r, sorted, idx, idx+1));
   });
+}
+
+/* ---------- Bilder fra stedet (2.1.2027) ----------
+   Bilder fra et sted utenfor selve reisemålet (for eksempel Braga under Porto)
+   lastes opp på høydepunktet og lagres i reisemaal_bilder med hoydepunkt_id.
+   Tilbudet bruker dem bare når høydepunktet er valgt, og aldri som forside-
+   eller avslutningsbilde (se forslag-editor.html). */
+function renderHpStedBilder(r, h, card, tegnBilde){
+  const grid = card.querySelector(".hp-sted-grid");
+  const egne = (r.hpBilder || []).filter(b=> b.hoydepunkt_id === h.id).sort((a,b)=> (a.sortering??0)-(b.sortering??0));
+  grid.innerHTML = "";
+  grid.style.display = egne.length ? "" : "none";
+  card.querySelector(".hp-sted-forklaring").style.display = egne.length ? "none" : "";
+  egne.forEach(b=>{
+    const kort = document.createElement("div");
+    kort.className = "rm-img-card";
+    kort.innerHTML = `
+      <img src="${escapeHtml(b.bilde_url)}">
+      <div class="rm-img-body">
+        <input class="rb-alt" data-id="${escapeHtml(b.id)}" value="${escapeHtml(b.alt_tekst)}" placeholder="Bildetekst">
+        <div class="rm-img-actions"><button class="rm-img-remove">Fjern</button></div>
+      </div>`;
+    grid.appendChild(kort);
+    kort.querySelector(".rb-alt").addEventListener("change", async (e)=>{
+      const { error } = await window.sb.from("reisemaal_bilder").update({ alt_tekst: e.target.value || null }).eq("id", b.id);
+      if(error){ alert("Kunne ikke lagre bildetekst: " + error.message); return; }
+      b.alt_tekst = e.target.value || null;
+      oppdaterRmBildeKi(r);
+    });
+    kort.querySelector(".rm-img-remove").addEventListener("click", async ()=>{
+      const { error } = await window.sb.from("reisemaal_bilder").delete().eq("id", b.id);
+      if(error){ alert("Kunne ikke slette bilde: " + error.message); return; }
+      r.hpBilder = r.hpBilder.filter(x=> x.id !== b.id);
+      if(h.standard_bilde_id === b.id) await updateHoydepunkt(r, h, { standard_bilde_id: null });
+      renderHpStedBilder(r, h, card, tegnBilde); tegnBilde(); oppdaterRmBildeKi(r);
+    });
+  });
+  const input = card.querySelector(".hp-sted-last-opp input");
+  input.onchange = async (e)=>{
+    const filer = Array.from(e.target.files || []);
+    e.target.value = "";
+    if(!filer.length) return;
+    const slug = slugifyBildebank(r.navn);
+    if(!slug){ alert("Fyll inn Navn først, slik at bildet kan legges i riktig mappe i bildebanken."); return; }
+    let feilet = 0;
+    for(const file of filer){
+      try{
+        const { url } = await bildebankUpload(file, "destinations", slug);
+        const n = (r.hpBilder || []).filter(b=> b.hoydepunkt_id === h.id).length;
+        const { data, error } = await window.sb.from("reisemaal_bilder").insert({
+          reisemaal_id: r.id, hoydepunkt_id: h.id, bilde_url: url, sortering: n,
+        }).select().single();
+        if(error) throw error;
+        r.hpBilder = [...(r.hpBilder || []), data];
+        renderHpStedBilder(r, h, card, tegnBilde);
+        oppdaterRmBildeKi(r);
+        if(FIRMA.moduler.ki) kiBildetekst(r, data);
+      } catch(err){ feilet++; console.error(err); }
+    }
+    if(feilet) alert(`${feilet} av ${filer.length} bilder kunne ikke lastes opp.`);
+  };
 }
 
 /* ---------- Claude: høydepunkter (29.12.2026) ----------
@@ -996,10 +1078,13 @@ async function updateHoydepunkt(r, h, patch){
 }
 
 async function deleteHoydepunkt(r, h){
-  if(!confirm(`Slette høydepunktet «${h.navn}»? Dette fjerner det også fra alle Forslag som har valgt det.`)) return;
+  const antBilder = (r.hpBilder || []).filter(b=> b.hoydepunkt_id === h.id).length;
+  if(!confirm(`Slette høydepunktet «${h.navn}»? Dette fjerner det også fra alle Forslag som har valgt det.`
+    + (antBilder ? `\n\n${antBilder} bilde${antBilder===1?"":"r"} fra stedet slettes også.` : ""))) return;
   const { error } = await window.sb.from("reisemaal_hoydepunkter").delete().eq("id", h.id);
   if(error){ alert("Kunne ikke slette: " + error.message); return; }
   r.hoydepunkter = r.hoydepunkter.filter(x=>x.id!==h.id);
+  r.hpBilder = (r.hpBilder || []).filter(b=> b.hoydepunkt_id !== h.id);
   renderHoydepunkter(r);
 }
 

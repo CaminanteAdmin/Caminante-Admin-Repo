@@ -1395,6 +1395,8 @@ Hvert bilde brukes høyst én gang i hele tilbudet. Fordel bildene i denne rekke
 4. Avslutningsbilde ("avslutning"): et stemningsbilde blant de som er igjen, liggende, gjerne utsikt, solnedgang eller kveldslys, med et annet motiv enn forsidebildet.
 5. Om reisen ("galleri"): nøyaktig så mange bilder som bedt om, blant de som er igjen. En blanding: severdighet, gate eller plass med stemning, og gjerne ett mat- eller drikkebilde. Ikke to bilder av samme severdighet. Foretrekk liggende bilder.
 
+Bilder merket «fra <sted>» er tatt et annet sted enn selve reisemålet. Bruk dem bare på høydepunktet med det navnet, på en programdag som handler om det stedet, eller i galleriet. Aldri som forsidebilde eller avslutningsbilde.
+
 Velg heller færre bilder enn bilder som ikke passer. Bruk bare id-er fra listen.
 
 Svar bare med JSON, uten forklaring:
@@ -1472,7 +1474,7 @@ async function handleKiBildeplassering(request, env) {
   try { body = await request.json(); } catch (err) { return jsonSvar({ error: "Ugyldig forespørsel." }, 400); }
   const kort = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
   const bilder = (Array.isArray(body.bilder) ? body.bilder : []).slice(0, 80)
-    .map((b) => ({ id: kort(b && b.id, 40), tekst: kort(b && b.tekst, 160), url: String((b && b.url) || "") }))
+    .map((b) => ({ id: kort(b && b.id, 40), tekst: kort(b && b.tekst, 160), url: String((b && b.url) || ""), sted: kort(b && b.sted, 60) }))
     .filter((b) => b.id && b.tekst);
   if (bilder.length < 2) return jsonSvar({ error: "Bildebanken har for få bilder med beskrivelse." }, 400);
   await Promise.all(bilder.map(async (b) => { const k = r2NokkelFraUrl(b.url, env); b.format = k && k.startsWith("destinations/") ? await jpegFormat(env, k) : null; }));
@@ -1489,7 +1491,7 @@ async function handleKiBildeplassering(request, env) {
     body.tittel ? `Reisen: ${kort(body.tittel, 120)}` : "",
     "",
     "Bilder:",
-    ...bilder.map((b) => `- ${b.id} | ${b.tekst}${b.format ? ` | ${b.format}` : ""}`),
+    ...bilder.map((b) => `- ${b.id} | ${b.tekst}${b.format ? ` | ${b.format}` : ""}${b.sted ? ` | fra ${b.sted}` : ""}`),
     "",
     "Plasser som skal fylles:",
     ...(hpl.length ? ["- hoydepunkter:", ...hpl.map((h) => `  - ${h.n}: ${h.navn}${h.tekst ? ` (${h.tekst})` : ""}`)] : []),
@@ -1529,8 +1531,10 @@ async function handleKiBildeplassering(request, env) {
     const jd = j.dager && typeof j.dager === "object" ? j.dager : {};
     dager.forEach((dg) => { const l = (Array.isArray(jd[dg.n]) ? jd[dg.n] : []).map(ta).filter(Boolean).slice(0, 2); if (l.length) ut.dager[dg.n] = l; });
   }
-  if (p.hoved) { const v = ta(j.hoved); if (v) ut.hoved = v; }
-  if (p.avslutning) { const v = ta(j.avslutning); if (v) ut.avslutning = v; }
+  // Forside og avslutning: aldri et bilde fra et annet sted, uansett svar.
+  const fraAnnetSted = new Set(bilder.filter((b) => b.sted).map((b) => b.id));
+  if (p.hoved && !fraAnnetSted.has(String(j.hoved || ""))) { const v = ta(j.hoved); if (v) ut.hoved = v; }
+  if (p.avslutning && !fraAnnetSted.has(String(j.avslutning || ""))) { const v = ta(j.avslutning); if (v) ut.avslutning = v; }
   if (galleri) ut.galleri = (Array.isArray(j.galleri) ? j.galleri : []).map(ta).filter(Boolean).slice(0, galleri);
   return jsonSvar(ut);
 }

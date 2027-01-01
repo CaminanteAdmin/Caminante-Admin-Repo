@@ -98,6 +98,8 @@
       }
       .bv-thumb-wrap:hover{ outline-color:var(--blue,#2a78d6); }
       .bv-thumb-wrap img{ width:100%; height:90px; object-fit:cover; display:block; }
+      .bv-thumb-wrap{ position:relative; }
+      .bv-sted{ position:absolute; left:5px; top:5px; background:rgba(0,0,0,.65); color:#fff; font-size:10.5px; font-weight:600; padding:2px 6px; border-radius:4px; }
 
       /* ---- Bildeplassen ---- */
       /* Breddetaket hører hjemme HER, ikke hos hver enkelt kaller - da er
@@ -314,7 +316,8 @@
       const wrap = document.createElement("div");
       wrap.className = "bv-thumb-wrap";
       wrap.title = "Klikk for å velge dette bildet";
-      wrap.innerHTML = `<img src="${esc(b.url)}" loading="lazy" alt="${esc(b.alt_tekst || "")}">`;
+      wrap.innerHTML = `<img src="${esc(b.url)}" loading="lazy" alt="${esc(b.alt_tekst || "")}">`
+        + (b.sted ? `<span class="bv-sted">${esc(b.sted)}</span>` : "");   // 2.1.2027: bilde fra et annet sted
       wrap.addEventListener("click", ()=>{
         if(!flervalg){ lukkModal(); onVelg(b); return; }
         // Flervalg: bildet tas ut av rutenettet med det samme, uten å tegne

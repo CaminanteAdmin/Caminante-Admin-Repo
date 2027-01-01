@@ -929,6 +929,8 @@
   }
   .bildebank-modal-thumb-wrap:hover{ outline:2px solid var(--blue); }
   .bildebank-modal-thumb-wrap img{ width:100%; height:90px; object-fit:cover; display:block; }
+  .bildebank-modal-thumb-wrap{ position:relative; }
+  .bildebank-sted{ position:absolute; left:5px; top:5px; background:rgba(0,0,0,.65); color:#fff; font-size:10.5px; font-weight:600; padding:2px 6px; border-radius:4px; }
 
   .load-msg{ padding:40px 24px; color:var(--ink-muted); font-size:13px; }
 
@@ -4524,14 +4526,50 @@ async function hentHotellBank(hotellId){
 // (samme pool som Destinasjon-bildene alltid har vist), ikke den smale,
 // forhåndskoblede kandidatlisten (reisemaal_hoydepunkt_bilder).
 // v21c: async (se hentReisemaalBank() over).
-async function reisemaalBildebankForValgtReisemaal(){
+// 2.1.2027: bilder fra et sted utenfor selve reisemålet (hoydepunkt_id, lastet
+// opp på høydepunktet i Reisemål) er bare med når det høydepunktet er valgt i
+// tilbudet, og aldri til forside og avslutning (formaal "fast"). En
+// høydepunktplass (formaal = høydepunktets id) får bare sine egne.
+function bankBildeTillatt(rb, formaal){
+  if(!rb.hoydepunkt_id) return true;
+  if(formaal === "fast") return false;
+  if(formaal) return rb.hoydepunkt_id === formaal;
+  return state.hoydepunkter.some(h=> h.fields.hoydepunkt_id === rb.hoydepunkt_id);
+}
+function bankBildeSted(rb){
+  if(!rb.hoydepunkt_id) return null;
+  const h = hoydepunktBankOversikt.find(x=> x.id === rb.hoydepunkt_id);
+  return h ? h.navn : "Annet sted";
+}
+async function reisemaalBildebankForValgtReisemaal(formaal){
   const rid = state.forslag.reisemaal_id;
   if(!rid) return [];
   const rows = await hentReisemaalBank(rid);
   return rows
-    .slice()
+    .filter(rb=> bankBildeTillatt(rb, typeof formaal === "string" ? formaal : null))
     .sort((a,b)=>(a.sortering??0)-(b.sortering??0))
-    .map(rb=>({ id: rb.id, url: rb.bilde_url, alt_tekst: rb.alt_tekst }));
+    .map(rb=>({ id: rb.id, url: rb.bilde_url, alt_tekst: rb.alt_tekst, sted: bankBildeSted(rb) }));
+}
+// Fjerner bilder fra et annet sted som ikke lenger er lov i tilbudet (høydepunktet
+// er fjernet eller byttet ut). Kalles etter at høydepunktene er endret.
+function ryddStedsbilder(){
+  const rid = state.forslag.reisemaal_id;
+  const rows = rid ? (reisemaalBankCache.get(rid) || []) : [];
+  const rad = id=> id ? rows.find(r=> r.id === id) : null;
+  const for_ = state.bilder.length;
+  state.bilder = state.bilder.filter(b=>{
+    const rb = rad(b.fields.reisemaal_bilde_id);
+    if(!rb || !rb.hoydepunkt_id) return true;
+    const fast = b.fields.kategori === "Destinasjon" && (b.fields.er_hovedbilde || b.fields.er_avslutningsbilde);
+    return bankBildeTillatt(rb, fast ? "fast" : null);
+  });
+  state.hoydepunkter.forEach(hp=>{
+    const rb = rad(hp.fields.valgt_bilde_id);
+    if(rb && !bankBildeTillatt(rb, hp.fields.hoydepunkt_id)) hp.fields.valgt_bilde_id = null;
+  });
+  const fjernet = for_ - state.bilder.length;
+  if(fjernet) el("saveStatus").textContent = `${fjernet} bilde${fjernet===1?"":"r"} fra et høydepunkt som ikke lenger er med, ble fjernet.`;
+  return fjernet;
 }
 
 function renderHoydepunkter(){
@@ -4607,6 +4645,7 @@ function renderHoydepunkter(){
       const ny = hoydepunktBankOversikt.find(h=>h.id===nyId);
       if(!ny || state.hoydepunkter.some(h=>h.fields.hoydepunkt_id===nyId)) return;
       Object.assign(f, { hoydepunkt_id:ny.id, navn_override: ny.navn || null, korttekst_override: ny.korttekst || null, valgt_bilde_id: hpStandardBilde(ny), bilde_url:null });
+      ryddStedsbilder();
       renderHoydepunkter();
       renderBilder();
     });
@@ -4621,6 +4660,7 @@ function renderHoydepunkter(){
       // bilde igjen (ingenting refererer lenger valgt_bilde_id) - Bilder-
       // fanens høydepunkt-nedtrekk må derfor tegnes på nytt.
       state.hoydepunkter.splice(idx,1);
+      ryddStedsbilder();
       renderHoydepunkter();
       renderBilder();
     });
@@ -4898,7 +4938,7 @@ function bildeSlotBox(opts){
     ${opptatt ? `<div class="bilde-slot-status">Laster opp…</div>` : ``}
     <input type="file" accept="image/*" class="bilde-slot-file-input" style="display:none">
   `;
-  const apneModal = ()=> openBildebankModal(reisemaalBankInfo(), null, null, null, null, (b)=>{
+  const apneModal = ()=> openBildebankModal(reisemaalBankInfo(opts.formaal), null, null, null, null, (b)=>{
     opts.setSlot(b.url, b.id);
     closeBildebankModal();
     renderBilder();
@@ -4969,6 +5009,7 @@ function renderBildeSlotter(){
   // boksene tegnes på nytt (se bildeSlotOpptatt).
   row.appendChild(bildeSlotBox({
     key: "hovedbilde",
+    formaal: "fast",
     label: "Hovedbilde",
     getUrl: ()=>{ const r = finnHovedbildeRad(); return r ? r.fields.bilde_url : null; },
     erFraBank: ()=>{ const r = finnHovedbildeRad(); return !!(r && r.fields.reisemaal_bilde_id); },
@@ -4977,6 +5018,7 @@ function renderBildeSlotter(){
   }));
   row.appendChild(bildeSlotBox({
     key: "avslutningsbilde",
+    formaal: "fast",
     label: "Avslutningsbilde",
     getUrl: ()=>{ const r = finnAvslutningsbildeRad(); return r ? r.fields.bilde_url : null; },
     erFraBank: ()=>{ const r = finnAvslutningsbildeRad(); return !!(r && r.fields.reisemaal_bilde_id); },
@@ -4986,6 +5028,7 @@ function renderBildeSlotter(){
   state.hoydepunkter.forEach(hp=>{
     row.appendChild(bildeSlotBox({
       key: "hp:" + hp.clientKey,
+      formaal: hp.fields.hoydepunkt_id || "fast",
       label: hoydepunktNavn(hp),
       // Samme prioritering som getUrl under: et opplastet bilde vinner.
       // Ellers kunne plassen vist det opplastede bildet mens «Fjern»
@@ -5297,7 +5340,7 @@ async function openBildebankModal(bankInfo, kategori, extra, matchFn, maks, sing
     const wrap = document.createElement("div");
     wrap.className = "bildebank-modal-thumb-wrap";
     wrap.title = "Klikk for å legge til dette bildet";
-    wrap.innerHTML = `<img src="${escapeHtml(b.url)}" loading="lazy" alt="">`;
+    wrap.innerHTML = `<img src="${escapeHtml(b.url)}" loading="lazy" alt="">${b.sted ? `<span class="bildebank-sted">${escapeHtml(b.sted)}</span>` : ""}`;
     wrap.addEventListener("click", ()=>{
       if(singlePickHandler){ singlePickHandler(b); return; }
       if(maks!=null && matchFn && state.bilder.filter(matchFn).length >= maks){
@@ -5341,10 +5384,10 @@ const HOTELL_BANK_BILDER_MAKS = 20;
 // høydepunkt-banken bruker), IKKE lenger destinasjon-fritekstfeltet. Er
 // reisemålet ikke koblet ennå («Velg fra reisemål-oversikt» i Presentasjon),
 // er banken tom - koble reisemålet for å kunne plukke fra den.
-function reisemaalBankInfo(){
+function reisemaalBankInfo(formaal){
   return {
     bankIdField: "reisemaal_bilde_id",
-    hent: reisemaalBildebankForValgtReisemaal,
+    hent: ()=> reisemaalBildebankForValgtReisemaal(formaal),
     entityIdGetter: ()=> state.forslag.reisemaal_id || null,
     mappe: "destinations",
     // v24: leggIBank() er FJERNET. Ingenting i et forslag skal kunne skrive
@@ -5446,18 +5489,19 @@ async function fyllBilderMedClaude(){
   const bank = await hentReisemaalBank(rid);
   const brukt = new Set(state.bilder.map(b=> b.fields.reisemaal_bilde_id).filter(Boolean));
   state.hoydepunkter.forEach(hp=>{ if(hp.fields.valgt_bilde_id) brukt.add(hp.fields.valgt_bilde_id); });
-  const kandidater = bank.filter(b=> !brukt.has(b.id) && (b.alt_tekst||"").trim());
+  const kandidater = bank.filter(b=> !brukt.has(b.id) && (b.alt_tekst||"").trim() && bankBildeTillatt(b, null));
   if(kandidater.length < 2){ sett("Reisemålets bildebank har for få ledige bilder med beskrivelse.", true); return; }
   const rm = reisemaalOversikt.find(r=> r.id === rid);
   kiBilderPagar = true; knapp.disabled = true; sett(`${FIRMA.tekst.kiNavn} velger bilder …`);
   try{
     const d = await hbApi("/api/ki/bildeplassering", {
       reisemaal: rm ? rm.navn : "", tittel: state.forslag.destinasjon || "",
-      bilder: kandidater.map(b=>({ id:b.id, tekst:b.alt_tekst, url:b.bilde_url })),
+      bilder: kandidater.map(b=>({ id:b.id, tekst:b.alt_tekst, url:b.bilde_url, sted: bankBildeSted(b) })),
       plasser: p,
     });
     // Bare plasser som ble bedt om, og aldri et bilde som alt er i bruk.
-    const rad = id=> (brukt.has(id) ? null : (brukt.add(id), bank.find(b=> b.id === id)));
+    // Bare bilder som ble sendt som kandidater (se bankBildeTillatt over).
+    const rad = id=> (brukt.has(id) || !kandidater.some(b=> b.id === id) ? null : (brukt.add(id), bank.find(b=> b.id === id)));
     const forrige = { bilder: JSON.parse(JSON.stringify(state.bilder)), hp: hpForrige };
     let n = hpFylt;
     // Programdagene først - samme rekkefølge som i workeren, så de bildene
@@ -5473,9 +5517,11 @@ async function fyllBilderMedClaude(){
         n++;
       });
     });
-    const hb = p.hoved && d.hoved ? rad(d.hoved) : null;
+    // Forside og avslutning: aldri et bilde fra et annet sted (se bankBildeTillatt).
+    const fast = id=> { const b = bank.find(x=> x.id === id); return b && bankBildeTillatt(b, "fast") ? id : null; };
+    const hb = p.hoved && fast(d.hoved) ? rad(d.hoved) : null;
     if(hb){ settRolleBilde("er_hovedbilde", hb.bilde_url, hb.id); n++; }
-    const ab = p.avslutning && d.avslutning ? rad(d.avslutning) : null;
+    const ab = p.avslutning && fast(d.avslutning) ? rad(d.avslutning) : null;
     if(ab){ settRolleBilde("er_avslutningsbilde", ab.bilde_url, ab.id); n++; }
     (p.galleri ? (d.galleri || []).slice(0, p.galleri) : []).forEach((id, i)=>{
       const b = rad(id); if(!b) return;
