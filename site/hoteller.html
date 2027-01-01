@@ -99,6 +99,7 @@
   tbody tr.selected{ background:var(--rad-valgt, #eaf1fb); }
   /* 1.1.2027: samme listestil som Gruppetilbud - hver rad som egen lyseblå boks, og listeboksen går ned mot bunnen av skjermen. */
   .list-panel{ border-color:var(--card-border); border-radius:10px; padding:16px 16px 48px; box-sizing:border-box; min-height:calc(100vh - 130px); }
+  .rm-flag{ width:20px; height:14px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:8px; border:1px solid var(--hairline); }
   .list-panel table{ border-collapse:separate; border-spacing:0 5px; margin-top:-5px; }
   .list-panel thead th{ background:transparent; border-bottom:0; padding:6px 10px 2px; }
   .list-panel tbody td{ background:var(--page); padding:8px 10px; border-top:1px solid #b9cdea; border-bottom:1px solid #b9cdea; }
@@ -106,6 +107,7 @@
   .list-panel tbody td:last-child{ border-right:1px solid #b9cdea; border-radius:0 9px 9px 0; }
   .list-panel tbody tr:hover, .list-panel tbody tr.selected{ background:transparent; }
   .list-panel tbody tr:hover td, .list-panel tbody tr.selected td{ border-color:var(--accent); }
+  .list-panel tbody tr:hover td{ background:#d6e4f8; }
   .hotel-name{ font-weight:600; }
   .hotel-sub{ font-size:11.5px; color:var(--ink-muted); }
 
@@ -336,6 +338,7 @@
 <script src="shared/bildebank.js"></script>
 <script src="shared/hotelbeds.js"></script>
 <script src="shared/hotellbruk.js"></script>
+<script src="shared/flagg-liste.js"></script>
 <script>
 /* ---------- Reference data ---------- */
 
@@ -474,6 +477,15 @@ function fmtDatoKort(d){
 
 // Reisemål-kolonnen (29.12.2026): reisemålet hotellet er koblet til, ellers
 // byen i grått (så man ser hvor det ligger, og at koblingen mangler).
+// Flagg i listen: reisemålets flagg når hotellet er koblet til et reisemål, ellers landnavnet slått opp i FLAGG_LISTE.
+function hotellFlagg(h){
+  const rm = h.reisemaal_id && reisemaalOversikt.find(r=> r.id === h.reisemaal_id);
+  if(rm && rm.flagg_bilde_url) return rm.flagg_bilde_url;
+  const norm = (t)=> String(t || "").toLowerCase().replace(/[^a-zæøåäöü]/g, "");   // «Bosnia&Hercegovina» = «Bosnia-Hercegovina»
+  const land = norm(h.land || (rm && rm.land));
+  const treff = land && (window.FLAGG_LISTE || []).find(f=> norm(f.navn) === land);
+  return treff ? `flags/${treff.code}.svg` : "";
+}
 function reisemaalVisning(h){
   const rm = h.reisemaal_id && reisemaalOversikt.find(r=> r.id === h.reisemaal_id);
   return rm ? { navn: rm.navn, koblet: true } : { navn: h.by || "", koblet: false };
@@ -519,7 +531,7 @@ function renderList(){
     if(h.id === state.selectedId) tr.classList.add("selected");
     const rm = reisemaalVisning(h);
     tr.innerHTML = `
-      <td><div class="hotel-name">${escapeHtml(h.navn)}</div></td>
+      <td style="white-space:nowrap;">${hotellFlagg(h) ? `<img class="rm-flag" src="${escapeHtml(hotellFlagg(h))}" alt="">` : ""}<span class="hotel-name">${escapeHtml(h.navn)}</span></td>
       <td>${h.stjerner ? `<span class="liste-stjerner" title="${h.stjerner} stjerner">${"★".repeat(h.stjerner)}</span>` : '<span class="hotel-sub">–</span>'}</td>
       <td>${rm.navn ? (rm.koblet ? escapeHtml(rm.navn) : `<span class="hotel-sub" title="Ikke koblet til et reisemål">${escapeHtml(rm.navn)}</span>`) : '<span class="hotel-sub">–</span>'}</td>
       <td>${h.land ? escapeHtml(h.land) : '<span class="hotel-sub">–</span>'}</td>
