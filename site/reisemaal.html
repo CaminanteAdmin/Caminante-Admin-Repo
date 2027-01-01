@@ -111,10 +111,19 @@
   .list-panel tbody tr:hover td{ background:#d6e4f8; }
   .list-panel tbody tr.selected{ background:transparent; }
   .rm-name{ font-weight:600; }
-  .rm-deler{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; align-items:stretch; }
-  @media (max-width:1100px){ .rm-deler{ grid-template-columns:1fr; } .rm-deler .list-panel{ min-height:0; } }
-  .rm-deler .list-panel table{ margin-top:0; }
-  .rm-land{ text-align:right; color:var(--ink-muted); font-size:12.5px; }
+  .rm-deler{ display:grid; grid-template-columns:3fr 1fr; gap:16px; align-items:start; }
+  .rm-deler .list-panel{ min-height:0; padding-bottom:16px; }
+  .rm-deler .rm-europa{ min-height:calc(100vh - 130px); }
+  .rm-hoyre{ display:flex; flex-direction:column; gap:16px; }
+  .rm-hoyre .list-panel{ padding-bottom:56px; }   /* luft under siste reisemål, så man ser at det er plass til flere */
+  .rm-liste{ display:grid; gap:5px 10px; }
+  .rm-europa .rm-liste{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .rm-rad{ display:flex; align-items:center; gap:0; min-width:0; background:var(--page); border:1px solid #b9cdea; border-radius:9px; padding:9px 10px; cursor:pointer; font-size:13px; }
+  .rm-rad:hover{ border-color:var(--accent); background:#d6e4f8; }
+  .rm-rad.selected{ border-color:var(--accent); }
+  .rm-rad .rm-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rm-land{ margin-left:auto; padding-left:8px; color:var(--ink-muted); font-size:12px; white-space:nowrap; }
+  @media (max-width:1100px){ .rm-deler{ grid-template-columns:1fr; } .rm-europa .rm-liste{ grid-template-columns:repeat(2, minmax(0, 1fr)); } .rm-deler .rm-europa{ min-height:0; } }
   .tom-del{ font-size:13px; color:var(--ink-muted); padding:6px 2px; }
   .rm-sub{ font-size:11.5px; color:var(--ink-muted); }
   .rm-flag{ width:20px; height:14px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:6px; border:1px solid var(--hairline); }
@@ -293,10 +302,14 @@
 
 <div class="main" id="mainArea" style="display:none;">
   <!-- 1.1.2027: reisemålene delt etter verdensdel, alfabetisk i hver boks. -->
+  <!-- Europa har tre av fire kolonner (reisemålene i tre kolonner, alfabetisk bortover);
+       Amerika og Resten av verden ligger over hverandre i den fjerde. -->
   <div class="rm-deler">
-    <div class="list-panel"><h2>Europa</h2><table><tbody id="listEuropa"></tbody></table><div class="tom-del" id="tomEuropa" hidden>Ingen reisemål.</div></div>
-    <div class="list-panel"><h2>Amerika</h2><table><tbody id="listAmerika"></tbody></table><div class="tom-del" id="tomAmerika" hidden>Ingen reisemål.</div></div>
-    <div class="list-panel"><h2>Resten av verden</h2><table><tbody id="listResten"></tbody></table><div class="tom-del" id="tomResten" hidden>Ingen reisemål.</div></div>
+    <div class="list-panel rm-europa"><h2>Europa</h2><div class="rm-liste" id="listEuropa"></div><div class="tom-del" id="tomEuropa" hidden>Ingen reisemål.</div></div>
+    <div class="rm-hoyre">
+      <div class="list-panel"><h2>Amerika</h2><div class="rm-liste" id="listAmerika"></div><div class="tom-del" id="tomAmerika" hidden>Ingen reisemål.</div></div>
+      <div class="list-panel"><h2>Resten av verden</h2><div class="rm-liste" id="listResten"></div><div class="tom-del" id="tomResten" hidden>Ingen reisemål.</div></div>
+    </div>
   </div>
 </div>
 
@@ -429,18 +442,16 @@ function verdensdel(r){ const k = flaggKode(r); return EUROPA.has(k) ? "Europa" 
 function renderList(){
   const list = filteredReisemaal().slice().sort((a, b)=> (a.navn || "").localeCompare(b.navn || "", "nb"));
   ["Europa", "Amerika", "Resten"].forEach(del=>{
-    const body = document.getElementById("list" + del);
-    body.innerHTML = "";
+    const boks = document.getElementById("list" + del);
+    boks.innerHTML = "";
     const rader = list.filter(r=> verdensdel(r) === del);
+    // Europa: tre kolonner, alfabetisk bortover rad for rad (A øverst, Å nederst).
     rader.forEach(r=>{
-      const tr = document.createElement("tr");
-      if(r.id === state.selectedId) tr.classList.add("selected");
-      tr.innerHTML = `
-        <td style="white-space:nowrap;">${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}<span class="rm-name">${escapeHtml(r.navn)}</span></td>
-        <td class="rm-land">${escapeHtml(r.land)}</td>
-      `;
-      tr.addEventListener("click", ()=> openProfile(r.id));
-      body.appendChild(tr);
+      const rad = document.createElement("div");
+      rad.className = "rm-rad" + (r.id === state.selectedId ? " selected" : "");
+      rad.innerHTML = `${r.flagg_bilde_url ? `<img class="rm-flag" src="${escapeHtml(r.flagg_bilde_url)}">` : ""}<span class="rm-name">${escapeHtml(r.navn)}</span><span class="rm-land">${escapeHtml(r.land)}</span>`;
+      rad.addEventListener("click", ()=> openProfile(r.id));
+      boks.appendChild(rad);
     });
     document.getElementById("tom" + del).hidden = rader.length > 0;
   });
