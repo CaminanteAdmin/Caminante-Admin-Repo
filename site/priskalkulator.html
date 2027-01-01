@@ -109,6 +109,11 @@
   .toolbar.fri button.action.primary{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
   .toolbar.fri button.action.primary:hover{ background:var(--knapp-hover, var(--blue-dark)); }
   .list-panel h2{ font-size:13px; font-weight:650; margin:0 0 10px; color:var(--ink-2); text-transform:uppercase; letter-spacing:0.03em; }
+  /* To lavere knapper oppå hverandre (2.1.2027). Enkel kalkyle kommer senere. */
+  .opprett-par{ display:flex; flex-direction:column; gap:4px; }
+  .toolbar.fri .opprett-par button.action{ height:30px; font-size:12.5px; text-align:left; }
+  .toolbar.fri .opprett-par button.action:disabled{ opacity:.45; cursor:default; }
+  .toolbar.fri .opprett-par button.action:disabled:hover{ background:var(--accent, var(--blue)); }
   .list-panel h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
 
   .hero{
@@ -199,7 +204,10 @@
 <body>
 
 <div class="toolbar fri">
-  <button class="action primary" id="btnOpprettKalkyle">+ Opprett ny reise</button>
+  <div class="opprett-par">
+    <button class="action primary" id="btnOpprettEnkel" disabled title="Kommer snart">+ Opprett enkel kalkyle</button>
+    <button class="action primary" id="btnOpprettKalkyle">+ Opprett avansert kalkyle</button>
+  </div>
   <input type="search" id="searchInput" placeholder="Søk på kundenavn eller reisemål…">
 </div>
 
