@@ -81,17 +81,22 @@
   .merke{ display:inline-block; font-size:11px; font-weight:650; padding:2px 8px; border-radius:10px; background:var(--page); color:var(--ink-secondary); white-space:nowrap; }
   .seksjon{ margin-bottom:16px; }
   /* Hovedsiden: tre tall øverst, agenten som største kort, siste endringer ved siden av. */
-  .hoved-tall{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-bottom:16px; }
-  .hoved-tall .kort{ margin-bottom:0; }
-  .hoved-tall .stor{ font-size:30px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.1; }
-  .hoved-tall .sml{ font-size:12px; color:var(--ink-muted); margin-top:6px; line-height:1.45; }
-  .hoved-tall .ikke-oppdatert{ font-size:11.5px; color:var(--ink-muted); font-style:italic; margin-top:4px; }
-  .hgrid{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(280px, 1fr); gap:16px; align-items:start; }
-  .hgrid.uten-ki{ grid-template-columns:1fr; }
+  /* Romano til venstre i full høyde; tallene og siste endringer i en smal kolonne til høyre. Alt på én skjerm. */
+  .hgrid{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(260px, 1fr); gap:14px; align-items:stretch; height:calc(100vh - 110px); min-height:520px; }
+  .hgrid.uten-ki{ grid-template-columns:minmax(0, 1fr); height:auto; }
   .hgrid.uten-ki #agentKort{ display:none; }
-  #agentKort{ height:calc(100vh - 270px); min-height:480px; }
-  #kiChatInnebygd{ height:100%; }
-  @media (max-width:1000px){ .hoved-tall{ grid-template-columns:1fr; } .hgrid{ grid-template-columns:1fr; } #agentKort{ height:70vh; } }
+  #agentKort, #kiChatInnebygd{ height:100%; min-height:0; }
+  .hkol{ display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .hkol .kort{ margin-bottom:0; padding:11px 14px; }
+  .hkol .kort h2{ font-size:11.5px; margin:0 0 4px; }
+  .hkol .stor{ font-size:22px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.15; }
+  .hkol .sml{ font-size:11.5px; color:var(--ink-muted); margin-top:3px; line-height:1.4; }
+  .hkol .ikke-oppdatert{ font-size:11px; color:var(--ink-muted); font-style:italic; margin-top:2px; }
+  .hkol .stolpe{ height:8px; margin:5px 0 3px; }
+  #endringerKort{ flex:1; min-height:0; display:flex; }
+  #endringerKort .kort{ flex:1; overflow:hidden; }
+  #endringerKort .endring{ grid-template-columns:62px 1fr; font-size:12.5px; padding:6px 0; }
+  @media (max-width:1000px){ .hgrid{ grid-template-columns:1fr; height:auto; } #agentKort{ height:70vh; } }
   .seksjon > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:15px; font-weight:650; color:var(--ink-primary); padding:6px 2px 10px; user-select:none; }
   .seksjon > summary::-webkit-details-marker{ display:none; }
   .seksjon > summary .pil{ width:8px; height:8px; border-right:2px solid var(--ink-muted); border-bottom:2px solid var(--ink-muted); transform:rotate(-45deg); transition:transform .15s; margin-right:2px; }
@@ -149,10 +154,9 @@
   <div id="laster" class="tom">Henter tall …</div>
 
   <section class="panel" id="panel-oversikt">
-    <div id="hovedTall" class="hoved-tall"></div>
     <div class="hgrid" id="hgrid">
       <section id="agentKort"><div id="kiChatInnebygd"></div></section>
-      <div><div id="endringerKort"></div></div>
+      <div class="hkol"><div id="hovedTall" class="hkol"></div><div id="endringerKort"></div></div>
     </div>
   </section>
   <script>
@@ -202,7 +206,7 @@ let brukerId = null;
 function visVisning(navn){
   document.querySelectorAll(".panel").forEach(p=> p.classList.toggle("aktiv", p.id === "panel-" + navn));
   document.getElementById("sidetittel").textContent = navn === "rapport" ? "Rapporter" : (VISNINGER[navn] || "Markedsføring");
-  const under = { oversikt: "Alle kanaler · Google Ads-ramme " + kr(D.innst.maanedsramme || 8500) + " per måned", "google-ads": "Måned og uke", rapporter: "Uke- og månedsrapporter", endringer: "Endringer i kontoene og på nettsiden" };
+  const under = { oversikt: "Alle kanaler", "google-ads": "Måned og uke", rapporter: "Uke- og månedsrapporter", endringer: "Endringer i kontoene og på nettsiden" };
   document.getElementById("undertittel").textContent = under[navn] || "";
   document.title = (navn === "rapport" ? "Rapporter" : VISNINGER[navn] || "Markedsføring") + " – " + (FIRMA.tekst.adminNavn || "");
   window.scrollTo(0, 0);
@@ -330,11 +334,21 @@ function tegnOversikt(){
       <div class="sml">av ${esc(kr(ramme))}${prognose != null ? ` · prognose ${esc(kr(prognose))}` : ""}</div>
       ${m ? "" : ikke}</div>`;
 
-  const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 4);
-  document.getElementById("endringerKort").innerHTML = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(datoF(e.dato))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
+  const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 12);
+  document.getElementById("endringerKort").innerHTML = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(new Date(e.dato).toLocaleDateString("nb-NO", { day:"numeric", month:"short" }))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
+  tilpassEndringer();
 }
 
-window.addEventListener("kiChat:tilgang", (e)=>{ const g = document.getElementById("hgrid"); if(g) g.classList.toggle("uten-ki", !(e.detail && e.detail.ok)); });
+// Så mange endringer som får plass i kortet (minst én, som kan gå litt nedover).
+function tilpassEndringer(){
+  const kort = document.querySelector("#endringerKort .kort");
+  if(!kort || document.getElementById("hgrid").classList.contains("uten-ki") || window.innerWidth <= 1000) return;
+  const rader = [...kort.querySelectorAll(".endring")];
+  rader.forEach(r=> r.style.display = "");
+  for(let i = rader.length - 1; i > 0 && kort.scrollHeight > kort.clientHeight + 1; i--) rader[i].style.display = "none";
+}
+window.addEventListener("resize", ()=>{ clearTimeout(window.__tilp); window.__tilp = setTimeout(tilpassEndringer, 120); });
+window.addEventListener("kiChat:tilgang", (e)=>{ const g = document.getElementById("hgrid"); if(g) g.classList.toggle("uten-ki", !(e.detail && e.detail.ok)); tilpassEndringer(); });
 
 // ---------- Måned ----------
 // Liggende, tynne søyler (ukene), nyeste øverst.
