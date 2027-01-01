@@ -234,6 +234,7 @@
   .hp-ki-btn:hover:not(:disabled){ background:var(--page); border-color:var(--hairline); }
   .hp-ki-btn:disabled, .hp-ki-tekst:disabled{ opacity:.6; cursor:default; }
   .hp-ki-status{ font-size:12px; color:var(--ink-muted); }
+  .ki-om-rad{ margin-top:2px; }
   .hp-ki-status.feil{ color:#b3261e; }
   .hp-ki-forslag{ margin-top:12px; border:1px solid var(--hairline); border-radius:8px; padding:12px; background:var(--page); }
   .hp-ki-forslag-tittel{ font-size:12.5px; font-weight:600; margin-bottom:8px; }
@@ -571,8 +572,8 @@ function renderProfile(id){
       <div class="upload-hint">${FIRMA.moduler.ki ? `Kort, kvalitetssikret beskrivelse av reisemålet. ${escapeHtml(FIRMA.tekst.kiNavn)} bruker den som kilde når forsideinfo og Om reisen skrives i et tilbud. Den vises ikke i PDF-en.` : "Kort beskrivelse av reisemålet. Den vises ikke i PDF-en."}</div>
       <div class="fact-grid">
         <label>Om reisemålet</label><textarea id="f-om-reisemaalet" class="tall">${escapeHtml(r.om_reisemaalet)}</textarea>
+        ${FIRMA.moduler.ki ? `<span></span><div class="hp-knapper ki-om-rad"><button class="hp-ny-btn hp-ki-btn" id="kiOmBtn">✦ La ${FIRMA.tekst.kiNavn} skrive om reisemålet</button><span class="hp-ki-status" id="kiOmStatus"></span></div>` : ""}
       </div>
-      ${FIRMA.moduler.ki ? `<div class="hp-knapper"><button class="hp-ny-btn hp-ki-btn" id="kiOmBtn">✦ La ${FIRMA.tekst.kiNavn} skrive om reisemålet</button><span class="hp-ki-status" id="kiOmStatus"></span></div>` : ""}
     </div>
 
     <div class="section">
