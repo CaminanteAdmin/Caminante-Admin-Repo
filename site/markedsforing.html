@@ -75,6 +75,12 @@
   .tom{ color:var(--ink-muted); font-size:13.5px; padding:6px 0; }
   .rapport-rad{ display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--hairline); cursor:pointer; }
   .rapport-rad:first-of-type{ border-top:0; }
+  .rapport-kol{ align-items:start; }
+  /* Rapporter: to hvite bokser (uke/måned), hver rapport som lyseblå boks inni */
+  .rapport-kol .rapport-rad{ background:var(--page); border:1px solid #b9cdea; border-radius:9px; padding:10px 14px; margin-top:8px; }
+  .rapport-kol .rapport-rad:first-of-type{ border-top:1px solid #b9cdea; }
+  .rapport-kol .rapport-rad:hover{ border-color:var(--accent); }
+  .rapport-kol .rs{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rapport-rad:hover .rt{ color:var(--accent); }
   .rt{ font-weight:650; font-size:14px; }
   .rs{ font-size:12.5px; color:var(--ink-secondary); margin-top:2px; }
@@ -474,11 +480,18 @@ function tegnUker(){
 function rapportSortering(a, b){ return (b.periode + b.type).localeCompare(a.periode + a.type); }
 let rapportKanal = "alle";
 function tegnRapporter(){
+  // To kolonner: ukesrapporter til venstre, månedsrapporter til høyre, nyeste periode øverst.
   const el = document.getElementById("panel-rapporter");
-  const liste = D.rapporter.filter(r=> rapportKanal === "alle" || r.kanal === rapportKanal).sort((a, b)=> new Date(b.opprettet) - new Date(a.opprettet) || rapportSortering(a, b));
-  el.innerHTML = `<div class="kort"><h2>Rapporter<span class="hoyre">Klikk for å åpne. Lagre som PDF med «Skriv ut».</span></h2>${kanalFilter(D.rapporter, rapportKanal, (k)=>{ rapportKanal = k; tegnRapporter(); })}${liste.length ? liste.map(r=> `<div class="rapport-rad" data-rapport="${esc(r.id)}" role="button" tabindex="0">
-      <span class="merke">${r.type === "maaned" ? "Måned" : "Uke"}</span>${kanalMerke(r.kanal)}
-      <div style="flex:1;min-width:0;"><div class="rt">${esc(r.tittel)}</div><div class="rs">${esc(r.oppsummering || "")}</div></div></div>`).join("") : '<div class="tom">Ingen rapporter ennå.</div>'}</div>`;
+  const liste = D.rapporter.filter(r=> rapportKanal === "alle" || r.kanal === rapportKanal)
+    .sort((a, b)=> b.periode.localeCompare(a.periode) || new Date(b.opprettet) - new Date(a.opprettet));
+  // Kort oppsummering: første ledd (før parentes, komma eller punktum), høyst ca. 50 tegn. Hele teksten i verktøytipset.
+  const kortRapp = (t)=>{ let k = String(t || "").split(/\s*\(|,\s|\.\s|;\s/)[0].replace(/\.$/, ""); if(k.length > 50) k = k.slice(0, 48).replace(/\s+\S*$/, "") + " …"; return k; };
+  const rad = (r)=> `<div class="rapport-rad" data-rapport="${esc(r.id)}" role="button" tabindex="0">
+      ${rapportKanal === "alle" && new Set(D.rapporter.map(x=> x.kanal)).size > 1 ? kanalMerke(r.kanal) : ""}
+      <div style="flex:1;min-width:0;"><div class="rt">${esc(r.tittel)}</div><div class="rs" title="${esc(r.oppsummering || "")}">${esc(kortRapp(r.oppsummering))}</div></div></div>`;
+  const kol = (tittel, type, tom)=>{ const l = liste.filter(r=> r.type === type); return `<div class="kort"><h2>${tittel}<span class="hoyre">${l.length || ""}</span></h2>${l.length ? l.map(rad).join("") : `<div class="tom">${tom}</div>`}</div>`; };
+  el.innerHTML = `${kanalFilter(D.rapporter, rapportKanal, (k)=>{ rapportKanal = k; tegnRapporter(); })}
+    <div class="to-kol rapport-kol">${kol("Ukesrapporter", "uke", "Ingen ukesrapporter ennå.")}${kol("Månedsrapporter", "maaned", "Ingen månedsrapporter ennå.")}</div>`;
 }
 function tabellHtml(t, marker){
   if(!Array.isArray(t) || !t.length) return "";
