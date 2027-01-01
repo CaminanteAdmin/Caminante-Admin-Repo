@@ -95,9 +95,12 @@
   .rs{ font-size:12.5px; color:var(--ink-secondary); margin-top:2px; }
   .merke{ display:inline-block; font-size:11px; font-weight:650; padding:2px 8px; border-radius:10px; background:var(--page); color:var(--ink-secondary); white-space:nowrap; }
   .seksjon{ margin-bottom:16px; }
-  .gads-topp{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:16px; align-items:stretch; margin-bottom:24px; }
+  .gads-topp{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:16px; align-items:stretch; margin-bottom:16px; }
   .gads-topp > div{ display:flex; flex-direction:column; }
   .gads-topp .kort{ margin-bottom:0; flex:1; }
+  /* Fast minstehøyde med plass til 1 kampanje til i budsjettet, så raden ikke endrer høyde. */
+  .gads-topp .kort{ min-height:294px; }
+  .kort h2 .hoyre.som-h2{ font:inherit; color:inherit; letter-spacing:inherit; text-transform:none; }
   @media (max-width:1000px){ .gads-topp{ grid-template-columns:1fr; } }
   table.liste.kompakt.fordeling-tabell th, table.liste.kompakt.fordeling-tabell td{ padding:6px 8px; font-size:12.5px; }
   table.liste.uker td{ vertical-align:middle; }
@@ -111,11 +114,13 @@
   /* Hovedsiden: tre tall øverst, agenten som største kort, siste endringer ved siden av. */
   /* Romano til venstre i full høyde; tallene og siste endringer i en smal kolonne til høyre. Alt på én skjerm. */
   .hgrid{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(260px, 320px); gap:14px; align-items:stretch; height:calc(100vh - 110px); min-height:520px; }
-  body.mf-hoved .toolbar{ display:none; }
+  body.mf-hoved .toolbar, body.mf-uten-linje .toolbar{ display:none; }
   body.mf-hoved .innhold{ padding-bottom:20px; }
   body.mf-hoved .hgrid{ height:calc(100vh - 40px); }
   .hgrid.uten-ki{ grid-template-columns:minmax(0, 1fr); height:auto; }
   .hgrid.uten-ki #agentKort{ display:none; }
+  body.mf-agent .hgrid{ grid-template-columns:minmax(0, 1fr); }
+  body.mf-agent .hgrid > .hkol{ display:none; }
   #agentKort, #kiChatInnebygd{ height:100%; min-height:0; }
   .hkol{ display:flex; flex-direction:column; gap:10px; min-height:0; }
   .hkol .kort{ margin-bottom:0; padding:11px 14px; }
@@ -207,7 +212,9 @@
   </section>
   <script>
     // Agenten ligger innebygd bare på hovedsiden; på undersidene åpnes den fra hjørneknappen.
-    if(new URLSearchParams(location.search).get("vis")){ const p = document.getElementById("kiChatInnebygd"); if(p) p.remove(); }
+    // Egen agentside (?vis=romano): bare chatten, uten tallene til høyre.
+    const visNaa = new URLSearchParams(location.search).get("vis");
+    if(visNaa && visNaa !== "romano"){ const p = document.getElementById("kiChatInnebygd"); if(p) p.remove(); }
   </script>
   <section class="panel" id="panel-google-ads">
     <!-- Øverst: forbruk over hele bredden. Så budsjett (1/3) og uker (2/3) side om side. Måneder under. -->
@@ -216,7 +223,7 @@
       <div id="panel-fordeling"></div>
       <div id="panel-uker"></div>
     </div>
-    <details class="seksjon" id="sek-maaned" open><summary><span class="pil"></span>Måneder<span class="sek-info" id="mndInfo"></span></summary><div id="panel-maaned"></div></details>
+    <div id="panel-maaned"></div>
   </section>
   <section class="panel" id="panel-rapporter"></section>
   <section class="panel" id="panel-endringer"></section>
@@ -234,7 +241,7 @@ const KANAL = "google_ads";   // kanalen med tall (perioder, kampanjer, innstill
 const KANALNAVN = { google_ads: "Google Ads", nettside: "Nettside", meta: "Meta" };
 const kanalMerke = (k)=> `<span class="merke kanal">${esc(KANALNAVN[k] || k)}</span>`;
 const VIS = new URLSearchParams(location.search).get("vis") || "oversikt";
-const VISNINGER = { oversikt: "Markedsføring", "google-ads": "Google Ads", rapporter: "Rapporter", endringer: "Endringslogg" };
+const VISNINGER = { oversikt: "Markedsføring", romano: FIRMA.tekst.markedsKiNavn || "Agent", "google-ads": "Google Ads", rapporter: "Rapporter", endringer: "Endringslogg" };
 const lenke = (vis, ekstra)=> "markedsforing.html" + (vis === "oversikt" ? "" : "?vis=" + vis) + (ekstra || "");
 const MND = ["januar","februar","mars","april","mai","juni","juli","august","september","oktober","november","desember"];
 const esc = (s)=> String(s == null ? "" : s).replace(/[&<>"']/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -254,8 +261,13 @@ let brukerId = null;
 // Hvert menypunkt er sin egen visning (?vis=), så venstremenyen markerer riktig.
 function visVisning(navn){
   // Hovedsiden har ingen overskriftslinje (som Dashboard); menyen viser hvor man er.
-  document.body.classList.toggle("mf-hoved", navn === "oversikt");
-  document.querySelectorAll(".panel").forEach(p=> p.classList.toggle("aktiv", p.id === "panel-" + navn));
+  // Agentsiden bruker samme panel som hovedsiden, men uten tallene til høyre.
+  // Hovedsiden, agentsiden og Google Ads har ingen overskriftslinje; menyen viser hvor man er.
+  document.body.classList.toggle("mf-hoved", navn === "oversikt" || navn === "romano");
+  document.body.classList.toggle("mf-uten-linje", navn === "google-ads");
+  document.body.classList.toggle("mf-agent", navn === "romano");
+  const panel = navn === "romano" ? "oversikt" : navn;
+  document.querySelectorAll(".panel").forEach(p=> p.classList.toggle("aktiv", p.id === "panel-" + panel));
   document.getElementById("sidetittel").textContent = navn === "rapport" ? "Rapporter" : (VISNINGER[navn] || "Markedsføring");
   document.getElementById("undertittel").textContent = "";
   document.title = (FIRMA.tekst.adminNavn || "") + " – " + (navn === "rapport" ? "Rapporter" : VISNINGER[navn] || "Markedsføring");
@@ -332,7 +344,7 @@ function fordelingKort(){
   const stolpe = rader.map((r, i)=> `<div style="width:${r.budsjett / Math.max(tak, sum) * 100}%;background:${farge(i)}" title="${esc(r.n)}: ${esc(kr(r.budsjett))} per dag"><span>${esc(tallF(r.budsjett))}</span></div>`).join("")
     + (tak > sum ? `<div class="ledig" style="width:${(tak - sum) / tak * 100}%" title="Ledig under taket"><span>${esc(tallF(tak - sum))}</span></div>` : "");
   return `<div class="kort">
-    <h2>Budsjett per dag</h2>
+    <h2>Budsjett per dag<span class="hoyre som-h2">${esc(kr(tak))}</span></h2>
     <div class="fordeling" role="img" aria-label="Dagsbudsjetter ${esc(kr(sum))} av taket ${esc(kr(tak))}">${stolpe}</div>
     <table class="liste kompakt fordeling-tabell">
       <thead><tr><th>Kampanje</th><th class="n">Budsjett</th><th class="n" title="${sisteUker.length ? "Snitt per dag, " + (sisteUker.length === 1 ? "uke " + esc(Number(sisteUker[0].periode.slice(5))) : "uke " + esc(Number(sisteUker[sisteUker.length - 1].periode.slice(5))) + "–" + esc(Number(sisteUker[0].periode.slice(5)))) + " (inntil 6 uker)" : ""}">Snitt brukt</th></tr></thead>
@@ -342,7 +354,6 @@ function fordelingKort(){
           <td class="n">${andel == null ? "–" : `${esc(kr(r.perDag))} <span class="andel${andel < 0.8 ? " lav" : ""}">${esc(Math.round(andel * 100))} %</span>`}</td></tr>`;
       }).join("")}</tbody>
       <tfoot><tr><td>Sum per dag</td><td class="n">${esc(kr(sum))}</td><td class="n">${sumBrukt == null ? "–" : esc(kr(sumBrukt)) + ' <span class="andel" style="visibility:hidden">100 %</span>'}</td></tr>
-        <tr><td>Budsjett</td><td class="n">${esc(kr(tak))}</td><td class="n">${esc(kr(tak))} <span class="andel" style="visibility:hidden">100 %</span></td></tr>
         <tr class="budsjett-rad"><td>+/−</td><td class="n">${pm(sum - tak)}</td><td class="n">${sumBrukt == null ? "–" : pm(sumBrukt - tak) + ' <span class="andel" style="visibility:hidden">100 %</span>'}</td></tr></tfoot>
     </table>
   </div>`;
@@ -492,7 +503,7 @@ function tegnMaaned(){
 // Endringer gjort i en periode (dato mellom fra og til), alle kanaler.
 const endringerI = (p)=> p.fra && p.til ? D.endringer.filter(e=> e.dato >= p.fra && e.dato <= p.til).sort((a, b)=> a.dato.localeCompare(b.dato)) : [];
 
-// ---------- Uker ----------
+// Siste uker i én tabell med små stolper.
 // Samme to grafer som for måned (siste 12 uker), og en enkel tabell.
 function tegnUker(){
   // Siste 6 uker (plassen ved siden av budsjettet). Én tabell med små stolper i kolonnene for ekte forespørsler og kr per forespørsel.
@@ -628,10 +639,6 @@ document.addEventListener("keydown", (e)=>{
   tegnOversikt(); tegnMaaned(); tegnUker(); tegnRapporter(); tegnEndringer();
   document.getElementById("panel-budsjett").innerHTML = budsjettKort();
   document.getElementById("panel-fordeling").innerHTML = fordelingKort();
-  const uker = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
-  const mnd = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> b.periode.localeCompare(a.periode));
-  document.getElementById("mndInfo").textContent = mnd.length ? `${mnd.length} måneder · siste ${mndKort(mnd[0].periode)}` : "";
-  // Uker og budsjettfordeling er lukket og måneder åpne hver gang siden åpnes.
   const rid = new URLSearchParams(location.search).get("rapport");
   if(VIS === "rapporter" && rid) visRapport(rid);
   else visVisning(VISNINGER[VIS] ? VIS : "oversikt");

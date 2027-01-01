@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{adminNavn}} – {{kiNavn}}</title>
+<meta name="firma-side" content="blaa">
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
+<link rel="stylesheet" href="shared/style.css">
+<!--
+  Egen side for KI-hjelpen (1.1.2027), bare der FIRMA.moduler.kiChat er på (OK: Pamela).
+  Chatten fyller hele siden: ki-chat.js legger seg i #kiChatInnebygd (samme samtale
+  som sidepanelet og Dashboard). Navnet kommer fra FIRMA.tekst.kiNavn.
+-->
+<style>
+  .innhold{ padding:20px 24px; max-width:1400px; }
+  #kiKort{ height:calc(100vh - 40px); min-height:520px; }
+  #kiChatInnebygd{ height:100%; }
+  .dtom{ font-size:13.5px; color:var(--ink-muted); }
+  @media (max-width:1000px){ #kiKort{ height:80vh; } }
+</style>
+</head>
+<body>
+
+<div class="innhold">
+  <section id="kiKort"><div id="kiChatInnebygd"></div></section>
+  <div class="dtom" id="ingenTilgang" hidden data-f>Du har ikke tilgang til {{kiNavn}}.</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="shared/supabase-client.js"></script>
+<script src="shared/auth.js"></script>
+<script src="shared/nav.js"></script>
+<script>
+if(!FIRMA.moduler.kiChat) location.replace(FIRMA.startside || "forslag.html");
+window.addEventListener("kiChat:tilgang", (e)=>{
+  if(e.detail.ok) return;
+  document.getElementById("kiKort").hidden = true;
+  document.getElementById("ingenTilgang").hidden = false;
+});
+requireLogin();
+</script>
+</body>
+</html>
