@@ -973,12 +973,12 @@ Første setning skal alltid begynne slik: «<hotellnavn> er et <antall>-stjerner
 
 Ikke skriv hvilken by eller hvilket land hotellet ligger i - det står allerede i tilbudet. Beskriv i stedet beliggenheten: i en storby bydel, gate, nærmeste stasjon eller kjente steder i nærheten (for eksempel «som ligger i Via Marsala, rett ved Termini stasjon»). På et feriested ved sjøen er det sjøen og stranden som teller: beskriv avstanden til stranden og sentrum, ikke gatenavnet.
 
-Avstander: «Strand» under «Avstander» er avstanden til nærmeste strand. Er den 100 meter eller mindre, ligger hotellet ved stranden, og det skal stå i første setning (for eksempel «som ligger rett ved stranden»). En navngitt strand under «I nærheten» er bare ett av stedene i området, ikke nødvendigvis den nærmeste stranden - ikke bruk den som hotellets avstand til stranden.
+Avstander: «Strand» under «Avstander» er avstanden til nærmeste strand. Er den 100 meter eller mindre, ligger hotellet ved stranden, og det skal stå i første setning (for eksempel «som ligger rett ved stranden»). En navngitt strand under «I nærheten» er bare ett av stedene i området, ikke nødvendigvis den nærmeste stranden - ikke bruk den som hotellets avstand til stranden. Ligger hotellet ved stranden, skal ingen andre strender nevnes i beskrivelsen (det får stranden ved hotellet til å virke uinteressant).
 
 Beskriv:
 - hvor i byen hotellet ligger og hva som er i nærheten (det viktigste for en reisende),
 - hotellets standard og stil,
-- det som er relevant for en gruppe (for eksempel restaurant, bar, takterrasse, basseng, møterom).
+- det som er relevant for en gruppe (for eksempel restaurant, bar, takterrasse, basseng, møterom, spa) - høyst fem fasiliteter, ikke detaljer som solsenger, parasoller, snackbar, badstue eller dampbad.
 
 Regler:
 - Nøktern og konkret tone. Ingen superlativer eller reklamespråk («fantastisk», «perfekt», «unik», «stilig», «enestående»).
