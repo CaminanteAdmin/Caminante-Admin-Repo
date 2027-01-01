@@ -107,6 +107,7 @@
   .kc-side-rad .kc-side-slett:hover{ color:#b3261e; }
   .kc-side-tom{ font-size:12px; color:var(--ink-muted, #6b7280); padding:4px 8px; line-height:1.45; }
   .kc-panel.kc-innebygd.kc-side-skjult .kc-sidekol{ width:18px; flex-basis:18px; }
+  .kc-panel.kc-side-fast .kc-side-veksle{ display:none; }
   .kc-panel.kc-side-skjult .kc-side-topp, .kc-panel.kc-side-skjult .kc-side-liste{ display:none; }
   @media (max-width:900px){ .kc-panel.kc-innebygd .kc-sidekol{ display:none; } .kc-panel.kc-innebygd [data-k="samtaler"]{ display:inline-block; } }
   .kc-topp{ display:flex; align-items:center; gap:4px; padding:12px 10px 12px 14px; border-bottom:1px solid var(--hairline, #d8dee8); }
@@ -609,7 +610,9 @@ Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontrolle
       if(!res.ok){ meld(false); return; }
     } catch(err){ meld(false); return; }
     const plass = document.getElementById("kiChatInnebygd");
-    if(plass){ panel.classList.add("kc-innebygd"); settSide(lagerHent("sideSkjult") === "1"); plass.appendChild(panel); tegnSideliste(); }
+    // 2.1.2027: på agentens egen side (data-samtaler-fast) er tidligere samtaler alltid synlige.
+    const fast = plass && plass.hasAttribute("data-samtaler-fast");
+    if(plass){ panel.classList.add("kc-innebygd"); panel.classList.toggle("kc-side-fast", fast); settSide(!fast && lagerHent("sideSkjult") === "1"); plass.appendChild(panel); tegnSideliste(); }
     else { document.body.appendChild(knapp); document.body.appendChild(panel); }
     meld(true);
     if(samtaleId){

@@ -214,6 +214,8 @@
     // Egen agentside (?vis=romano): bare chatten, uten tallene til høyre.
     const visNaa = new URLSearchParams(location.search).get("vis");
     if(visNaa && visNaa !== "romano"){ const p = document.getElementById("kiChatInnebygd"); if(p) p.remove(); }
+    // Agentsiden: tidligere samtaler er alltid synlige (se ki-chat.js).
+    if(visNaa === "romano"){ const p = document.getElementById("kiChatInnebygd"); if(p) p.setAttribute("data-samtaler-fast", ""); }
   </script>
   <section class="panel" id="panel-google-ads">
     <!-- Øverst: forbruk over hele bredden. Så budsjett (1/3) og uker (2/3) side om side. Måneder under. -->
