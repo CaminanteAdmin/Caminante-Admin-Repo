@@ -11,13 +11,22 @@
 // Samtalene ligger i ki_samtaler/ki_meldinger (private, RLS). Felles minne
 // ligger i ki_minne og lagres bare når rådgiveren trykker «Lagre for alle».
 // Svaret fra workeren strømmes som server-sent events: {t:"tekst"|"status"|
-// "utkast"|"kilder"|"samtale"|"feil"|"ferdig", v}.
+// "utkast"|"instruks"|"kilder"|"samtale"|"feil"|"ferdig", v}.
+//
+// 1.1.2027: en side med <meta name="ki-agent" content="markedsforing"> får
+// agenten for markedsføring i stedet (navnet fra FIRMA.tekst.markedsKiNavn;
+// uten navn ingen chat på siden). Egne samtaler (ki_samtaler.agent), ikke
+// felles minne. I stedet «Lag instruks til Claude»: agenten skriver hva som
+// skal endres, og kortet har en Kopier-knapp, så teksten kan limes inn i
+// Claude, der endringen gjøres. Ingenting lagres eller endres fra OK Admin.
 (function(){
   if(!window.FIRMA || !FIRMA.moduler || !FIRMA.moduler.kiChat || !window.sb) return;
   if(window.__kiChat) return;
   window.__kiChat = true;
-  const NAVN = FIRMA.tekst.kiNavn || "Claude";
-  const LAGER = "kiChat.";
+  const AGENT = (document.querySelector('meta[name="ki-agent"]') || {}).content || null;
+  if(AGENT && (AGENT !== "markedsforing" || !FIRMA.tekst.markedsKiNavn)) return;
+  const NAVN = AGENT ? FIRMA.tekst.markedsKiNavn : (FIRMA.tekst.kiNavn || "Claude");
+  const LAGER = "kiChat." + (AGENT ? AGENT + "." : "");
   const lagerHent = (k)=>{ try{ return localStorage.getItem(LAGER + k); } catch(e){ return null; } };
   const lagerSett = (k, v)=>{ try{ v == null ? localStorage.removeItem(LAGER + k) : localStorage.setItem(LAGER + k, v); } catch(e){} };
   const esc = (s)=> String(s == null ? "" : s).replace(/[&<>"']/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -127,6 +136,9 @@
   .kc-sok{ width:100%; box-sizing:border-box; border:1px solid var(--card-border, #d8dee8); border-radius:7px; padding:8px 10px; font:inherit; margin-bottom:10px; }
   .kc-tom{ color:var(--ink-muted, #6b7280); font-size:12.5px; }
   .kc-koblet{ font-size:12px; color:var(--ink-secondary, #4b5563); margin-top:8px; }
+  .kc-best-tittel{ font-weight:700; font-size:14px; margin-bottom:4px; }
+  .kc-best-tekst{ font-size:13px; line-height:1.5; white-space:pre-wrap; }
+  .kc-best-kanal{ display:inline-block; font-size:11px; font-weight:600; color:#3b4a63; background:#eef1f6; border-radius:999px; padding:1px 8px; margin-left:6px; vertical-align:1px; }
   `;
   document.head.appendChild(stil);
 
@@ -137,6 +149,7 @@
   let vedlegg = [];            // {navn, type, data}
   let pagar = null;            // AbortController mens svaret strømmes
   let utkast = null;           // utkast til felles minne som vises
+  let instruks = null;         // instruks til Claude (agenten for markedsføring)
   let minneSok = "";
 
   const knapp = document.createElement("button");
@@ -148,7 +161,7 @@
       <span class="kc-tittel">✦ ${esc(NAVN)}</span>
       <button type="button" class="kc-tbtn" data-k="ny">Ny samtale</button>
       <button type="button" class="kc-tbtn" data-k="samtaler">Tidligere samtaler</button>
-      <button type="button" class="kc-tbtn" data-k="minne">Felles minne</button>
+      ${AGENT ? "" : '<button type="button" class="kc-tbtn" data-k="minne">Felles minne</button>'}
       <button type="button" class="kc-lukk" data-k="lukk" aria-label="Lukk">×</button>
     </div>
     <div class="kc-innhold"></div>
@@ -157,10 +170,10 @@
       <textarea class="kc-tekst" placeholder="Skriv til ${esc(NAVN)} … (Enter sender, Shift+Enter gir ny linje)"></textarea>
       <div class="kc-rad">
         <label class="kc-tbtn">Last opp<input type="file" accept="image/*,application/pdf" multiple hidden></label>
-        <button type="button" class="kc-tbtn" data-k="minne-fast">Legg til i felles minne</button>
+        ${AGENT ? '<button type="button" class="kc-tbtn" data-k="instruks-fast">Lag instruks til Claude</button>' : '<button type="button" class="kc-tbtn" data-k="minne-fast">Legg til i felles minne</button>'}
         <button type="button" class="kc-send">Send</button>
       </div>
-      <div class="kc-merk">${esc(NAVN)} kan ta feil. Ikke lim inn pass-, kort- eller helseopplysninger.</div>
+      <div class="kc-merk">${esc(NAVN)} kan ta feil. ${AGENT ? "Endringer gjøres i Claude, ikke herfra." : "Ikke lim inn pass-, kort- eller helseopplysninger."}</div>
     </div>`;
   const innhold = panel.querySelector(".kc-innhold");
   const ta = panel.querySelector(".kc-tekst");
@@ -181,9 +194,11 @@
   }
 
   function tegnChat(){
-    if(!meldinger.length && !utkast){
-      const forslag = ["Hvilke hoteller har vi tilbudt i …?", "Skriv et svar til en kunde om …", "Foreslå et dagsprogram for …", "Oversett til engelsk: …"];
-      innhold.innerHTML = `<div class="kc-intro">Hei! Spør meg om tilbud, hoteller og reisemål i ${esc(FIRMA.tekst.adminNavn)}, eller om alt annet du lurer på.</div>
+    if(!meldinger.length && !utkast && !instruks){
+      const forslag = AGENT
+        ? ["Hvordan gikk forrige uke?", "Hvorfor endret kostnaden per forespørsel seg i …?", "Bør vi flytte budsjett mellom kampanjene?", "Skriv en annonsetekst for …"]
+        : ["Hvilke hoteller har vi tilbudt i …?", "Skriv et svar til en kunde om …", "Foreslå et dagsprogram for …", "Oversett til engelsk: …"];
+      innhold.innerHTML = `<div class="kc-intro">${AGENT ? "Hei! Spør meg om tallene, rapportene og endringene. Skal noe endres, skriver jeg en instruks du kan kopiere inn i Claude." : `Hei! Spør meg om tilbud, hoteller og reisemål i ${esc(FIRMA.tekst.adminNavn)}, eller om alt annet du lurer på.`}</div>
         <div class="kc-forslag">${forslag.map(f=> `<button type="button">${esc(f)}</button>`).join("")}</div>`;
       innhold.querySelectorAll(".kc-forslag button").forEach(b=> b.addEventListener("click", ()=>{
         ta.value = b.textContent.replace(/…\??$/, ""); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -193,6 +208,7 @@
     innhold.innerHTML = "";
     meldinger.forEach((m, i)=> innhold.appendChild(meldingEl(m, i)));
     if(utkast) innhold.appendChild(utkastEl());
+    if(instruks) innhold.appendChild(instruksEl());
     innhold.scrollTop = innhold.scrollHeight;
   }
 
@@ -204,11 +220,16 @@
       + (m.status ? `<div class="kc-status">${esc(m.status)}</div>` : "")
       + (m.feil ? `<div class="kc-feil">${esc(m.feil)}</div>` : "")
       + (m.kilder && m.kilder.length ? `<div class="kc-kilder">Kilder: ${m.kilder.map(k=> lenke(esc(k.tittel || k.url), k.url)).join(" · ")}</div>` : "")
-      + (m.ferdig !== false && m.innhold ? `<div class="kc-m-handling"><button type="button" class="kc-lbtn" data-h="kopier">Kopier</button><button type="button" class="kc-lbtn" data-h="minne">Legg til i felles minne</button></div>` : "");
+      + (m.ferdig !== false && m.innhold ? `<div class="kc-m-handling"><button type="button" class="kc-lbtn" data-h="kopier">Kopier</button>${AGENT ? '<button type="button" class="kc-lbtn" data-h="instruks">Lag instruks til Claude</button>' : '<button type="button" class="kc-lbtn" data-h="minne">Legg til i felles minne</button>'}</div>` : "");
     const kopier = el.querySelector('[data-h="kopier"]');
     if(kopier) kopier.addEventListener("click", async ()=>{
       try{ await navigator.clipboard.writeText(m.innhold); kopier.textContent = "Kopiert"; setTimeout(()=> kopier.textContent = "Kopier", 1500); }
       catch(e){ kopier.textContent = "Kunne ikke kopiere"; }
+    });
+    const ins = el.querySelector('[data-h="instruks"]');
+    if(ins) ins.addEventListener("click", ()=>{
+      if(pagar) return;
+      send(`Skriv en instruks til Claude for endringen i svaret ditt som begynner med «${m.innhold.replace(/\s+/g, " ").slice(0, 120)}».`);
     });
     const minne = el.querySelector('[data-h="minne"]');
     if(minne) minne.addEventListener("click", ()=>{
@@ -257,6 +278,41 @@
     tegnKort();
     return el;
   }
+  // Instruks til Claude: Kopier / Endre / Lukk. Teksten er skrevet så Claude
+  // kan gjøre endringen uten å ha sett samtalen. Ingenting lagres her.
+  const KANAL = { google_ads: "Google Ads", nettside: "Nettside", meta: "Meta" };
+  const instruksTekst = (u)=> `${NAVN} i ${FIRMA.tekst.adminNavn} (${dato(new Date())}) ber om denne endringen (${KANAL[u.kanal] || u.kanal}): ${String(u.tittel || "").trim()}
+
+${String(u.instruks || "").trim()}
+
+Kontroller den mot budsjettet og søkeordreglene før du gjør den, og kontroller etterpå at den ligger der. Logg endringen både i endringsloggen på markedsføringssiden i ${FIRMA.tekst.adminNavn} (tabellen markedsforing_endringer, kilde «Instruks fra ${NAVN}») og i prosjektoversikten.`;
+  function instruksEl(){
+    const u = instruks;
+    const el = document.createElement("div");
+    el.className = "kc-kort kc-notat";
+    const tegnKort = ()=>{
+      el.innerHTML = (u.endres
+        ? `<input data-bf="tittel" value="${esc(u.tittel)}" placeholder="Kort tittel"><textarea data-bf="instruks" style="margin-top:6px;min-height:110px;">${esc(u.instruks)}</textarea>`
+        : `<div class="kc-best-tittel">🛠 ${esc(u.tittel)}<span class="kc-best-kanal">${esc(KANAL[u.kanal] || u.kanal)}</span></div><div class="kc-best-tekst">${esc(u.instruks)}</div>`)
+        + `<div class="kc-notat-rad"><span class="kc-notat-merk">Kopier og lim inn i OK Reiser-prosjektet i Claude.</span>
+          <button type="button" class="kc-primar" data-b="kopier">Kopier</button>
+          ${u.endres ? `<button type="button" class="kc-lbtn" data-b="ferdig">Ferdig</button>` : `<button type="button" class="kc-lbtn" data-b="endre">Endre</button>`}
+          <button type="button" class="kc-lbtn" data-b="lukk">Lukk</button></div>`;
+      el.querySelectorAll("[data-bf]").forEach(f=> f.addEventListener("input", ()=>{ u[f.dataset.bf] = f.value; }));
+      const endre = el.querySelector('[data-b="endre"]');
+      if(endre) endre.addEventListener("click", ()=>{ u.endres = true; tegnKort(); });
+      const ferdig = el.querySelector('[data-b="ferdig"]');
+      if(ferdig) ferdig.addEventListener("click", ()=>{ u.endres = false; tegnKort(); });
+      el.querySelector('[data-b="lukk"]').addEventListener("click", ()=>{ instruks = null; tegn(); });
+      const kop = el.querySelector('[data-b="kopier"]');
+      kop.addEventListener("click", async ()=>{
+        try{ await navigator.clipboard.writeText(instruksTekst(u)); kop.textContent = "Kopiert ✓"; setTimeout(()=>{ kop.textContent = "Kopier"; }, 2000); }
+        catch(e){ kop.textContent = "Kunne ikke kopiere"; }
+      });
+    };
+    tegnKort();
+    return el;
+  }
   async function visKobling(boks, u){
     const deler = [];
     if(u.hotell_id){ const { data } = await window.sb.from("hoteller").select("navn").eq("id", u.hotell_id).maybeSingle(); if(data) deler.push(["hotell_id", "Hotell: " + data.navn]); }
@@ -267,7 +323,9 @@
 
   async function tegnSamtaler(){
     innhold.innerHTML = '<div class="kc-tom">Henter samtaler …</div>';
-    const { data, error } = await window.sb.from("ki_samtaler").select("id,tittel,sist_brukt").order("sist_brukt", { ascending:false }).limit(100);
+    let q = window.sb.from("ki_samtaler").select("id,tittel,sist_brukt");
+    q = AGENT ? q.eq("agent", AGENT) : q.is("agent", null);
+    const { data, error } = await q.order("sist_brukt", { ascending:false }).limit(100);
     if(visning !== "samtaler") return;
     if(error){ innhold.innerHTML = `<div class="kc-feil">${esc(error.message)}</div>`; return; }
     if(!data.length){ innhold.innerHTML = '<div class="kc-tom">Ingen tidligere samtaler. Samtalene slettes automatisk 90 dager etter at de sist ble brukt.</div>'; return; }
@@ -291,7 +349,7 @@
     if(error){ alert(error.message); return; }
     samtaleId = id; lagerSett("samtale", id);
     meldinger = (data || []).map(m=> ({ rolle: m.rolle, innhold: m.innhold }));
-    utkast = null; visning = "chat"; tegn();
+    utkast = null; instruks = null; visning = "chat"; tegn();
   }
 
   async function tegnMinne(){
@@ -392,7 +450,7 @@
     const tegnSnart = ()=>{ const n = Date.now(); if(n - tegnTid > 60){ tegnTid = n; tegn(); } };
     try{
       const res = await fetch("/api/ki/chat", { method:"POST", signal: pagar.signal, headers:{ ...(await authHeader()), "Content-Type":"application/json" },
-        body: JSON.stringify({ samtale_id: samtaleId, melding: tekst, vedlegg: filer.map(f=> ({ type: f.type, data: f.data })) }) });
+        body: JSON.stringify({ samtale_id: samtaleId, melding: tekst, vedlegg: filer.map(f=> ({ type: f.type, data: f.data })), ...(AGENT ? { agent: AGENT } : {}) }) });
       if(!res.ok){ const d = await res.json().catch(()=> ({})); throw new Error(d.error || `Feil ${res.status}.`); }
       const leser = res.body.getReader(), dek = new TextDecoder();
       let buffer = "";
@@ -409,6 +467,7 @@
           else if(e.t === "tekst"){ svar.innhold += e.v; svar.status = null; tegnSnart(); }
           else if(e.t === "status"){ svar.status = e.v; tegnSnart(); }
           else if(e.t === "kilder"){ svar.kilder = e.v; }
+          else if(e.t === "instruks" && AGENT){ instruks = { kanal:"google_ads", tittel:"", instruks:"", ...e.v }; }
           else if(e.t === "utkast"){ utkast = { tittel:"", sak:"", losning:"", neste_gang:"", stikkord:[], ...e.v }; }
           else if(e.t === "feil"){ svar.feil = e.v; }
         }
@@ -428,8 +487,16 @@
   panel.addEventListener("click", (e)=>{
     const k = e.target.closest("[data-k]"); if(!k) return;
     if(k.dataset.k === "lukk") return lukk();
-    if(k.dataset.k === "ny"){ if(pagar) return; samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; visning = "chat"; tegn(); ta.focus(); return; }
+    if(k.dataset.k === "ny"){ if(pagar) return; samtaleId = null; lagerSett("samtale", null); meldinger = []; utkast = null; instruks = null; visning = "chat"; tegn(); ta.focus(); return; }
     if(k.dataset.k === "samtaler" || k.dataset.k === "minne"){ visning = visning === k.dataset.k ? "chat" : k.dataset.k; if(visning === "minne") minneRader = null; tegn(); return; }
+    if(k.dataset.k === "instruks-fast"){
+      const t = ta.value.trim();
+      if(pagar) return;
+      if(t){ ta.value = ""; send("Skriv en instruks til Claude for denne endringen: " + t); }
+      else if(meldinger.some(m=> m.rolle === "user")) send("Skriv en instruks til Claude for endringen vi har snakket om.");
+      else { ta.placeholder = "Skriv hva som skal endres, og trykk «Lag instruks til Claude» igjen."; ta.focus(); }
+      return;
+    }
     if(k.dataset.k === "minne-fast"){
       const t = ta.value.trim();
       // KI-hjelpen lager notatet: av teksten i feltet, ellers av samtalen så langt.
@@ -457,7 +524,7 @@
   (async ()=>{
     const meld = (ok)=> window.dispatchEvent(new CustomEvent("kiChat:tilgang", { detail:{ ok } }));
     try{
-      const res = await fetch("/api/ki/chat/tilgang", { headers: await authHeader() });
+      const res = await fetch("/api/ki/chat/tilgang" + (AGENT ? "?agent=" + encodeURIComponent(AGENT) : ""), { headers: await authHeader() });
       if(!res.ok){ meld(false); return; }
     } catch(err){ meld(false); return; }
     const plass = document.getElementById("kiChatInnebygd");

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Markedsføring – {{adminNavn}}</title>
 <meta name="firma-side" content="blaa">
+<meta name="ki-agent" content="markedsforing">
 <script src="shared/firma.js"></script>
 <script src="shared/firma-oppsett.js"></script>
 <link rel="stylesheet" href="shared/style.css">
@@ -79,6 +80,18 @@
   .rs{ font-size:12.5px; color:var(--ink-secondary); margin-top:2px; }
   .merke{ display:inline-block; font-size:11px; font-weight:650; padding:2px 8px; border-radius:10px; background:var(--page); color:var(--ink-secondary); white-space:nowrap; }
   .seksjon{ margin-bottom:16px; }
+  /* Hovedsiden: tre tall øverst, agenten som største kort, siste endringer ved siden av. */
+  .hoved-tall{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-bottom:16px; }
+  .hoved-tall .kort{ margin-bottom:0; }
+  .hoved-tall .stor{ font-size:30px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .hoved-tall .sml{ font-size:12px; color:var(--ink-muted); margin-top:6px; line-height:1.45; }
+  .hoved-tall .ikke-oppdatert{ font-size:11.5px; color:var(--ink-muted); font-style:italic; margin-top:4px; }
+  .hgrid{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(280px, 1fr); gap:16px; align-items:start; }
+  .hgrid.uten-ki{ grid-template-columns:1fr; }
+  .hgrid.uten-ki #agentKort{ display:none; }
+  #agentKort{ height:calc(100vh - 270px); min-height:480px; }
+  #kiChatInnebygd{ height:100%; }
+  @media (max-width:1000px){ .hoved-tall{ grid-template-columns:1fr; } .hgrid{ grid-template-columns:1fr; } #agentKort{ height:70vh; } }
   .seksjon > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:15px; font-weight:650; color:var(--ink-primary); padding:6px 2px 10px; user-select:none; }
   .seksjon > summary::-webkit-details-marker{ display:none; }
   .seksjon > summary .pil{ width:8px; height:8px; border-right:2px solid var(--ink-muted); border-bottom:2px solid var(--ink-muted); transform:rotate(-45deg); transition:transform .15s; margin-right:2px; }
@@ -135,7 +148,17 @@
 <div class="innhold">
   <div id="laster" class="tom">Henter tall …</div>
 
-  <section class="panel" id="panel-oversikt"></section>
+  <section class="panel" id="panel-oversikt">
+    <div id="hovedTall" class="hoved-tall"></div>
+    <div class="hgrid" id="hgrid">
+      <section id="agentKort"><div id="kiChatInnebygd"></div></section>
+      <div><div id="endringerKort"></div></div>
+    </div>
+  </section>
+  <script>
+    // Agenten ligger innebygd bare på hovedsiden; på undersidene åpnes den fra hjørneknappen.
+    if(new URLSearchParams(location.search).get("vis")){ const p = document.getElementById("kiChatInnebygd"); if(p) p.remove(); }
+  </script>
   <section class="panel" id="panel-google-ads">
     <div id="panel-budsjett"></div>
     <div id="panel-fordeling"></div>
@@ -263,47 +286,55 @@ function fordelingKort(){
   </div></details>`;
 }
 
-// ---------- Oversikt ----------
+// ---------- Oversikt (hovedsiden) ----------
+// Tre tall på høyt nivå for inneværende måned (fra ukesjekken hver mandag):
+// ekte forespørsler, kostnad per ekte forespørsel og markedsføringskostnad
+// mot rammen. Google Ads-detaljene ligger under Google Ads.
 function tegnOversikt(){
-  const el = document.getElementById("panel-oversikt");
+  const ramme = Number(D.innst.maanedsramme) || 8500;
   const maaneder = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
-  // Nøkkeltallene gjelder siste hele måned (med forespørsler fra månedsrapporten).
-  const ferdige = maaneder.filter(p=> p.ferdig && p.ekte_foresporsler != null);
-  const m = ferdige[ferdige.length - 1] || maaneder[maaneder.length - 1];
-  const forrige = m ? maaneder[maaneder.indexOf(m) - 1] : null;
+  const naa = new Date();
+  const denne = `${naa.getFullYear()}-${String(naa.getMonth() + 1).padStart(2, "0")}`;
+  const m = maaneder.find(p=> p.periode === denne);
+  const forrige = maaneder.filter(p=> p.periode < denne).pop();
   const ndw = maaneder.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
-  const snittNdw = ndw.length ? ndw.reduce((s, p)=> s + Number(p.kostnad || 0), 0) / ndw.reduce((s, p)=> s + Number(p.ekte_foresporsler || 0), 0) : null;
-
-  const budsjett = budsjettKort();
-
-  const kpe = m ? del(Number(m.kostnad), Number(m.ekte_foresporsler)) : null;
+  const sumF = (l, f)=> l.reduce((s, p)=> s + Number(p[f] || 0), 0);
+  const ndwForesp = ndw.length ? sumF(ndw, "ekte_foresporsler") / ndw.length : null;
+  const ndwKpe = ndw.length ? sumF(ndw, "kostnad") / sumF(ndw, "ekte_foresporsler") : null;
+  // «Samme tid forrige måned»: ukene i forrige måned som sluttet senest på samme dato.
+  let sammeTid = null;
+  if(forrige){
+    const grense = `${forrige.periode}-${String(naa.getDate()).padStart(2, "0")}`;
+    const uk = D.perioder.filter(p=> p.type === "uke" && p.til && p.til.slice(0, 7) === forrige.periode && p.til <= grense);
+    if(uk.length) sammeTid = sumF(uk, "ekte_foresporsler");
+  }
+  const mndN = mndNavn(denne).split(" ")[0];
+  const fN = forrige ? mndNavn(forrige.periode).split(" ")[0] : "";
+  const oppdatert = m && m.endret ? `Oppdatert ${esc(datoF(m.endret))}` : "";
+  const ikke = '<div class="ikke-oppdatert">Ikke oppdatert ennå denne måneden</div>';
+  const foresp = m && m.ekte_foresporsler != null ? Number(m.ekte_foresporsler) : 0;
+  const kostnad = m ? Number(m.kostnad || 0) : 0;
+  const kpe = m && m.ekte_foresporsler ? kostnad / Number(m.ekte_foresporsler) : null;
   const kpeF = forrige ? del(Number(forrige.kostnad), Number(forrige.ekte_foresporsler)) : null;
-  const sml = (v, f, fmt)=> f != null ? `${esc(mndNavn(forrige.periode))}: ${fmt(f)}` : "";
-  const nokkel = m ? `<div class="kort"><h2>Nøkkeltall ${esc(mndNavn(m.periode))}<span class="hoyre"><a href="${lenke("google-ads")}">Alle måneder og uker</a></span></h2><div class="rutenett">
-      <div class="tall"><div class="etikett">Ekte forespørsler</div><div class="verdi">${esc(tallF(m.ekte_foresporsler))}</div><div class="sml">${forrige ? sml(0, forrige.ekte_foresporsler, tallF) : ""}</div></div>
-      <div class="tall"><div class="etikett">Kostnad per ekte forespørsel</div><div class="verdi">${esc(kr(kpe))}</div><div class="sml">${kpeF != null ? sml(0, kpeF, (x)=>kr(x)) : ""}${snittNdw ? ` · NDW-snitt ${esc(kr(snittNdw))}` : ""}</div></div>
-      <div class="tall"><div class="etikett">Konverteringer i Ads</div><div class="verdi">${esc(tallF(m.konverteringer, m.konverteringer % 1 ? 1 : 0))}</div><div class="sml">${forrige ? sml(0, forrige.konverteringer, (x)=>tallF(x, x % 1 ? 1 : 0)) : ""}</div></div>
-      <div class="tall"><div class="etikett">Spam</div><div class="verdi">${esc(tallF(m.spam))}</div><div class="sml">${m.spam != null && m.ekte_foresporsler != null ? esc(pst(m.spam / (m.spam + m.ekte_foresporsler))) + " av innsendingene" : ""}</div></div>
-    </div></div>` : "";
-
-  const uker = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
-  const sisteUke = uker[0];
-  const ukeRapport = sisteUke && D.rapporter.find(r=> r.type === "uke" && r.periode === sisteUke.periode);
-  const uke = sisteUke ? `<div class="kort"><h2>Siste uke: ${esc(sisteUke.periode.replace("-", ", uke "))}<span class="hoyre">${esc(sisteUke.etikett || "")}</span></h2>
-      <div class="rutenett" style="margin-bottom:10px;">
-        <div class="tall"><div class="etikett">Kostnad</div><div class="verdi">${esc(kr(sisteUke.kostnad))}</div></div>
-        <div class="tall"><div class="etikett">Klikk</div><div class="verdi">${esc(tallF(sisteUke.klikk))}</div></div>
-        <div class="tall"><div class="etikett">Konverteringer</div><div class="verdi">${esc(tallF(sisteUke.konverteringer))}</div></div>
-        <div class="tall"><div class="etikett">Ekte forespørsler</div><div class="verdi">${esc(tallF(sisteUke.ekte_foresporsler))}</div></div>
-      </div>
-      ${ukeRapport ? `<div style="font-size:13.5px;line-height:1.5;">${esc(ukeRapport.oppsummering || "")} <a href="#" data-rapport="${esc(ukeRapport.id)}">Les rapporten</a></div>` : ""}
-    </div>` : "";
+  const prognose = m && m.prognose != null ? Number(m.prognose) : null;
+  const farge = (prognose != null ? prognose : kostnad) > ramme ? "rod" : (prognose != null ? prognose : kostnad) > ramme * 0.9 ? "gul" : "";
+  document.getElementById("hovedTall").innerHTML = `
+    <div class="kort"><h2>Ekte forespørsler ${esc(mndN)}</h2><div class="stor">${esc(tallF(foresp))}</div>
+      <div class="sml">${[sammeTid != null ? `Samme tid i ${esc(fN)}: ca. ${esc(tallF(sammeTid))}` : "", forrige && forrige.ekte_foresporsler != null ? `Hele ${esc(fN)}: ${esc(tallF(forrige.ekte_foresporsler))}` : "", ndwForesp != null ? `NDW-snitt ${esc(tallF(ndwForesp))}` : ""].filter(Boolean).join(" · ")}</div>
+      ${m && m.ekte_foresporsler != null ? `<div class="ikke-oppdatert">${oppdatert}</div>` : ikke}</div>
+    <div class="kort"><h2>Kostnad per ekte forespørsel</h2><div class="stor">${kpe != null ? esc(kr(kpe)) : "–"}</div>
+      <div class="sml">${[kpeF != null ? `${esc(fN.charAt(0).toUpperCase() + fN.slice(1))}: ${esc(kr(kpeF))}` : "", ndwKpe != null ? `NDW-snitt ${esc(kr(ndwKpe))}` : ""].filter(Boolean).join(" · ")}</div>
+      ${m && m.ekte_foresporsler != null ? "" : ikke}</div>
+    <div class="kort"><h2>Markedsføringskostnad ${esc(mndN)}</h2><div class="stor">${esc(kr(kostnad))}</div>
+      <div class="stolpe" style="margin:8px 0 4px;" role="img" aria-label="${esc(kr(kostnad))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${Math.min(100, kostnad / ramme * 100)}%"></div></div>
+      <div class="sml">av ${esc(kr(ramme))}${prognose != null ? ` · prognose ${esc(kr(prognose))}` : ""}</div>
+      ${m ? "" : ikke}</div>`;
 
   const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 4);
-  const endr = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(datoF(e.dato))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
-  el.innerHTML = (m ? "" : '<div class="kort"><div class="tom">Ingen tall ennå. De kommer med ukesjekken og månedsrapporten.</div></div>')
-    + budsjett + fordelingKort() + nokkel + `<div class="to-kol"><div>${uke}</div><div>${endr}</div></div>`;
+  document.getElementById("endringerKort").innerHTML = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(datoF(e.dato))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
 }
+
+window.addEventListener("kiChat:tilgang", (e)=>{ const g = document.getElementById("hgrid"); if(g) g.classList.toggle("uten-ki", !(e.detail && e.detail.ok)); });
 
 // ---------- Måned ----------
 // Liggende, tynne søyler (ukene), nyeste øverst.
