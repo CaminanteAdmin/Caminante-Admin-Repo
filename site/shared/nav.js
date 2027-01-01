@@ -17,6 +17,7 @@
    alltid, med mindre skrift og innrykk, under hovedpunktet. `ogsaa: [...]`
    er andre sider som også markerer punktet (f.eks. forslag-editor.html
    under Gruppetilbud). `ikon` er navnet på et ikon i IKONER under.
+   `tilgang` skjuler punktet til databasen har bekreftet tilgang (1.1.2027).
    ==================================================================== */
 (function(){
 
@@ -28,6 +29,7 @@
     "calculator": ["M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14", "M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1", "M8 14l0 .01", "M12 14l0 .01", "M16 14l0 .01", "M8 17l0 .01", "M12 17l0 .01", "M16 17l0 .01"],
     "users-group": ["M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M8 20a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1", "M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M17 10h2a2 2 0 0 1 2 2a1 1 0 0 1 -1 1h-2", "M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M6 13h-2a1 1 0 0 1 -1 -1a2 2 0 0 1 2 -2h2"]
   };
+  IKONER["speakerphone"] = ["M18 8a3 3 0 0 1 0 6", "M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5", "M12 8l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8"];
   const ikonSvg = (navn)=> IKONER[navn] ? `<svg class="cam-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKONER[navn].map(d=> `<path d="${d}"/>`).join("")}</svg>` : "";
   const ALLE_PUNKTER = CAM_NAV_ITEMS.flatMap(p=> [p, ...(p.under || [])]);
 
@@ -186,18 +188,23 @@
     // spørrestreng er aktivt når den matcher nøyaktig, et punkt UTEN er
     // aktivt når siden ikke har noen spørrestreng som et annet punkt eier.
     const sidensSporring = window.location.search.replace(/^\?/, "");
+    // 1.1.2027: et punkt med spørrestreng er aktivt når alle parameterne
+    // dets finnes på siden (markedsforing.html?vis=rapporter er aktivt også
+    // med &rapport=…).
+    const sideParams = new URLSearchParams(sidensSporring);
+    const treffer = (o)=> o.href && o.href.split("?")[0] === file && o.href.includes("?")
+      && [...new URLSearchParams(o.href.split("?")[1])].every(([k, v])=> sideParams.get(k) === v);
     function erAktiv(item){
       if(item.disabled || !item.href) return false;
       if((item.ogsaa || []).includes(file)) return true;
       const hrefFil = item.href.split("?")[0];
-      const hrefSporring = item.href.includes("?") ? item.href.split("?")[1] : "";
-      const eidAvAnnet = ALLE_PUNKTER.some(o => o !== item && o.href && o.href.split("?")[0] === file
-                                                && o.href.includes("?") && o.href.split("?")[1] === sidensSporring);
-      return hrefFil === file && (hrefSporring ? hrefSporring === sidensSporring : !eidAvAnnet);
+      if(item.href.includes("?")) return treffer(item);
+      const eidAvAnnet = ALLE_PUNKTER.some(o => o !== item && treffer(o));
+      return hrefFil === file && !eidAvAnnet;
     }
-    function lagPunkt(item, ekstraKlasse){
+    function lagPunkt(item, ekstraKlasse, ikkeAktiv){
       const el = document.createElement(item.disabled ? "span" : "a");
-      el.className = "cam-nav-item" + (erAktiv(item) ? " cam-active" : "") + (item.disabled ? " cam-disabled" : "") + (ekstraKlasse || "");
+      el.className = "cam-nav-item" + (erAktiv(item) && !ikkeAktiv ? " cam-active" : "") + (item.disabled ? " cam-disabled" : "") + (ekstraKlasse || "");
       if(!item.disabled) el.href = item.href;
       if(item.ikon && IKONER[item.ikon]) el.insertAdjacentHTML("beforeend", ikonSvg(item.ikon));
       const labelSpan = document.createElement("span");
@@ -217,7 +224,12 @@
       const under = item.under || [];
       // Hovedpunktet er uthevet (men ikke markert) når man står på et underpunkt.
       const barnAktivt = under.some(erAktiv);
-      li.appendChild(lagPunkt(item, barnAktivt && !erAktiv(item) ? " cam-forelder" : ""));
+      // Er et underpunkt aktivt, markeres det, og hovedpunktet bare utheves
+      // (også når de peker på samme side).
+      li.appendChild(lagPunkt(item, barnAktivt ? " cam-forelder" : "", barnAktivt));
+      // 1.1.2027: `tilgang: "markedsforing"` skjuler punktet til databasen
+      // har bekreftet tilgang (rpc markedsforing_har_tilgang).
+      if(item.tilgang){ li.hidden = true; li.dataset.tilgang = item.tilgang; }
       if(under.length){
         const sub = document.createElement("ul");
         sub.className = "cam-nav-sub";
@@ -258,6 +270,12 @@
         window.sb.from("profiles").select("navn").eq("id", uid).maybeSingle(),
         window.sb.from("trip_leaders").select("id").eq("profil_id", uid).limit(1).maybeSingle()
       ]);
+      document.querySelectorAll('li[data-tilgang="markedsforing"]').forEach(async (li)=>{
+        try{
+          const { data: ok } = await window.sb.rpc("markedsforing_har_tilgang");
+          if(ok === true) li.hidden = false;
+        } catch(err){ /* punktet forblir skjult */ }
+      });
       const fullt = (profil && profil.navn) || session.user.email || "";
       const fornavn = String(fullt).trim().split(/[\s@]+/)[0];
       el.querySelector(".cam-bruker-navn").textContent = fornavn;

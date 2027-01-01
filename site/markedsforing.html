@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markedsføring – {{adminNavn}}</title>
+<meta name="firma-side" content="blaa">
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
+<link rel="stylesheet" href="shared/style.css">
+<!--
+  Markedsføring (1.1.2027, bare OK, FIRMA.moduler.markedsforing). Første
+  byggetrinn for Romano-siden. Én fil, fem visninger som egne menypunkter
+  (?vis=): Markedsføring (oversikt), google-ads (måned og uker), rapporter og
+  endringer. Rapporter og endringslogg er felles for alle kanalene (kolonnen
+  kanal: google_ads, nettside, senere meta). Forslagene (markedsforing_forslag)
+  er internt arbeid og vises ikke her (besluttet 1.1.2027).
+  Tallene skrives av de planlagte oppgavene (ukentlig sjekk og månedsrapport)
+  i tabellene markedsforing_* (sql/2027-01-01_markedsforing.sql). Bare de i
+  markedsforing_tilgang ser noe (RLS); andre får en melding.
+  Rapportene vises her og lagres som PDF med nettleserens Skriv ut
+  (@media print viser bare rapporten, med firmaets logo).
+-->
+<style>
+  .toolbar{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:14px 24px; background:var(--surface-1); border-bottom:1px solid var(--hairline); position:sticky; top:0; z-index:5; }
+  .toolbar .sidetittel{ font-size:19px; font-weight:650; margin:0 10px 0 0; white-space:nowrap; }
+  .toolbar .undertittel{ color:var(--ink-muted); font-size:13px; }
+  .innhold{ padding:20px 24px 110px; max-width:1300px; }
+  .panel{ display:none; }
+  .panel.aktiv{ display:block; }
+  .kort{ background:var(--surface-1); border:1px solid var(--card-border, var(--hairline)); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+  .kort h2{ font-size:13px; font-weight:650; margin:0 0 12px; color:var(--ink-secondary); text-transform:uppercase; letter-spacing:.03em; display:flex; align-items:center; gap:8px; }
+  .kort h2 .hoyre{ margin-left:auto; text-transform:none; letter-spacing:0; font-weight:500; color:var(--ink-muted); font-size:12px; }
+  .rutenett{ display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:12px; }
+  .tall{ background:var(--page); border-radius:10px; padding:12px 14px; }
+  .tall .etikett{ font-size:12px; color:var(--ink-secondary); }
+  .tall .verdi{ font-size:22px; font-weight:650; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .tall .sml{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
+  .stolpe{ position:relative; height:16px; border-radius:8px; background:var(--page); overflow:hidden; margin:10px 0 6px; }
+  .stolpe .fyll{ position:absolute; left:0; top:0; bottom:0; border-radius:8px; background:#1a9e5b; }
+  .stolpe .fyll.gul{ background:#e0a800; }
+  .stolpe .fyll.rod{ background:#c8372d; }
+  .stolpe .prognose{ position:absolute; top:0; bottom:0; width:2px; background:var(--ink-primary); opacity:.55; }
+  .stolpe-tekst{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink-secondary); font-variant-numeric:tabular-nums; }
+  .to-kol{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:16px; }
+  @media (max-width:1000px){ .to-kol{ grid-template-columns:1fr; } }
+  table.liste.bred{ min-width:1350px; }
+  table.liste{ width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  table.liste th{ text-align:left; font-weight:650; color:var(--ink-secondary); padding:8px 10px; border-bottom:1px solid var(--hairline); background:var(--page); white-space:nowrap; }
+  table.liste td{ padding:8px 10px; border-bottom:1px solid var(--hairline); vertical-align:top; }
+  table.liste td.n, table.liste th.n{ text-align:right; white-space:nowrap; }
+  table.liste tr.snitt td{ background:var(--page); font-weight:600; }
+  table.liste tr.egen td:first-child{ box-shadow:inset 3px 0 0 var(--accent); }
+  .merknad{ color:var(--ink-secondary); font-size:12.5px; min-width:220px; }
+  .tabellboks{ overflow-x:auto; }
+  .graf svg{ width:100%; height:auto; display:block; }
+  .tegnforklaring{ display:flex; gap:14px; font-size:12px; color:var(--ink-secondary); margin-top:6px; }
+  .tegnforklaring i{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .tom{ color:var(--ink-muted); font-size:13.5px; padding:6px 0; }
+  .rapport-rad{ display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--hairline); cursor:pointer; }
+  .rapport-rad:first-of-type{ border-top:0; }
+  .rapport-rad:hover .rt{ color:var(--accent); }
+  .rt{ font-weight:650; font-size:14px; }
+  .rs{ font-size:12.5px; color:var(--ink-secondary); margin-top:2px; }
+  .merke{ display:inline-block; font-size:11px; font-weight:650; padding:2px 8px; border-radius:10px; background:var(--page); color:var(--ink-secondary); white-space:nowrap; }
+  .endr-rad td{ padding-top:0 !important; font-size:12px; color:var(--ink-secondary); line-height:1.5; }
+  tr:has(+ .endr-rad) td{ border-bottom:0 !important; }
+  .endr-etikett{ font-weight:650; color:var(--ink-muted); text-transform:uppercase; font-size:10.5px; letter-spacing:.04em; margin-right:4px; }
+  .merke.kanal{ background:#eef1f6; color:#3b4a63; }
+  .knapp{ padding:6px 12px; border:1px solid var(--hairline); border-radius:8px; background:var(--surface-1); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--ink-primary); }
+  .knapp:hover{ background:var(--page); }
+  .knapp.primar{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .filter{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .filter button{ border:1px solid var(--hairline); background:var(--surface-1); border-radius:16px; padding:4px 12px; font:inherit; font-size:12.5px; cursor:pointer; color:var(--ink-secondary); }
+  .filter button.aktiv{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  input[type=search]{ width:100%; max-width:420px; padding:8px 11px; border:1px solid var(--hairline); border-radius:8px; font:inherit; font-size:13.5px; margin-bottom:12px; background:var(--surface-1); }
+  .endring{ display:grid; grid-template-columns:100px minmax(0,1fr); gap:12px; padding:9px 0; border-top:1px solid var(--hairline); font-size:13.5px; line-height:1.5; }
+  .endring:first-of-type{ border-top:0; }
+  .endring .d{ color:var(--ink-secondary); font-variant-numeric:tabular-nums; }
+  .endring .k{ font-size:12px; color:var(--ink-muted); }
+  /* Rapportvisning */
+  .rapport-verktoy{ display:flex; gap:8px; margin-bottom:14px; }
+  .rapport{ background:#fff; border:1px solid var(--hairline); border-radius:12px; padding:28px 32px; max-width:860px; color:#111; }
+  .rapport .rlogo{ height:40px; margin-bottom:12px; }
+  .rapport h1{ font-size:21px; margin:0 0 4px; }
+  .rapport .rperiode{ color:#666; font-size:13px; margin-bottom:14px; }
+  .rapport .ingress{ font-size:14.5px; line-height:1.55; background:#f4f7fb; border-radius:8px; padding:12px 14px; margin:0 0 18px; }
+  .rapport h3{ font-size:14.5px; margin:20px 0 8px; }
+  .rapport ul{ margin:0; padding-left:20px; }
+  .rapport li{ font-size:13.5px; line-height:1.55; margin-bottom:4px; }
+  .rapport table{ border-collapse:collapse; font-size:13px; margin:4px 0 8px; font-variant-numeric:tabular-nums; }
+  .rapport th, .rapport td{ border-bottom:1px solid #e3e3e3; padding:6px 10px; text-align:left; }
+  .rapport th{ background:#f4f4f4; }
+  .rapport td.n, .rapport th.n{ text-align:right; }
+  .rapport .marker td{ font-weight:650; }
+  .ingen-tilgang{ max-width:560px; }
+  @media print{
+    @page{ size:A4; margin:16mm 14mm; }
+    body, body.cam-has-sidebar{ background:#fff !important; padding:0 !important; margin:0 !important; }
+    .cam-sidebar, .cam-hamburger, .cam-overlay, .toolbar, .rapport-verktoy, .kc-knapp, .kc-panel{ display:none !important; }
+    .innhold{ padding:0 !important; max-width:none; }
+    .panel{ display:none !important; }
+    #panel-rapport{ display:block !important; }
+    .rapport{ border:0; padding:0; max-width:none; }
+    .rapport h3, .rapport table{ break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1 class="sidetittel" id="sidetittel">Markedsføring</h1>
+  <span class="undertittel" id="undertittel"></span>
+</div>
+
+<div class="innhold">
+  <div id="laster" class="tom">Henter tall …</div>
+
+  <section class="panel" id="panel-oversikt"></section>
+  <section class="panel" id="panel-google-ads"><div id="panel-maaned"></div><div id="panel-uker"></div></section>
+  <section class="panel" id="panel-rapporter"></section>
+  <section class="panel" id="panel-endringer"></section>
+  <section class="panel" id="panel-rapport"></section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="shared/supabase-client.js"></script>
+<script src="shared/auth.js"></script>
+<script src="shared/nav.js"></script>
+<script>
+if(!FIRMA.moduler.markedsforing) location.replace("index.html");
+
+const KANAL = "google_ads";   // kanalen med tall (perioder, kampanjer, innstillinger)
+const KANALNAVN = { google_ads: "Google Ads", nettside: "Nettside", meta: "Meta" };
+const kanalMerke = (k)=> `<span class="merke kanal">${esc(KANALNAVN[k] || k)}</span>`;
+const VIS = new URLSearchParams(location.search).get("vis") || "oversikt";
+const VISNINGER = { oversikt: "Markedsføring", "google-ads": "Google Ads", rapporter: "Rapporter", endringer: "Endringslogg" };
+const lenke = (vis, ekstra)=> "markedsforing.html" + (vis === "oversikt" ? "" : "?vis=" + vis) + (ekstra || "");
+const MND = ["januar","februar","mars","april","mai","juni","juli","august","september","oktober","november","desember"];
+const esc = (s)=> String(s == null ? "" : s).replace(/[&<>"']/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const tallF = (n, des)=> (n == null || n === "" || isNaN(n)) ? "–" : Number(n).toLocaleString("nb-NO", { minimumFractionDigits: des || 0, maximumFractionDigits: des || 0 });
+const kr = (n, des)=> (n == null || isNaN(n)) ? "–" : tallF(n, des) + " kr";
+const pst = (n)=> (n == null || isNaN(n) || !isFinite(n)) ? "–" : (n * 100).toLocaleString("nb-NO", { maximumFractionDigits: 1 }) + " %";
+const del = (a, b)=> (a == null || !b) ? null : a / b;
+const mndNavn = (p)=>{ const [a, m] = String(p).split("-"); return `${MND[Number(m) - 1] || m} ${a}`; };
+const datoKort = (d)=> d ? new Date(d).toLocaleDateString("nb-NO", { day:"numeric", month:"numeric" }) : "";
+const datoF = (d)=> d ? new Date(d).toLocaleDateString("nb-NO", { day:"numeric", month:"short", year:"numeric" }) : "";
+
+let D = { perioder:[], kampanjer:[], rapporter:[], endringer:[], innst:{} };
+let brukerId = null;
+
+// ---------- Visning ----------
+// Hvert menypunkt er sin egen visning (?vis=), så venstremenyen markerer riktig.
+function visVisning(navn){
+  document.querySelectorAll(".panel").forEach(p=> p.classList.toggle("aktiv", p.id === "panel-" + navn));
+  document.getElementById("sidetittel").textContent = navn === "rapport" ? "Rapporter" : (VISNINGER[navn] || "Markedsføring");
+  const under = { oversikt: "Alle kanaler · Google Ads-ramme " + kr(D.innst.maanedsramme || 8500) + " per måned", "google-ads": "Måned og uke", rapporter: "Uke- og månedsrapporter", endringer: "Endringer i kontoene og på nettsiden" };
+  document.getElementById("undertittel").textContent = under[navn] || "";
+  document.title = (navn === "rapport" ? "Rapporter" : VISNINGER[navn] || "Markedsføring") + " – " + (FIRMA.tekst.adminNavn || "");
+  window.scrollTo(0, 0);
+}
+// Kanalfilter (Rapporter og Endringslogg): bare kanalene som finnes i dataene.
+function kanalFilter(liste, valgt, onvalg){
+  const kanaler = [...new Set(liste.map(x=> x.kanal))];
+  if(kanaler.length < 2) return "";
+  const html = `<div class="filter">${["alle", ...kanaler].map(k=> `<button data-kanal="${esc(k)}" class="${valgt === k ? "aktiv" : ""}">${esc(k === "alle" ? "Alle kanaler" : KANALNAVN[k] || k)}</button>`).join("")}</div>`;
+  setTimeout(()=> document.querySelectorAll("[data-kanal]").forEach(b=> b.onclick = ()=> onvalg(b.dataset.kanal)), 0);
+  return html;
+}
+
+// ---------- Oversikt ----------
+function tegnOversikt(){
+  const el = document.getElementById("panel-oversikt");
+  const ramme = Number(D.innst.maanedsramme) || 8500;
+  const tak = Number(D.innst.dagstak) || 279;
+  const dagsb = D.innst.dagsbudsjetter || {};
+  const sumDag = Object.values(dagsb).reduce((s, v)=> s + Number(v || 0), 0);
+  const maaneder = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
+  const naa = new Date();
+  const denne = `${naa.getFullYear()}-${String(naa.getMonth() + 1).padStart(2, "0")}`;
+  let m = maaneder.find(p=> p.periode === denne);
+  const loper = !!m;
+  if(!m) m = maaneder[maaneder.length - 1];
+  const forrige = m ? maaneder[maaneder.indexOf(m) - 1] : null;
+  const ndw = maaneder.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
+  const snittNdw = ndw.length ? ndw.reduce((s, p)=> s + Number(p.kostnad || 0), 0) / ndw.reduce((s, p)=> s + Number(p.ekte_foresporsler || 0), 0) : null;
+
+  let budsjett = "";
+  if(m){
+    const brukt = Number(m.kostnad || 0);
+    const prognose = m.prognose != null ? Number(m.prognose) : (loper ? null : brukt);
+    const maalt = prognose != null ? prognose : brukt;
+    const farge = maalt > ramme ? "rod" : maalt > ramme * 0.9 ? "gul" : "";
+    const bredde = Math.min(100, brukt / ramme * 100);
+    const progPos = prognose != null ? Math.min(100, prognose / ramme * 100) : null;
+    budsjett = `<div class="kort"><h2>Google Ads: forbruk ${esc(mndNavn(m.periode))}${loper ? " hittil" : ""}<span class="hoyre">${loper ? (m.etikett ? esc(m.etikett) : "") : "Siste hele måned"}</span></h2>
+      <div class="stolpe" role="img" aria-label="${esc(kr(brukt))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${bredde}%"></div>${progPos != null && loper ? `<div class="prognose" style="left:calc(${progPos}% - 1px)" title="Prognose"></div>` : ""}</div>
+      <div class="stolpe-tekst"><span><b>${esc(kr(brukt))}</b> av ${esc(kr(ramme))} (${esc(pst(brukt / ramme))})</span>
+      <span>${loper && prognose != null ? `Prognose ${esc(kr(prognose))}` : loper ? "Prognose kommer med ukesjekken" : `${esc(kr(ramme - brukt))} under rammen`}</span></div>
+      <div class="stolpe-tekst" style="margin-top:8px;"><span>Sum dagsbudsjetter: <b>${esc(kr(sumDag))}</b> per dag av taket på ${esc(kr(tak))}</span>
+      <span>${Object.entries(dagsb).map(([k, v])=> `${esc(k)} ${esc(tallF(v))}`).join(" · ")}</span></div>
+    </div>`;
+  }
+  const kpe = m ? del(Number(m.kostnad), Number(m.ekte_foresporsler)) : null;
+  const kpeF = forrige ? del(Number(forrige.kostnad), Number(forrige.ekte_foresporsler)) : null;
+  const sml = (v, f, fmt)=> f != null ? `${esc(mndNavn(forrige.periode))}: ${fmt(f)}` : "";
+  const nokkel = m ? `<div class="kort"><h2>Nøkkeltall ${esc(mndNavn(m.periode))}<span class="hoyre"><a href="${lenke("google-ads")}">Alle måneder og uker</a></span></h2><div class="rutenett">
+      <div class="tall"><div class="etikett">Ekte forespørsler</div><div class="verdi">${esc(tallF(m.ekte_foresporsler))}</div><div class="sml">${forrige ? sml(0, forrige.ekte_foresporsler, tallF) : ""}</div></div>
+      <div class="tall"><div class="etikett">Kostnad per ekte forespørsel</div><div class="verdi">${esc(kr(kpe))}</div><div class="sml">${kpeF != null ? sml(0, kpeF, (x)=>kr(x)) : ""}${snittNdw ? ` · NDW-snitt ${esc(kr(snittNdw))}` : ""}</div></div>
+      <div class="tall"><div class="etikett">Konverteringer i Ads</div><div class="verdi">${esc(tallF(m.konverteringer, m.konverteringer % 1 ? 1 : 0))}</div><div class="sml">${forrige ? sml(0, forrige.konverteringer, (x)=>tallF(x, x % 1 ? 1 : 0)) : ""}</div></div>
+      <div class="tall"><div class="etikett">Spam</div><div class="verdi">${esc(tallF(m.spam))}</div><div class="sml">${m.spam != null && m.ekte_foresporsler != null ? esc(pst(m.spam / (m.spam + m.ekte_foresporsler))) + " av innsendingene" : ""}</div></div>
+    </div></div>` : "";
+
+  const uker = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
+  const sisteUke = uker[0];
+  const ukeRapport = sisteUke && D.rapporter.find(r=> r.type === "uke" && r.periode === sisteUke.periode);
+  const uke = sisteUke ? `<div class="kort"><h2>Siste uke: ${esc(sisteUke.periode.replace("-", ", uke "))}<span class="hoyre">${esc(sisteUke.etikett || "")}</span></h2>
+      <div class="rutenett" style="margin-bottom:10px;">
+        <div class="tall"><div class="etikett">Kostnad</div><div class="verdi">${esc(kr(sisteUke.kostnad))}</div></div>
+        <div class="tall"><div class="etikett">Klikk</div><div class="verdi">${esc(tallF(sisteUke.klikk))}</div></div>
+        <div class="tall"><div class="etikett">Konverteringer</div><div class="verdi">${esc(tallF(sisteUke.konverteringer))}</div></div>
+        <div class="tall"><div class="etikett">Ekte forespørsler</div><div class="verdi">${esc(tallF(sisteUke.ekte_foresporsler))}</div></div>
+      </div>
+      ${ukeRapport ? `<div style="font-size:13.5px;line-height:1.5;">${esc(ukeRapport.oppsummering || "")} <a href="#" data-rapport="${esc(ukeRapport.id)}">Les rapporten</a></div>` : ""}
+    </div>` : "";
+
+  const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 4);
+  const endr = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(datoF(e.dato))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
+  el.innerHTML = (m ? "" : '<div class="kort"><div class="tom">Ingen tall ennå. De kommer med ukesjekken og månedsrapporten.</div></div>')
+    + budsjett + nokkel + `<div class="to-kol"><div>${uke}</div><div>${endr}</div></div>`;
+}
+
+// ---------- Måned ----------
+function stolpegraf(rader, verdi, fmt, tittel){
+  const W = 620, H = 200, venstre = 44, bunn = 24, topp = 12;
+  const vals = rader.map(verdi);
+  const maks = Math.max(1, ...vals.filter(v=> v != null && isFinite(v)));
+  const bw = (W - venstre - 8) / Math.max(1, rader.length);
+  const y = (v)=> topp + (H - topp - bunn) * (1 - v / maks);
+  const steg = [0, 0.5, 1].map(f=> maks * f);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tittel)}">`;
+  steg.forEach(v=>{ s += `<line x1="${venstre}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e7eb"/><text x="${venstre - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#888">${esc(fmt(v))}</text>`; });
+  rader.forEach((r, i)=>{
+    const v = vals[i]; const x = venstre + i * bw + bw * 0.15; const w = bw * 0.7;
+    const farge = r.styring === "NDW" ? "#b8c4d6" : "var(--accent)";
+    if(v != null && isFinite(v)) s += `<rect x="${x}" y="${y(v)}" width="${w}" height="${H - bunn - y(v)}" rx="3" fill="${farge}"><title>${esc(mndNavn(r.periode))}: ${esc(fmt(v))}</title></rect><text x="${x + w / 2}" y="${y(v) - 4}" font-size="10" text-anchor="middle" fill="#555">${esc(fmt(v))}</text>`;
+    s += `<text x="${x + w / 2}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#666">${esc(MND[Number(r.periode.slice(5)) - 1].slice(0, 3))}</text>`;
+  });
+  return s + "</svg>";
+}
+function tegnMaaned(){
+  const el = document.getElementById("panel-maaned");
+  const rader = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
+  if(!rader.length){ el.innerHTML = '<div class="kort"><div class="tom">Ingen månedstall ennå.</div></div>'; return; }
+  const snitt = (liste, navn)=>{
+    if(!liste.length) return "";
+    const sum = (f)=> liste.reduce((s, p)=> s + Number(p[f] || 0), 0);
+    const n = liste.length;
+    return `<tr class="snitt"><td>${esc(navn)}</td><td></td><td class="n">${esc(tallF(sum("ekte_foresporsler") / n, 1))}</td><td class="n">${esc(kr(sum("kostnad") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("ekte_foresporsler")))}</td><td class="n">${esc(tallF(sum("klikk") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("klikk"), 2))}</td><td colspan="7"></td></tr>`;
+  };
+  const ndw = rader.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
+  const egen = rader.filter(p=> p.styring !== "NDW");
+  const ferdige = rader.filter(p=> p.ekte_foresporsler != null);
+  el.innerHTML = `<div class="to-kol">
+    <div class="kort graf"><h2>Ekte forespørsler per måned</h2>${stolpegraf(ferdige, r=> r.ekte_foresporsler == null ? null : Number(r.ekte_foresporsler), v=> tallF(v), "Ekte forespørsler per måned")}
+      <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>Egen styring</span></div></div>
+    <div class="kort graf"><h2>Kostnad per ekte forespørsel</h2>${stolpegraf(ferdige, r=> del(Number(r.kostnad), Number(r.ekte_foresporsler)), v=> tallF(v), "Kostnad per ekte forespørsel per måned")}
+      <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>Egen styring</span></div></div>
+  </div>
+  <div class="kort"><h2>Per måned<span class="hoyre">Ekte forespørsler = forespørselsskjemaene uten spam og tester</span></h2><div class="tabellboks"><table class="liste bred">
+    <thead><tr><th>Måned</th><th>Styring</th><th class="n">Ekte foresp.</th><th class="n">Kostnad</th><th class="n">Kr per ekte foresp.</th><th class="n">Klikk</th><th class="n">Pris per klikk</th><th class="n">Visninger</th><th class="n">CTR</th><th class="n">Spam</th><th class="n">Spamandel</th><th class="n">Påmeldinger</th><th class="n">Konv. i Ads</th><th>Merknad</th><th>Endringer</th></tr></thead>
+    <tbody>${snitt(ndw, "Snitt NDW jun–nov 2026")}${snitt(egen.filter(p=> p.ekte_foresporsler != null), "Snitt egen styring")}
+    ${rader.map(p=> `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;">${esc(mndNavn(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td><td>${esc(p.styring || "")}</td>
+      <td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(kr(p.kostnad))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.ekte_foresporsler))))}</td>
+      <td class="n">${esc(tallF(p.klikk))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td><td class="n">${esc(tallF(p.visninger))}</td>
+      <td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td><td class="n">${esc(tallF(p.spam))}</td>
+      <td class="n">${esc(pst(p.spam != null && p.ekte_foresporsler != null ? p.spam / (p.spam + p.ekte_foresporsler) : null))}</td>
+      <td class="n">${esc(tallF(p.pameldinger))}</td><td class="n">${esc(p.konverteringer == null ? "–" : tallF(p.konverteringer, p.konverteringer % 1 ? 1 : 0))}</td><td class="merknad">${esc(p.merknad || "")}</td><td style="white-space:nowrap;">${(n=> n ? `<a href="${lenke("endringer", "&fra=" + p.fra + "&til=" + p.til)}">${n} ${n === 1 ? "endring" : "endringer"}</a>` : "")(endringerI(p).length)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+
+// Endringer gjort i en periode (dato mellom fra og til), alle kanaler.
+const endringerI = (p)=> p.fra && p.til ? D.endringer.filter(e=> e.dato >= p.fra && e.dato <= p.til).sort((a, b)=> a.dato.localeCompare(b.dato)) : [];
+const kort = (t, n)=> t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + " …" : t;
+
+// ---------- Uker ----------
+function tegnUker(){
+  const el = document.getElementById("panel-uker");
+  const rader = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
+  if(!rader.length){ el.innerHTML = '<div class="kort"><div class="tom">Ingen uketall ennå.</div></div>'; return; }
+  el.innerHTML = `<div class="kort"><h2>Per uke<span class="hoyre">Mandag–søndag. Ny rad hver mandag fra ukesjekken.</span></h2><div class="tabellboks"><table class="liste">
+    <thead><tr><th>Uke</th><th>Periode</th><th class="n">Visninger</th><th class="n">Klikk</th><th class="n">CTR</th><th class="n">Kostnad</th><th class="n">Kr per klikk</th><th class="n">Konv. i Ads</th><th class="n">Ekte foresp.</th><th class="n">Kr per foresp.</th><th>Merknad</th><th></th></tr></thead>
+    <tbody>${rader.map(p=>{
+      const r = D.rapporter.find(x=> x.type === "uke" && x.periode === p.periode);
+      return `<tr><td style="white-space:nowrap;">${esc(p.periode)}</td><td style="white-space:nowrap;">${esc(p.etikett || "")}</td><td class="n">${esc(tallF(p.visninger))}</td><td class="n">${esc(tallF(p.klikk))}</td>
+      <td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td><td class="n">${esc(kr(p.kostnad, 2))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td>
+      <td class="n">${esc(tallF(p.konverteringer))}</td><td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(p.ekte_foresporsler ? kr(p.kostnad / p.ekte_foresporsler) : "–")}</td>
+      <td class="merknad">${esc(p.merknad || "")}</td><td>${r ? `<a href="#" data-rapport="${esc(r.id)}">Rapport</a>` : ""}</td></tr>${(l=> l.length ? `<tr class="endr-rad"><td></td><td colspan="11"><span class="endr-etikett">Endringer</span> ${l.slice(0, 4).map(e=> `<span title="${esc(e.endring)}">${esc(datoKort(e.dato))} ${esc(kort(e.endring, 60))}</span>`).join(" · ")}${l.length > 4 ? ` · <a href="${lenke("endringer", "&fra=" + p.fra + "&til=" + p.til)}">${l.length - 4} til</a>` : ""}</td></tr>` : "")(endringerI(p))}`;
+    }).join("")}</tbody></table></div></div>`;
+}
+
+// ---------- Rapporter ----------
+function rapportSortering(a, b){ return (b.periode + b.type).localeCompare(a.periode + a.type); }
+let rapportKanal = "alle";
+function tegnRapporter(){
+  const el = document.getElementById("panel-rapporter");
+  const liste = D.rapporter.filter(r=> rapportKanal === "alle" || r.kanal === rapportKanal).sort((a, b)=> new Date(b.opprettet) - new Date(a.opprettet) || rapportSortering(a, b));
+  el.innerHTML = `<div class="kort"><h2>Rapporter<span class="hoyre">Klikk for å åpne. Lagre som PDF med «Skriv ut».</span></h2>${kanalFilter(D.rapporter, rapportKanal, (k)=>{ rapportKanal = k; tegnRapporter(); })}${liste.length ? liste.map(r=> `<div class="rapport-rad" data-rapport="${esc(r.id)}" role="button" tabindex="0">
+      <span class="merke">${r.type === "maaned" ? "Måned" : "Uke"}</span>${kanalMerke(r.kanal)}
+      <div style="flex:1;min-width:0;"><div class="rt">${esc(r.tittel)}</div><div class="rs">${esc(r.oppsummering || "")}</div></div></div>`).join("") : '<div class="tom">Ingen rapporter ennå.</div>'}</div>`;
+}
+function tabellHtml(t, marker){
+  if(!Array.isArray(t) || !t.length) return "";
+  const [hode, ...rader] = t;
+  const n = (i)=> i > 0 ? ' class="n"' : "";
+  return `<table><thead><tr>${hode.map((c, i)=> `<th${n(i)}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rader.map((r, ri)=> `<tr${(marker || []).includes(ri + 1) ? ' class="marker"' : ""}>${r.map((c, i)=> `<td${n(i)}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function punkter(liste){ return Array.isArray(liste) && liste.length ? `<ul>${liste.map(p=> `<li>${esc(p)}</li>`).join("")}</ul>` : ""; }
+function visRapport(id){
+  const r = D.rapporter.find(x=> x.id === id);
+  if(!r) return;
+  const i = r.innhold || {};
+  let kropp = "";
+  if(r.type === "uke"){
+    const t = i.tall || {}, f = i.forrige || {};
+    const rad = (navn, a, b, fmt)=> [navn, fmt(a), fmt(b)];
+    kropp += `<h3>Tall for uken</h3>` + tabellHtml([["", "Denne uken", "Uken før"],
+      rad("Visninger", t.visninger, f.visninger, (x)=> tallF(x)), rad("Klikk", t.klikk, f.klikk, (x)=> tallF(x)),
+      rad("Kostnad", t.kostnad, f.kostnad, (x)=> kr(x, 2)), rad("Konverteringer i Ads", t.konverteringer, f.konverteringer, (x)=> tallF(x)),
+      rad("Ekte forespørsler", t.foresporsler, f.foresporsler, (x)=> tallF(x))]);
+    if(Array.isArray(i.kampanjer) && i.kampanjer.length) kropp += `<h3>Per kampanje</h3>` + tabellHtml([["Kampanje", "Kostnad", "Klikk", "Konverteringer"], ...i.kampanjer.map(k=> [k[0], kr(k[1], 2), tallF(k[2]), tallF(k[3])])]);
+    if(i.budsjett) kropp += `<h3>Budsjett</h3><ul><li>${esc(i.budsjett)}</li></ul>`;
+    if(i.funn && i.funn.length) kropp += `<h3>Funn</h3>` + punkter(i.funn);
+    if(i.forslag && i.forslag.length) kropp += `<h3>Forslag</h3><ol>${i.forslag.map(p=> `<li>${esc(p)}</li>`).join("")}</ol>`;
+    kropp += `<h3>Endringer gjort</h3>` + (i.endringer && i.endringer.length ? punkter(i.endringer) : "<ul><li>Ingen endringer gjort.</li></ul>");
+  } else {
+    (i.seksjoner || []).forEach(s=>{ kropp += `<h3>${esc(s.tittel)}</h3>` + (s.tekst ? `<p style="font-size:13.5px;line-height:1.55;margin:0 0 6px;">${esc(s.tekst)}</p>` : "") + tabellHtml(s.tabell, s.marker) + (s.nummerert && Array.isArray(s.punkter) && s.punkter.length ? `<ol>${s.punkter.map(p=> `<li>${esc(p)}</li>`).join("")}</ol>` : punkter(s.punkter)); });
+  }
+  const periode = i.periode || r.periode;
+  document.getElementById("panel-rapport").innerHTML = `<div class="rapport-verktoy"><button class="knapp" id="tilbakeRapport">← Alle rapporter</button><button class="knapp primar" id="skrivUt">Skriv ut / lagre som PDF</button></div>
+    <article class="rapport">${FIRMA.navLogo ? `<img class="rlogo" src="${esc(FIRMA.navLogo)}" alt="">` : ""}
+      <h1>${esc(r.tittel)}</h1><div class="rperiode">${esc(periode)} · ${esc(KANALNAVN[r.kanal] || r.kanal)} · ${esc(FIRMA.tekst.merke)}</div>
+      ${r.oppsummering ? `<p class="ingress">${esc(r.oppsummering)}</p>` : ""}${kropp}</article>`;
+  document.getElementById("tilbakeRapport").onclick = ()=>{ history.replaceState(null, "", lenke("rapporter")); visVisning("rapporter"); };
+  document.getElementById("skrivUt").onclick = ()=>{ const t = document.title; document.title = r.tittel; window.print(); document.title = t; };
+  history.replaceState(null, "", lenke("rapporter", "&rapport=" + encodeURIComponent(r.id)));
+  visVisning("rapport");
+}
+
+// ---------- Endringslogg ----------
+let endringSok = "", endringKanal = "alle";
+// ?fra=&til= (fra månedstabellen) viser bare endringene i den perioden.
+const ENDR_PARAMS = new URLSearchParams(location.search);
+let endringPeriode = ENDR_PARAMS.get("fra") && ENDR_PARAMS.get("til") ? { fra: ENDR_PARAMS.get("fra"), til: ENDR_PARAMS.get("til") } : null;
+function tegnEndringer(){
+  const el = document.getElementById("panel-endringer");
+  const q = endringSok.trim().toLowerCase();
+  const liste = D.endringer.filter(e=> (!endringPeriode || (e.dato >= endringPeriode.fra && e.dato <= endringPeriode.til)) && (endringKanal === "alle" || e.kanal === endringKanal) && (!q || (e.endring + " " + (e.kilde || "")).toLowerCase().includes(q)))
+    .sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet));
+  if(!el.querySelector("input")){
+    el.innerHTML = `<div class="kort"><h2>Endringslogg<span class="hoyre">Alle kanaler</span></h2><div id="endringPeriode"></div><div id="endringFilter"></div><input type="search" placeholder="Søk i endringene …" id="endringSok"><div id="endringListe"></div></div>`;
+    el.querySelector("input").addEventListener("input", (e)=>{ endringSok = e.target.value; tegnEndringer(); });
+  }
+  const per = el.querySelector("#endringPeriode");
+  per.innerHTML = endringPeriode ? `<div style="font-size:13px;margin-bottom:10px;">Viser ${esc(datoF(endringPeriode.fra))}–${esc(datoF(endringPeriode.til))}. <a href="#" id="allePerioder">Vis alle</a></div>` : "";
+  if(endringPeriode) per.querySelector("#allePerioder").onclick = (e)=>{ e.preventDefault(); endringPeriode = null; history.replaceState(null, "", lenke("endringer")); tegnEndringer(); };
+  el.querySelector("#endringFilter").innerHTML = kanalFilter(D.endringer, endringKanal, (k)=>{ endringKanal = k; tegnEndringer(); });
+  el.querySelector("#endringListe").innerHTML = liste.length ? liste.map(e=> `<div class="endring"><div class="d">${esc(datoF(e.dato))}</div><div>${esc(e.endring)}<div class="k">${esc([KANALNAVN[e.kanal] || e.kanal, e.kilde].filter(Boolean).join(" · "))}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>';
+}
+
+// Klikk på rapportlenker hvor som helst på siden.
+document.addEventListener("click", (e)=>{
+  const a = e.target.closest("[data-rapport]");
+  // Rapporter åpnes under menypunktet Rapporter, så menyen viser riktig sted.
+  if(a){ e.preventDefault(); if(VIS === "rapporter") visRapport(a.dataset.rapport); else location.href = lenke("rapporter", "&rapport=" + encodeURIComponent(a.dataset.rapport)); return; }
+
+});
+document.addEventListener("keydown", (e)=>{
+  const a = e.target.closest && e.target.closest(".rapport-rad");
+  if(a && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); visRapport(a.dataset.rapport); }
+});
+
+(async ()=>{
+  const session = await requireLogin();
+  if(!session) return;
+  brukerId = session.user.id;
+  const { data: ok } = await window.sb.rpc("markedsforing_har_tilgang");
+  const laster = document.getElementById("laster");
+  if(ok !== true){
+    laster.className = "kort ingen-tilgang";
+    laster.innerHTML = "Du har ikke tilgang til markedsføringssiden.";
+    return;
+  }
+  const [p, k, r, e, i] = await Promise.all([
+    window.sb.from("markedsforing_perioder").select("*").eq("kanal", KANAL),
+    window.sb.from("markedsforing_kampanjer").select("*").eq("kanal", KANAL),
+    window.sb.from("markedsforing_rapporter").select("id,type,periode,kanal,tittel,oppsummering,innhold,opprettet"),
+    window.sb.from("markedsforing_endringer").select("*"),
+    window.sb.from("markedsforing_innstillinger").select("verdi").eq("nokkel", KANAL).maybeSingle(),
+  ]);
+  const feil = [p, k, r, e, i].find(x=> x.error);
+  if(feil){ laster.textContent = "Kunne ikke hente tallene: " + feil.error.message; return; }
+  D = { perioder: p.data, kampanjer: k.data, rapporter: r.data, endringer: e.data, innst: (i.data && i.data.verdi) || {} };
+  laster.remove();
+  tegnOversikt(); tegnMaaned(); tegnUker(); tegnRapporter(); tegnEndringer();
+  const rid = new URLSearchParams(location.search).get("rapport");
+  if(VIS === "rapporter" && rid) visRapport(rid);
+  else visVisning(VISNINGER[VIS] ? VIS : "oversikt");
+})();
+</script>
+</body>
+</html>

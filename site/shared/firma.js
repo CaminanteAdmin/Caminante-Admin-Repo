@@ -33,6 +33,7 @@ window.FIRMA = {
   ],
   "standardKundetype": "Annen gruppe",
   "moduler": {
+    "markedsforing": false,   // Markedsføringssiden finnes bare i OK
     "dashboard": false,   // Dashboard-siden (dashboard.html): KI-chatten som største kort, og snarveier
     "skoler": false,
     "nesteSamtale": false,
