@@ -93,7 +93,6 @@ window.FLAGG_LISTE = [
   {code:"gb-nir", navn:"Nord-Irland"},
   {code:"gb-sct", navn:"Skottland"},
   {code:"gb-wls", navn:"Wales"},
-  {code:"gb", navn:"Storbritannia"},
   {code:"gd", navn:"Grenada"},
   {code:"ge", navn:"Georgia"},
   {code:"gf", navn:"Fransk Guyana"},
