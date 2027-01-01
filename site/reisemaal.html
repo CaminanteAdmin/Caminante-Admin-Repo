@@ -555,13 +555,12 @@ function renderProfile(id){
       <h3>1. Fakta</h3>
       <div class="fact-grid">
         <label>Navn</label><input id="f-navn" value="${r.navn === NYTT_NAVN ? "" : escapeHtml(r.navn)}" placeholder="${NYTT_NAVN}">
-        <label>Land</label><input id="f-land" value="${escapeHtml(r.land)}">
-        <label>Flagg</label>
+        <label>Land</label>
         <div class="flagg-row">
           ${r.flagg_bilde_url ? `<img class="flagg-preview" src="${escapeHtml(r.flagg_bilde_url)}">` : `<div class="flagg-preview"></div>`}
           <select id="f-flagg" style="flex:1;">
-            <option value="">— Velg flagg —</option>
-            ${flaggOptionsHtml(r.flagg_bilde_url)}
+            <option value="">— Velg land —</option>
+            ${flaggOptionsHtml(r.flagg_bilde_url || (flaggKode(r) ? `flags/${flaggKode(r)}.svg` : ""))}
           </select>
         </div>
       </div>
@@ -622,12 +621,13 @@ function renderProfile(id){
     if(!v){ e.target.value = r.navn === NYTT_NAVN ? "" : r.navn; return; }
     await updateReisemaal(r.id, { navn: v });
   });
-  bind("f-land","land");
   bind("f-om-reisemaalet","om_reisemaalet");
 
+  // 1.1.2027: ett valg for land og flagg. Landet lagres med navnet fra flagglisten.
   document.getElementById("f-flagg").addEventListener("change", async (e)=>{
     const kode = e.target.value;
-    await updateReisemaal(r.id, { flagg_bilde_url: kode ? `flags/${kode}.svg` : null });
+    const treff = (window.FLAGG_LISTE || []).find(f=> f.code === kode);
+    await updateReisemaal(r.id, { flagg_bilde_url: kode ? `flags/${kode}.svg` : null, land: treff ? treff.navn : null });
   });
 
   renderRmBilder(r);
