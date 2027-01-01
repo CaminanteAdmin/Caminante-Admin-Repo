@@ -66,6 +66,13 @@
   .endr-rad td{ padding-top:0 !important; font-size:12px; color:var(--ink-secondary); line-height:1.5; }
   tr:has(+ .endr-rad) td{ border-bottom:0 !important; }
   .endr-etikett{ font-weight:650; color:var(--ink-muted); text-transform:uppercase; font-size:10.5px; letter-spacing:.04em; margin-right:4px; }
+  .seksjon{ margin-bottom:16px; }
+  .seksjon > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:15px; font-weight:650; color:var(--ink-primary); padding:6px 2px 10px; user-select:none; }
+  .seksjon > summary::-webkit-details-marker{ display:none; }
+  .seksjon > summary .pil{ width:8px; height:8px; border-right:2px solid var(--ink-muted); border-bottom:2px solid var(--ink-muted); transform:rotate(-45deg); transition:transform .15s; margin-right:2px; }
+  .seksjon[open] > summary .pil{ transform:rotate(45deg); }
+  .seksjon > summary .sek-info{ font-size:12.5px; font-weight:400; color:var(--ink-muted); margin-left:4px; }
+  .seksjon:not([open]) > summary{ background:var(--surface-1); border:1px solid var(--card-border, var(--hairline)); border-radius:12px; padding:12px 18px; }
   .merke.kanal{ background:#eef1f6; color:#3b4a63; }
   .knapp{ padding:6px 12px; border:1px solid var(--hairline); border-radius:8px; background:var(--surface-1); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--ink-primary); }
   .knapp:hover{ background:var(--page); }
@@ -117,7 +124,11 @@
   <div id="laster" class="tom">Henter tall …</div>
 
   <section class="panel" id="panel-oversikt"></section>
-  <section class="panel" id="panel-google-ads"><div id="panel-maaned"></div><div id="panel-uker"></div></section>
+  <section class="panel" id="panel-google-ads">
+    <div id="panel-budsjett"></div>
+    <details class="seksjon" id="sek-uker"><summary><span class="pil"></span>Uker<span class="sek-info" id="ukerInfo"></span></summary><div id="panel-uker"></div></details>
+    <details class="seksjon" id="sek-maaned" open><summary><span class="pil"></span>Måneder<span class="sek-info" id="mndInfo"></span></summary><div id="panel-maaned"></div></details>
+  </section>
   <section class="panel" id="panel-rapporter"></section>
   <section class="panel" id="panel-endringer"></section>
   <section class="panel" id="panel-rapport"></section>
@@ -142,6 +153,8 @@ const tallF = (n, des)=> (n == null || n === "" || isNaN(n)) ? "–" : Number(n)
 const kr = (n, des)=> (n == null || isNaN(n)) ? "–" : tallF(n, des) + " kr";
 const pst = (n)=> (n == null || isNaN(n) || !isFinite(n)) ? "–" : (n * 100).toLocaleString("nb-NO", { maximumFractionDigits: 1 }) + " %";
 const del = (a, b)=> (a == null || !b) ? null : a / b;
+// Kort form i tabeller: «Des-26».
+const mndKort = (p)=>{ const [a, m] = String(p).split("-"); const n = MND[Number(m) - 1] || m; return n.charAt(0).toUpperCase() + n.slice(1, 3) + "-" + a.slice(2); };
 const mndNavn = (p)=>{ const [a, m] = String(p).split("-"); return `${MND[Number(m) - 1] || m} ${a}`; };
 const datoKort = (d)=> d ? new Date(d).toLocaleDateString("nb-NO", { day:"numeric", month:"numeric" }) : "";
 const datoF = (d)=> d ? new Date(d).toLocaleDateString("nb-NO", { day:"numeric", month:"short", year:"numeric" }) : "";
@@ -168,9 +181,10 @@ function kanalFilter(liste, valgt, onvalg){
   return html;
 }
 
-// ---------- Oversikt ----------
-function tegnOversikt(){
-  const el = document.getElementById("panel-oversikt");
+// ---------- Budsjettstolpen (Oversikt og Google Ads) ----------
+// Viser inneværende måned. Finnes ingen tall for den ennå (tidlig i måneden,
+// før første ukesjekk), vises 0 kr og at tallene ikke er oppdatert ennå.
+function budsjettKort(){
   const ramme = Number(D.innst.maanedsramme) || 8500;
   const tak = Number(D.innst.dagstak) || 279;
   const dagsb = D.innst.dagsbudsjetter || {};
@@ -178,29 +192,43 @@ function tegnOversikt(){
   const maaneder = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
   const naa = new Date();
   const denne = `${naa.getFullYear()}-${String(naa.getMonth() + 1).padStart(2, "0")}`;
-  let m = maaneder.find(p=> p.periode === denne);
-  const loper = !!m;
-  if(!m) m = maaneder[maaneder.length - 1];
+  const m = maaneder.find(p=> p.periode === denne);
+  const dagsLinje = `<div class="stolpe-tekst" style="margin-top:8px;"><span>Sum dagsbudsjetter: <b>${esc(kr(sumDag))}</b> per dag av taket på ${esc(kr(tak))}</span>
+      <span>${Object.entries(dagsb).map(([k, v])=> `${esc(k)} ${esc(tallF(v))}`).join(" · ")}</span></div>`;
+  if(!m){
+    return `<div class="kort"><h2>Google Ads: forbruk ${esc(mndNavn(denne))} hittil<span class="hoyre">Ikke oppdatert ennå denne måneden</span></h2>
+      <div class="stolpe" role="img" aria-label="0 kr av ${esc(kr(ramme))}"><div class="fyll" style="width:0%"></div></div>
+      <div class="stolpe-tekst"><span><b>${esc(kr(0))}</b> av ${esc(kr(ramme))} (0 %)</span><span>${esc(kr(ramme))} igjen</span></div>
+      ${dagsLinje}
+    </div>`;
+  }
+  const brukt = Number(m.kostnad || 0);
+  const prognose = m.prognose != null ? Number(m.prognose) : null;
+  const maalt = prognose != null ? prognose : brukt;
+  const farge = maalt > ramme ? "rod" : maalt > ramme * 0.9 ? "gul" : "";
+  const bredde = Math.min(100, brukt / ramme * 100);
+  const progPos = prognose != null ? Math.min(100, prognose / ramme * 100) : null;
+  return `<div class="kort"><h2>Google Ads: forbruk ${esc(mndNavn(m.periode))}${m.ferdig ? "" : " hittil"}<span class="hoyre">${m.endret ? "Oppdatert " + esc(datoF(m.endret)) : ""}</span></h2>
+      <div class="stolpe" role="img" aria-label="${esc(kr(brukt))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${bredde}%"></div>${progPos != null ? `<div class="prognose" style="left:calc(${progPos}% - 1px)" title="Prognose"></div>` : ""}</div>
+      <div class="stolpe-tekst"><span><b>${esc(kr(brukt))}</b> av ${esc(kr(ramme))} (${esc(pst(brukt / ramme))})</span>
+      <span>${prognose != null ? `Prognose ${esc(kr(prognose))} for hele måneden` : `${esc(kr(ramme - brukt))} under rammen`}</span></div>
+      ${dagsLinje}
+    </div>`;
+}
+
+// ---------- Oversikt ----------
+function tegnOversikt(){
+  const el = document.getElementById("panel-oversikt");
+  const maaneder = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
+  // Nøkkeltallene gjelder siste hele måned (med forespørsler fra månedsrapporten).
+  const ferdige = maaneder.filter(p=> p.ferdig && p.ekte_foresporsler != null);
+  const m = ferdige[ferdige.length - 1] || maaneder[maaneder.length - 1];
   const forrige = m ? maaneder[maaneder.indexOf(m) - 1] : null;
   const ndw = maaneder.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
   const snittNdw = ndw.length ? ndw.reduce((s, p)=> s + Number(p.kostnad || 0), 0) / ndw.reduce((s, p)=> s + Number(p.ekte_foresporsler || 0), 0) : null;
 
-  let budsjett = "";
-  if(m){
-    const brukt = Number(m.kostnad || 0);
-    const prognose = m.prognose != null ? Number(m.prognose) : (loper ? null : brukt);
-    const maalt = prognose != null ? prognose : brukt;
-    const farge = maalt > ramme ? "rod" : maalt > ramme * 0.9 ? "gul" : "";
-    const bredde = Math.min(100, brukt / ramme * 100);
-    const progPos = prognose != null ? Math.min(100, prognose / ramme * 100) : null;
-    budsjett = `<div class="kort"><h2>Google Ads: forbruk ${esc(mndNavn(m.periode))}${loper ? " hittil" : ""}<span class="hoyre">${loper ? (m.etikett ? esc(m.etikett) : "") : "Siste hele måned"}</span></h2>
-      <div class="stolpe" role="img" aria-label="${esc(kr(brukt))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${bredde}%"></div>${progPos != null && loper ? `<div class="prognose" style="left:calc(${progPos}% - 1px)" title="Prognose"></div>` : ""}</div>
-      <div class="stolpe-tekst"><span><b>${esc(kr(brukt))}</b> av ${esc(kr(ramme))} (${esc(pst(brukt / ramme))})</span>
-      <span>${loper && prognose != null ? `Prognose ${esc(kr(prognose))}` : loper ? "Prognose kommer med ukesjekken" : `${esc(kr(ramme - brukt))} under rammen`}</span></div>
-      <div class="stolpe-tekst" style="margin-top:8px;"><span>Sum dagsbudsjetter: <b>${esc(kr(sumDag))}</b> per dag av taket på ${esc(kr(tak))}</span>
-      <span>${Object.entries(dagsb).map(([k, v])=> `${esc(k)} ${esc(tallF(v))}`).join(" · ")}</span></div>
-    </div>`;
-  }
+  const budsjett = budsjettKort();
+
   const kpe = m ? del(Number(m.kostnad), Number(m.ekte_foresporsler)) : null;
   const kpeF = forrige ? del(Number(forrige.kostnad), Number(forrige.ekte_foresporsler)) : null;
   const sml = (v, f, fmt)=> f != null ? `${esc(mndNavn(forrige.periode))}: ${fmt(f)}` : "";
@@ -256,21 +284,23 @@ function tegnMaaned(){
     if(!liste.length) return "";
     const sum = (f)=> liste.reduce((s, p)=> s + Number(p[f] || 0), 0);
     const n = liste.length;
-    return `<tr class="snitt"><td>${esc(navn)}</td><td></td><td class="n">${esc(tallF(sum("ekte_foresporsler") / n, 1))}</td><td class="n">${esc(kr(sum("kostnad") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("ekte_foresporsler")))}</td><td class="n">${esc(tallF(sum("klikk") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("klikk"), 2))}</td><td colspan="7"></td></tr>`;
+    return `<tr class="snitt"><td style="white-space:nowrap;">${esc(navn)}</td><td></td><td class="n">${esc(tallF(sum("ekte_foresporsler") / n, 1))}</td><td class="n">${esc(kr(sum("kostnad") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("ekte_foresporsler")))}</td><td class="n">${esc(tallF(sum("klikk") / n))}</td><td class="n">${esc(kr(sum("kostnad") / sum("klikk"), 2))}</td><td colspan="7"></td></tr>`;
   };
   const ndw = rader.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
   const egen = rader.filter(p=> p.styring !== "NDW");
+  // Navnet på styringen etter NDW hentes fra dataene (kolonnen styring).
+  const egenNavn = (egen.slice().reverse().find(p=> p.styring) || {}).styring || "Egen styring";
   const ferdige = rader.filter(p=> p.ekte_foresporsler != null);
   el.innerHTML = `<div class="to-kol">
     <div class="kort graf"><h2>Ekte forespørsler per måned</h2>${stolpegraf(ferdige, r=> r.ekte_foresporsler == null ? null : Number(r.ekte_foresporsler), v=> tallF(v), "Ekte forespørsler per måned")}
-      <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>Egen styring</span></div></div>
+      <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>${esc(egenNavn)}</span></div></div>
     <div class="kort graf"><h2>Kostnad per ekte forespørsel</h2>${stolpegraf(ferdige, r=> del(Number(r.kostnad), Number(r.ekte_foresporsler)), v=> tallF(v), "Kostnad per ekte forespørsel per måned")}
-      <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>Egen styring</span></div></div>
+      <div class="tegnforklaring"><span><i style="background:#b8c4d6"></i>NDW</span><span><i style="background:var(--accent)"></i>${esc(egenNavn)}</span></div></div>
   </div>
   <div class="kort"><h2>Per måned<span class="hoyre">Ekte forespørsler = forespørselsskjemaene uten spam og tester</span></h2><div class="tabellboks"><table class="liste bred">
     <thead><tr><th>Måned</th><th>Styring</th><th class="n">Ekte foresp.</th><th class="n">Kostnad</th><th class="n">Kr per ekte foresp.</th><th class="n">Klikk</th><th class="n">Pris per klikk</th><th class="n">Visninger</th><th class="n">CTR</th><th class="n">Spam</th><th class="n">Spamandel</th><th class="n">Påmeldinger</th><th class="n">Konv. i Ads</th><th>Merknad</th><th>Endringer</th></tr></thead>
-    <tbody>${snitt(ndw, "Snitt NDW jun–nov 2026")}${snitt(egen.filter(p=> p.ekte_foresporsler != null), "Snitt egen styring")}
-    ${rader.slice().reverse().map(p=> `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;">${esc(mndNavn(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td><td>${esc(p.styring || "")}</td>
+    <tbody>${snitt(ndw, "Snitt NDW")}${snitt(egen.filter(p=> p.ekte_foresporsler != null), "Snitt " + egenNavn)}
+    ${rader.slice().reverse().map(p=> `<tr class="${p.styring === "NDW" ? "" : "egen"}"><td style="white-space:nowrap;">${esc(mndKort(p.periode))}${p.ferdig ? "" : ' <span class="merke">pågår</span>'}</td><td>${esc(p.styring || "")}</td>
       <td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(kr(p.kostnad))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.ekte_foresporsler))))}</td>
       <td class="n">${esc(tallF(p.klikk))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td><td class="n">${esc(tallF(p.visninger))}</td>
       <td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td><td class="n">${esc(tallF(p.spam))}</td>
@@ -403,6 +433,17 @@ document.addEventListener("keydown", (e)=>{
   D = { perioder: p.data, kampanjer: k.data, rapporter: r.data, endringer: e.data, innst: (i.data && i.data.verdi) || {} };
   laster.remove();
   tegnOversikt(); tegnMaaned(); tegnUker(); tegnRapporter(); tegnEndringer();
+  document.getElementById("panel-budsjett").innerHTML = budsjettKort();
+  const uker = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
+  const mnd = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> b.periode.localeCompare(a.periode));
+  document.getElementById("ukerInfo").textContent = uker.length ? `${uker.length} uker · siste ${uker[0].periode}` : "";
+  document.getElementById("mndInfo").textContent = mnd.length ? `${mnd.length} måneder · siste ${mndKort(mnd[0].periode)}` : "";
+  // Åpen/lukket huskes i denne nettleseren (standard: uker lukket, måneder åpne).
+  ["sek-uker", "sek-maaned"].forEach(id=>{
+    const d = document.getElementById(id);
+    try{ const v = localStorage.getItem("mf-" + id); if(v === "1") d.open = true; if(v === "0") d.open = false; }catch(e){}
+    d.addEventListener("toggle", ()=>{ try{ localStorage.setItem("mf-" + id, d.open ? "1" : "0"); }catch(e){} });
+  });
   const rid = new URLSearchParams(location.search).get("rapport");
   if(VIS === "rapporter" && rid) visRapport(rid);
   else visVisning(VISNINGER[VIS] ? VIS : "oversikt");
