@@ -643,7 +643,7 @@ function renderProfile(id){
   document.getElementById("rmBildeKiBtn").addEventListener("click", async (e)=>{
     const knapp = e.currentTarget, status = document.getElementById("rmBildeKiStatus");
     const liste = r.bilder.filter(b=> !(b.alt_tekst || "").trim());
-    if(!liste.length) return;
+    if(!liste.length){ oppdaterRmBildeKi(r); return; }
     knapp.disabled = true; status.className = "hp-ki-status";
     let ok = 0, feil = 0, sisteFeil = "";
     for(const [i, b] of liste.entries()){
@@ -725,6 +725,7 @@ async function kiBildetekst(r, b){
   b.alt_tekst = data.tekst;
   const felt = document.querySelector(`.rb-alt[data-id="${b.id}"]`);
   if(felt && !felt.value) felt.value = data.tekst;
+  oppdaterRmBildeKi(r);   // telleren på knappen følger med når tekstene kommer inn under opplasting
   return true;
 }
 function oppdaterRmBildeKi(r){
