@@ -72,7 +72,10 @@
     height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); font-size:13px;
   }
   .toolbar.fri input[type="search"]{ flex:0 1 340px; padding:0 12px; }
-  .toolbar.fri select{ padding:0 10px; }
+  /* Egen pil, så den ikke ligger helt inntil kanten. */
+  .toolbar.fri select{ -webkit-appearance:none; appearance:none; padding:0 32px 0 12px; cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235b6b82' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 12px center; }
   .toolbar.fri button.reset, .toolbar.fri button.action{ padding:0 14px; font-weight:600; }
   .toolbar.fri .kun-kvalitet{ padding:0 12px; }
   .toolbar.fri .kun-kvalitet:hover, .toolbar.fri button.reset:hover, .toolbar.fri select:hover{ border-color:var(--accent); background:#d6e4f8; }
