@@ -96,9 +96,10 @@
   .kc-side-veksle{ position:absolute; left:-17px; top:50%; transform:translateY(-50%); z-index:2; border:1px solid var(--hairline, #d8dee8); background:var(--surface-1, #fff); border-radius:50%; width:34px; height:34px; padding:0; cursor:pointer; font-size:22px; line-height:29px; text-align:center; color:var(--ink-secondary, #4b5563); box-shadow:0 1px 3px rgba(0,20,40,.12); }
   .kc-side-veksle:hover{ color:var(--accent, #0c5bd8); border-color:var(--accent, #0c5bd8); }
   .kc-side-liste{ flex:1; overflow:auto; padding:0 8px 10px; }
-  .kc-side-rad{ position:relative; padding:7px 26px 7px 8px; border-radius:7px; cursor:pointer; margin-bottom:2px; }
-  .kc-side-rad:hover{ background:var(--surface-1, #fff); }
-  .kc-side-rad.kc-aktiv{ background:var(--surface-1, #fff); box-shadow:inset 3px 0 0 var(--accent, #0c5bd8); }
+  /* Hver samtale som et eget hvitt kort, så de skiller seg fra hverandre og fra bakgrunnen. */
+  .kc-side-rad{ position:relative; padding:8px 26px 8px 10px; border-radius:8px; cursor:pointer; margin-bottom:6px; background:var(--surface-1, #fff); border:1px solid var(--hairline, #d8dee8); box-shadow:0 1px 2px rgba(0,20,40,.05); }
+  .kc-side-rad:hover{ border-color:var(--accent, #0c5bd8); }
+  .kc-side-rad.kc-aktiv{ border-color:var(--accent, #0c5bd8); box-shadow:inset 3px 0 0 var(--accent, #0c5bd8); }
   .kc-side-rad .kc-lt{ font-size:12.5px; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .kc-side-rad .kc-ls{ font-size:11px; color:var(--ink-muted, #6b7280); margin-top:1px; }
   .kc-side-rad .kc-side-slett{ position:absolute; top:6px; right:4px; border:0; background:none; cursor:pointer; color:var(--ink-muted, #6b7280); font-size:14px; line-height:1; padding:2px 4px; opacity:0; }
