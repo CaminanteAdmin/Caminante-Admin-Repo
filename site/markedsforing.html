@@ -41,6 +41,16 @@
   .stolpe .fyll.gul{ background:#e0a800; }
   .stolpe .fyll.rod{ background:#c8372d; }
   .stolpe .prognose{ position:absolute; top:0; bottom:0; width:2px; background:var(--ink-primary); opacity:.55; }
+  .fordeling{ display:flex; height:22px; border-radius:6px; overflow:hidden; margin:4px 0 14px; background:var(--page); }
+  .fordeling > div{ display:flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; border-right:2px solid var(--surface-1); }
+  .fordeling > div > span{ overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
+  .fordeling > div.ledig{ color:var(--ink-muted); background:repeating-linear-gradient(45deg, transparent 0 6px, var(--hairline) 6px 7px); border-right:0; }
+  .fordeling-tabell td, .fordeling-tabell th{ padding:6px 8px; font-size:13px; }
+  .fordeling-tabell .bruk{ display:flex; align-items:center; gap:8px; justify-content:flex-end; }
+  .fordeling-tabell .bruk .mini{ width:90px; height:8px; border-radius:4px; background:var(--page); overflow:hidden; }
+  .fordeling-tabell .bruk .mini i{ display:block; height:100%; background:var(--accent); }
+  .fordeling-tabell .bruk .mini i.lav{ background:#e0a800; }
+  .fordeling-tabell tfoot td{ font-weight:650; border-top:1px solid var(--hairline); }
   .stolpe-tekst{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink-secondary); font-variant-numeric:tabular-nums; }
   .to-kol{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:16px; }
   @media (max-width:1000px){ .to-kol{ grid-template-columns:1fr; } }
@@ -63,9 +73,6 @@
   .rt{ font-weight:650; font-size:14px; }
   .rs{ font-size:12.5px; color:var(--ink-secondary); margin-top:2px; }
   .merke{ display:inline-block; font-size:11px; font-weight:650; padding:2px 8px; border-radius:10px; background:var(--page); color:var(--ink-secondary); white-space:nowrap; }
-  .endr-rad td{ padding-top:0 !important; font-size:12px; color:var(--ink-secondary); line-height:1.5; }
-  tr:has(+ .endr-rad) td{ border-bottom:0 !important; }
-  .endr-etikett{ font-weight:650; color:var(--ink-muted); text-transform:uppercase; font-size:10.5px; letter-spacing:.04em; margin-right:4px; }
   .seksjon{ margin-bottom:16px; }
   .seksjon > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:15px; font-weight:650; color:var(--ink-primary); padding:6px 2px 10px; user-select:none; }
   .seksjon > summary::-webkit-details-marker{ display:none; }
@@ -156,7 +163,6 @@ const del = (a, b)=> (a == null || !b) ? null : a / b;
 // Kort form i tabeller: «Des-26».
 const mndKort = (p)=>{ const [a, m] = String(p).split("-"); const n = MND[Number(m) - 1] || m; return n.charAt(0).toUpperCase() + n.slice(1, 3) + "-" + a.slice(2); };
 const mndNavn = (p)=>{ const [a, m] = String(p).split("-"); return `${MND[Number(m) - 1] || m} ${a}`; };
-const datoKort = (d)=> d ? new Date(d).toLocaleDateString("nb-NO", { day:"numeric", month:"numeric" }) : "";
 const datoF = (d)=> d ? new Date(d).toLocaleDateString("nb-NO", { day:"numeric", month:"short", year:"numeric" }) : "";
 
 let D = { perioder:[], kampanjer:[], rapporter:[], endringer:[], innst:{} };
@@ -186,20 +192,14 @@ function kanalFilter(liste, valgt, onvalg){
 // før første ukesjekk), vises 0 kr og at tallene ikke er oppdatert ennå.
 function budsjettKort(){
   const ramme = Number(D.innst.maanedsramme) || 8500;
-  const tak = Number(D.innst.dagstak) || 279;
-  const dagsb = D.innst.dagsbudsjetter || {};
-  const sumDag = Object.values(dagsb).reduce((s, v)=> s + Number(v || 0), 0);
   const maaneder = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> a.periode.localeCompare(b.periode));
   const naa = new Date();
   const denne = `${naa.getFullYear()}-${String(naa.getMonth() + 1).padStart(2, "0")}`;
   const m = maaneder.find(p=> p.periode === denne);
-  const dagsLinje = `<div class="stolpe-tekst" style="margin-top:8px;"><span>Sum dagsbudsjetter: <b>${esc(kr(sumDag))}</b> per dag av taket på ${esc(kr(tak))}</span>
-      <span>${Object.entries(dagsb).map(([k, v])=> `${esc(k)} ${esc(tallF(v))}`).join(" · ")}</span></div>`;
   if(!m){
     return `<div class="kort"><h2>Google Ads: forbruk ${esc(mndNavn(denne))} hittil<span class="hoyre">Ikke oppdatert ennå denne måneden</span></h2>
       <div class="stolpe" role="img" aria-label="0 kr av ${esc(kr(ramme))}"><div class="fyll" style="width:0%"></div></div>
       <div class="stolpe-tekst"><span><b>${esc(kr(0))}</b> av ${esc(kr(ramme))} (0 %)</span><span>${esc(kr(ramme))} igjen</span></div>
-      ${dagsLinje}
     </div>`;
   }
   const brukt = Number(m.kostnad || 0);
@@ -212,8 +212,45 @@ function budsjettKort(){
       <div class="stolpe" role="img" aria-label="${esc(kr(brukt))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${bredde}%"></div>${progPos != null ? `<div class="prognose" style="left:calc(${progPos}% - 1px)" title="Prognose"></div>` : ""}</div>
       <div class="stolpe-tekst"><span><b>${esc(kr(brukt))}</b> av ${esc(kr(ramme))} (${esc(pst(brukt / ramme))})</span>
       <span>${prognose != null ? `Prognose ${esc(kr(prognose))} for hele måneden` : `${esc(kr(ramme - brukt))} under rammen`}</span></div>
-      ${dagsLinje}
     </div>`;
+}
+
+// ---------- Budsjettfordeling (Oversikt og Google Ads) ----------
+// Dagsbudsjett per kampanje mot taket, og hva hver kampanje faktisk brukte per
+// dag i siste uke (kostnad i uken / antall dager). Dagsbudsjettene tas fra siste
+// ukes kampanjerader når ukesjekken har lagret dem, ellers fra innstillingene.
+function fordelingKort(){
+  const tak = Number(D.innst.dagstak) || 279;
+  const uker = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
+  const uke = uker[0];
+  const kamp = uke ? D.kampanjer.filter(k=> k.type === "uke" && k.periode === uke.periode) : [];
+  const dager = uke && uke.fra && uke.til ? Math.round((new Date(uke.til) - new Date(uke.fra)) / 864e5) + 1 : 7;
+  const fraInnst = D.innst.dagsbudsjetter || {};
+  const navn = [...new Set([...Object.keys(fraInnst), ...kamp.filter(k=> k.dagsbudsjett != null).map(k=> k.kampanje)])];
+  const rader = navn.map(n=>{
+    const k = kamp.find(x=> x.kampanje === n);
+    const budsjett = k && k.dagsbudsjett != null ? Number(k.dagsbudsjett) : Number(fraInnst[n] || 0);
+    const perDag = k && k.kostnad != null ? Number(k.kostnad) / dager : null;
+    return { n, budsjett, perDag };
+  }).filter(r=> r.budsjett > 0).sort((a, b)=> b.budsjett - a.budsjett);
+  if(!rader.length) return "";
+  const sum = rader.reduce((s, r)=> s + r.budsjett, 0);
+  const sumBrukt = rader.every(r=> r.perDag == null) ? null : rader.reduce((s, r)=> s + (r.perDag || 0), 0);
+  const nyanse = [100, 72, 48, 32];
+  const stolpe = rader.map((r, i)=> `<div style="width:${r.budsjett / Math.max(tak, sum) * 100}%;background:color-mix(in srgb, var(--accent) ${nyanse[i] || 25}%, #8fa3c0)" title="${esc(r.n)}: ${esc(kr(r.budsjett))} per dag"><span>${esc(r.n.replace(/\s*\(.*\)$/, ""))} ${esc(tallF(r.budsjett))}</span></div>`).join("")
+    + (tak > sum ? `<div class="ledig" style="width:${(tak - sum) / tak * 100}%" title="Ledig under taket">${esc(tallF(tak - sum))} ledig</div>` : "");
+  return `<div class="kort"><h2>Budsjettfordeling<span class="hoyre">Tak ${esc(kr(tak))} per dag</span></h2>
+    <div class="fordeling" role="img" aria-label="Dagsbudsjetter ${esc(kr(sum))} av taket ${esc(kr(tak))}">${stolpe}</div>
+    <div class="tabellboks"><table class="liste fordeling-tabell">
+      <thead><tr><th>Kampanje</th><th class="n">Dagsbudsjett</th><th class="n">Brukt per dag${uke ? " (uke " + esc(uke.periode.slice(5)) + ")" : ""}</th></tr></thead>
+      <tbody>${rader.map(r=>{
+        const andel = r.perDag != null && r.budsjett ? r.perDag / r.budsjett : null;
+        return `<tr><td>${esc(r.n)}</td><td class="n">${esc(kr(r.budsjett))}</td>
+          <td class="n">${andel == null ? "–" : `<span class="bruk">${esc(kr(r.perDag))}<span class="mini"><i class="${andel < 0.8 ? "lav" : ""}" style="width:${Math.min(100, andel * 100)}%"></i></span><span style="min-width:42px;">${esc(pst(andel))}</span></span>`}</td></tr>`;
+      }).join("")}</tbody>
+      <tfoot><tr><td>Sum</td><td class="n">${esc(kr(sum))}</td><td class="n">${sumBrukt == null ? "–" : `<span class="bruk">${esc(kr(sumBrukt))}<span class="mini" style="visibility:hidden"></span><span style="min-width:42px;"></span></span>`}</td></tr></tfoot>
+    </table></div>
+  </div>`;
 }
 
 // ---------- Oversikt ----------
@@ -255,7 +292,7 @@ function tegnOversikt(){
   const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 4);
   const endr = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(datoF(e.dato))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
   el.innerHTML = (m ? "" : '<div class="kort"><div class="tom">Ingen tall ennå. De kommer med ukesjekken og månedsrapporten.</div></div>')
-    + budsjett + nokkel + `<div class="to-kol"><div>${uke}</div><div>${endr}</div></div>`;
+    + budsjett + fordelingKort() + nokkel + `<div class="to-kol"><div>${uke}</div><div>${endr}</div></div>`;
 }
 
 // ---------- Måned ----------
@@ -269,10 +306,10 @@ function stolpegraf(rader, verdi, fmt, tittel){
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tittel)}">`;
   steg.forEach(v=>{ s += `<line x1="${venstre}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e7eb"/><text x="${venstre - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#888">${esc(fmt(v))}</text>`; });
   rader.forEach((r, i)=>{
-    const v = vals[i]; const x = venstre + i * bw + bw * 0.15; const w = bw * 0.7;
+    const v = vals[i]; const w = Math.min(bw * 0.7, 44); const x = venstre + i * bw + (bw - w) / 2;
     const farge = r.styring === "NDW" ? "#b8c4d6" : "var(--accent)";
-    if(v != null && isFinite(v)) s += `<rect x="${x}" y="${y(v)}" width="${w}" height="${H - bunn - y(v)}" rx="3" fill="${farge}"><title>${esc(mndNavn(r.periode))}: ${esc(fmt(v))}</title></rect><text x="${x + w / 2}" y="${y(v) - 4}" font-size="10" text-anchor="middle" fill="#555">${esc(fmt(v))}</text>`;
-    s += `<text x="${x + w / 2}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#666">${esc(MND[Number(r.periode.slice(5)) - 1].slice(0, 3))}</text>`;
+    if(v != null && isFinite(v)) s += `<rect x="${x}" y="${y(v)}" width="${w}" height="${H - bunn - y(v)}" rx="3" fill="${farge}"><title>${esc(r.type === "uke" ? "Uke " + r.periode : mndNavn(r.periode))}: ${esc(fmt(v))}</title></rect><text x="${x + w / 2}" y="${y(v) - 4}" font-size="10" text-anchor="middle" fill="#555">${esc(fmt(v))}</text>`;
+    s += `<text x="${x + w / 2}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#666">${esc(r.type === "uke" ? "U" + r.periode.slice(5) : MND[Number(r.periode.slice(5)) - 1].slice(0, 3))}</text>`;
   });
   return s + "</svg>";
 }
@@ -311,21 +348,26 @@ function tegnMaaned(){
 
 // Endringer gjort i en periode (dato mellom fra og til), alle kanaler.
 const endringerI = (p)=> p.fra && p.til ? D.endringer.filter(e=> e.dato >= p.fra && e.dato <= p.til).sort((a, b)=> a.dato.localeCompare(b.dato)) : [];
-const kort = (t, n)=> t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + " …" : t;
 
 // ---------- Uker ----------
+// Samme to grafer som for måned (siste 12 uker), og en enkel tabell.
 function tegnUker(){
   const el = document.getElementById("panel-uker");
   const rader = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
   if(!rader.length){ el.innerHTML = '<div class="kort"><div class="tom">Ingen uketall ennå.</div></div>'; return; }
-  el.innerHTML = `<div class="kort"><h2>Per uke<span class="hoyre">Mandag–søndag. Ny rad hver mandag fra ukesjekken.</span></h2><div class="tabellboks"><table class="liste">
-    <thead><tr><th>Uke</th><th>Periode</th><th class="n">Visninger</th><th class="n">Klikk</th><th class="n">CTR</th><th class="n">Kostnad</th><th class="n">Kr per klikk</th><th class="n">Konv. i Ads</th><th class="n">Ekte foresp.</th><th class="n">Kr per foresp.</th><th>Merknad</th><th></th></tr></thead>
+  const graf = rader.slice(0, 12).reverse();
+  el.innerHTML = `<div class="to-kol">
+    <div class="kort graf"><h2>Ekte forespørsler per uke</h2>${stolpegraf(graf, r=> r.ekte_foresporsler == null ? null : Number(r.ekte_foresporsler), v=> tallF(v), "Ekte forespørsler per uke")}</div>
+    <div class="kort graf"><h2>Kostnad per ekte forespørsel</h2>${stolpegraf(graf, r=> del(Number(r.kostnad), Number(r.ekte_foresporsler)), v=> tallF(v), "Kostnad per ekte forespørsel per uke")}</div>
+  </div>
+  <div class="kort"><h2>Per uke<span class="hoyre">Mandag–søndag. Ny rad hver mandag fra ukesjekken.</span></h2><div class="tabellboks"><table class="liste">
+    <thead><tr><th>Uke</th><th>Periode</th><th class="n">Ekte foresp.</th><th class="n">Kostnad</th><th class="n">Kr per ekte foresp.</th><th class="n">Klikk</th><th class="n">Pris per klikk</th><th class="n">Konv. i Ads</th><th></th></tr></thead>
     <tbody>${rader.map(p=>{
       const r = D.rapporter.find(x=> x.type === "uke" && x.periode === p.periode);
-      return `<tr><td style="white-space:nowrap;">${esc(p.periode)}</td><td style="white-space:nowrap;">${esc(p.etikett || "")}</td><td class="n">${esc(tallF(p.visninger))}</td><td class="n">${esc(tallF(p.klikk))}</td>
-      <td class="n">${esc(pst(del(Number(p.klikk), Number(p.visninger))))}</td><td class="n">${esc(kr(p.kostnad, 2))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td>
-      <td class="n">${esc(tallF(p.konverteringer))}</td><td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(p.ekte_foresporsler ? kr(p.kostnad / p.ekte_foresporsler) : "–")}</td>
-      <td class="merknad">${esc(p.merknad || "")}</td><td>${r ? `<a href="#" data-rapport="${esc(r.id)}">Rapport</a>` : ""}</td></tr>${(l=> l.length ? `<tr class="endr-rad"><td></td><td colspan="11"><span class="endr-etikett">Endringer</span> ${l.slice(0, 4).map(e=> `<span title="${esc(e.endring)}">${esc(datoKort(e.dato))} ${esc(kort(e.endring, 60))}</span>`).join(" · ")}${l.length > 4 ? ` · <a href="${lenke("endringer", "&fra=" + p.fra + "&til=" + p.til)}">${l.length - 4} til</a>` : ""}</td></tr>` : "")(endringerI(p))}`;
+      return `<tr><td style="white-space:nowrap;">${esc(p.periode)}</td><td style="white-space:nowrap;">${esc(p.etikett || "")}</td>
+      <td class="n">${esc(tallF(p.ekte_foresporsler))}</td><td class="n">${esc(kr(p.kostnad))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.ekte_foresporsler))))}</td>
+      <td class="n">${esc(tallF(p.klikk))}</td><td class="n">${esc(kr(del(Number(p.kostnad), Number(p.klikk)), 2))}</td><td class="n">${esc(tallF(p.konverteringer))}</td>
+      <td>${r ? `<a href="#" data-rapport="${esc(r.id)}">Rapport</a>` : ""}</td></tr>`;
     }).join("")}</tbody></table></div></div>`;
 }
 
@@ -433,7 +475,7 @@ document.addEventListener("keydown", (e)=>{
   D = { perioder: p.data, kampanjer: k.data, rapporter: r.data, endringer: e.data, innst: (i.data && i.data.verdi) || {} };
   laster.remove();
   tegnOversikt(); tegnMaaned(); tegnUker(); tegnRapporter(); tegnEndringer();
-  document.getElementById("panel-budsjett").innerHTML = budsjettKort();
+  document.getElementById("panel-budsjett").innerHTML = budsjettKort() + fordelingKort();
   const uker = D.perioder.filter(p=> p.type === "uke").sort((a, b)=> b.periode.localeCompare(a.periode));
   const mnd = D.perioder.filter(p=> p.type === "maaned").sort((a, b)=> b.periode.localeCompare(a.periode));
   document.getElementById("ukerInfo").textContent = uker.length ? `${uker.length} uker · siste ${uker[0].periode}` : "";
