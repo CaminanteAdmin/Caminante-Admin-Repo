@@ -49,6 +49,7 @@ window.FIRMA = {
     {
       "label": "Gruppetilbud", "href": "forslag.html", "ikon": "users-group", "ogsaa": ["forslag-editor.html"],
       "under": [
+        { "label": "Oversikt", "href": "forslag.html", "ogsaa": ["forslag-editor.html"] },
         { "label": "Reisemål", "href": "reisemaal.html" },
         { "label": "Hoteller", "href": "hoteller.html" },
         { "label": "Personer", "href": "personer.html" },
