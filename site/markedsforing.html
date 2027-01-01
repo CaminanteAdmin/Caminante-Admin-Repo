@@ -90,7 +90,18 @@
   .hkol .kort{ margin-bottom:0; padding:11px 14px; }
   .hkol .kort h2{ font-size:11.5px; margin:0 0 4px; }
   .hkol .stor{ font-size:22px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.15; }
-  .hkol .sml{ font-size:11.5px; color:var(--ink-muted); margin-top:3px; line-height:1.4; }
+  .hkol .sml{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; line-height:1.4; }
+  .hkol .tall-rad{ display:flex; gap:6px; align-items:stretch; }
+  .hkol .tall-venstre{ min-width:96px; display:flex; flex-direction:column; justify-content:center; background:var(--page); border-radius:7px; padding:6px 12px; }
+  .hkol .tall-hoyre{ flex:1; display:flex; flex-direction:column; gap:4px; min-width:150px; }
+  .hkol .tall-venstre:only-child{ flex:1; }
+  .hkol .tall-venstre .stolpe{ background:var(--surface-1); }
+  .hkol .sml-boks{ flex:1; display:flex; align-items:baseline; gap:6px; background:var(--page); border-radius:7px; padding:4px 8px; font-size:11px; color:var(--ink-muted); white-space:nowrap; overflow:hidden; }
+  .hkol .sml-boks .endr{ font-size:13px; }
+  .hkol .sml-navn{ overflow:hidden; text-overflow:ellipsis; }
+  .hkol .endr{ font-weight:650; color:var(--ink-secondary); }
+  .hkol .endr.pluss{ color:#136c3e; }
+  .hkol .endr.minus{ color:#b3261e; }
   .hkol .ikke-oppdatert{ font-size:11px; color:var(--ink-muted); font-style:italic; margin-top:2px; }
   .hkol .stolpe{ height:8px; margin:5px 0 3px; }
   #endringerKort{ flex:1; min-height:0; display:flex; }
@@ -301,38 +312,51 @@ function tegnOversikt(){
   const denne = `${naa.getFullYear()}-${String(naa.getMonth() + 1).padStart(2, "0")}`;
   const m = maaneder.find(p=> p.periode === denne);
   const forrige = maaneder.filter(p=> p.periode < denne).pop();
-  const ndw = maaneder.filter(p=> p.styring === "NDW" && p.periode >= "2026-06");
   const sumF = (l, f)=> l.reduce((s, p)=> s + Number(p[f] || 0), 0);
-  const ndwForesp = ndw.length ? sumF(ndw, "ekte_foresporsler") / ndw.length : null;
-  const ndwKpe = ndw.length ? sumF(ndw, "kostnad") / sumF(ndw, "ekte_foresporsler") : null;
-  // «Samme tid forrige måned»: ukene i forrige måned som sluttet senest på samme dato.
-  let sammeTid = null;
-  if(forrige){
-    const grense = `${forrige.periode}-${String(naa.getDate()).padStart(2, "0")}`;
-    const uk = D.perioder.filter(p=> p.type === "uke" && p.til && p.til.slice(0, 7) === forrige.periode && p.til <= grense);
-    if(uk.length) sammeTid = sumF(uk, "ekte_foresporsler");
+  // Sammenligning med samme tid i en annen måned: ukene i den måneden som
+  // sluttet senest på samme dato. Finnes ingen uker (før desember 2026 har vi
+  // bare månedstall), brukes månedens tall delt på dagene (samme andel av måneden).
+  const dag = naa.getDate();
+  function sammeTid(periode){
+    const mnd = maaneder.find(p=> p.periode === periode);
+    const grense = `${periode}-${String(dag).padStart(2, "0")}`;
+    const uk = D.perioder.filter(p=> p.type === "uke" && p.til && p.til.slice(0, 7) === periode && p.til <= grense);
+    if(uk.length) return { f: sumF(uk, "ekte_foresporsler"), k: sumF(uk, "kostnad") };
+    if(!mnd || mnd.ekte_foresporsler == null) return null;
+    const dager = new Date(Number(periode.slice(0, 4)), Number(periode.slice(5)), 0).getDate();
+    const andel = Math.min(1, dag / dager);
+    return { f: Number(mnd.ekte_foresporsler) * andel, k: Number(mnd.kostnad || 0) * andel };
   }
+  const ifjor = `${naa.getFullYear() - 1}-${denne.slice(5)}`;
+  const sml = [
+    forrige ? { t: sammeTid(forrige.periode), navn: MND[Number(forrige.periode.slice(5)) - 1], etikett: "vs. forrige måned" } : null,
+    { t: sammeTid(ifjor), navn: mndNavn(ifjor), etikett: "vs. samme måned i fjor" },
+  ].filter(x=> x && x.t);
+  // Endring i prosent. god: "opp" eller "ned" (hva som er bra), null = nøytral.
+  const endring = (naa_, felt, god)=> sml.map(x=>{
+    const foer = felt === "kpe" ? (x.t.f ? x.t.k / x.t.f : null) : x.t[felt];
+    if(naa_ == null || foer == null || !foer) return "";
+    const d = (naa_ - foer) / foer, r = Math.round(d * 100);
+    const txt = (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r) + " %";
+    const klasse = !god || r === 0 ? "" : ((r > 0) === (god === "opp") ? "pluss" : "minus");
+    return `<div class="sml-boks" title="Hittil i måneden sammenlignet med samme tid i ${esc(x.navn)}"><span class="endr ${klasse}">${txt}</span><span class="sml-navn">${esc(x.etikett)}</span></div>`;
+  }).join("");
+  // Én boks: tallet til venstre, opptil to halve bokser med prosent til høyre.
+  const tallKort = (tittel, verdi, ekstra, sammenl)=> `<div class="kort"><h2>${tittel}</h2><div class="tall-rad"><div class="tall-venstre"><div class="stor">${verdi}</div>${ekstra || ""}</div>${sammenl ? `<div class="tall-hoyre">${sammenl}</div>` : ""}</div></div>`;
   const mndN = mndNavn(denne).split(" ")[0];
-  const fN = forrige ? mndNavn(forrige.periode).split(" ")[0] : "";
-  const oppdatert = m && m.endret ? `Oppdatert ${esc(datoF(m.endret))}` : "";
   const ikke = '<div class="ikke-oppdatert">Ikke oppdatert ennå denne måneden</div>';
-  const foresp = m && m.ekte_foresporsler != null ? Number(m.ekte_foresporsler) : 0;
+  const harTall = m && m.ekte_foresporsler != null;
+  const foresp = harTall ? Number(m.ekte_foresporsler) : 0;
   const kostnad = m ? Number(m.kostnad || 0) : 0;
-  const kpe = m && m.ekte_foresporsler ? kostnad / Number(m.ekte_foresporsler) : null;
-  const kpeF = forrige ? del(Number(forrige.kostnad), Number(forrige.ekte_foresporsler)) : null;
+  const kpe = harTall && m.ekte_foresporsler ? kostnad / Number(m.ekte_foresporsler) : null;
   const prognose = m && m.prognose != null ? Number(m.prognose) : null;
   const farge = (prognose != null ? prognose : kostnad) > ramme ? "rod" : (prognose != null ? prognose : kostnad) > ramme * 0.9 ? "gul" : "";
-  document.getElementById("hovedTall").innerHTML = `
-    <div class="kort"><h2>Ekte forespørsler ${esc(mndN)}</h2><div class="stor">${esc(tallF(foresp))}</div>
-      <div class="sml">${[sammeTid != null ? `Samme tid i ${esc(fN)}: ca. ${esc(tallF(sammeTid))}` : "", forrige && forrige.ekte_foresporsler != null ? `Hele ${esc(fN)}: ${esc(tallF(forrige.ekte_foresporsler))}` : "", ndwForesp != null ? `NDW-snitt ${esc(tallF(ndwForesp))}` : ""].filter(Boolean).join(" · ")}</div>
-      ${m && m.ekte_foresporsler != null ? `<div class="ikke-oppdatert">${oppdatert}</div>` : ikke}</div>
-    <div class="kort"><h2>Kostnad per ekte forespørsel</h2><div class="stor">${kpe != null ? esc(kr(kpe)) : "–"}</div>
-      <div class="sml">${[kpeF != null ? `${esc(fN.charAt(0).toUpperCase() + fN.slice(1))}: ${esc(kr(kpeF))}` : "", ndwKpe != null ? `NDW-snitt ${esc(kr(ndwKpe))}` : ""].filter(Boolean).join(" · ")}</div>
-      ${m && m.ekte_foresporsler != null ? "" : ikke}</div>
-    <div class="kort"><h2>Markedsføringskostnad ${esc(mndN)}</h2><div class="stor">${esc(kr(kostnad))}</div>
-      <div class="stolpe" style="margin:8px 0 4px;" role="img" aria-label="${esc(kr(kostnad))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${Math.min(100, kostnad / ramme * 100)}%"></div></div>
-      <div class="sml">av ${esc(kr(ramme))}${prognose != null ? ` · prognose ${esc(kr(prognose))}` : ""}</div>
-      ${m ? "" : ikke}</div>`;
+  document.getElementById("hovedTall").innerHTML =
+    tallKort(`Ekte forespørsler hittil i ${esc(mndN)}`, esc(tallF(foresp)), harTall ? "" : ikke, harTall ? endring(foresp, "f", "opp") : "")
+    + tallKort(`Kostnad per ekte forespørsel hittil i ${esc(mndN)}`, kpe != null ? esc(kr(kpe)) : "–", harTall ? "" : ikke, harTall ? endring(kpe, "kpe", "ned") : "")
+    + tallKort(`Markedsføringskostnad hittil i ${esc(mndN)}`, esc(kr(kostnad)),
+        `<div class="stolpe" role="img" aria-label="${esc(kr(kostnad))} av ${esc(kr(ramme))}"><div class="fyll ${farge}" style="width:${Math.min(100, kostnad / ramme * 100)}%"></div></div>${m ? "" : ikke}`,
+        "");
 
   const sisteEnd = D.endringer.slice().sort((a, b)=> b.dato.localeCompare(a.dato) || new Date(b.opprettet) - new Date(a.opprettet)).slice(0, 12);
   document.getElementById("endringerKort").innerHTML = `<div class="kort"><h2>Siste endringer<span class="hoyre"><a href="${lenke("endringer")}">Hele loggen</a></span></h2>${sisteEnd.length ? sisteEnd.map(e=> `<div class="endring"><div class="d">${esc(new Date(e.dato).toLocaleDateString("nb-NO", { day:"numeric", month:"short" }))}</div><div>${esc(e.endring)}<div class="k">${esc(KANALNAVN[e.kanal] || e.kanal)}</div></div></div>`).join("") : '<div class="tom">Ingen endringer.</div>'}</div>`;
