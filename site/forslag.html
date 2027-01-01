@@ -118,6 +118,11 @@
   tbody tr{ cursor:pointer; }
   tbody tr:hover{ background:var(--card-bg); }
   /* 1.1.2027: hvert tilbud som egen boks inne i kortet (lyseblå med ramme). */
+  /* Boksen går godt ned under siste tilbud (og til bunnen av skjermen når listen er kort). */
+  .list-panel{ padding-bottom:48px; min-height:calc(100vh - 130px); box-sizing:border-box; }
+  .panel-topp{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .kun-mine{ display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-secondary); cursor:pointer; user-select:none; margin-bottom:12px; }
+  .kun-mine input{ width:15px; height:15px; margin:0; accent-color:var(--blue); cursor:pointer; }
   .list-panel table{ border-collapse:separate; border-spacing:0 5px; margin-top:-5px; }
   .list-panel tbody td{ padding-top:6px; padding-bottom:6px; }
   .list-panel .icon-btn{ width:26px; height:26px; }
@@ -182,7 +187,8 @@
 
 <div class="main" id="mainArea" style="display:none;">
   <div class="list-panel">
-    <h2 data-f>{{Tilbud}}</h2>
+    <div class="panel-topp"><h2 data-f>{{Tilbud}}</h2>
+      <label class="kun-mine"><input type="checkbox" id="kunMine"> <span data-f>Kun mine {{tilbud}}</span></label></div>
     <table>
       <thead>
         <tr>
@@ -229,7 +235,8 @@ const KUNDETYPER = FIRMA.kundetyper;
 
 let forslagListe = [];
 let currentUserId = null;
-let state = { search:"", status:"", kundetype:"", sortKey:"sist_endret", sortDir:-1 };
+// «Kun mine» er på som standard; valget huskes i fanen (sessionStorage) mens man er inne i et tilbud.
+let state = { search:"", status:"", kundetype:"", sortKey:"sist_endret", sortDir:-1, mine: (()=>{ try{ return sessionStorage.getItem("forslag.kunMine") !== "nei"; }catch(e){ return true; } })() };
 
 /* ---------- Helpers ---------- */
 
@@ -283,7 +290,7 @@ async function loadAllData(){
       window.sb.from("forslag").select("*"),
       FIRMA.moduler.skoler ? window.sb.from("skoler").select("id, navn") : Promise.resolve({ data: [], error: null }),
       window.sb.from("profiles").select("id, navn"),
-      window.sb.from("trip_leaders").select("id, name"),
+      window.sb.from("trip_leaders").select("id, name, profil_id"),
       window.sb.from("reisemaal").select("id, navn"),
     ]);
   if(e1 || e2 || e3){
@@ -297,6 +304,8 @@ async function loadAllData(){
   (profileRows||[]).forEach(p=> navnById[p.id] = p.navn);
   const personNavnById = {};
   (personRows||[]).forEach(p=> personNavnById[p.id] = p.name);
+  // Mine = rådgiveren er meg (personen i Personer som er koblet til min bruker); uten rådgiver: ansvarlig = meg; uten begge: opprettet av meg.
+  const minePersoner = new Set((personRows||[]).filter(p=> p.profil_id && p.profil_id === currentUserId).map(p=> p.id));
   const reisemaalNavnById = {};
   (reisemaalRows||[]).forEach(r=> reisemaalNavnById[r.id] = r.navn);
 
@@ -305,6 +314,7 @@ async function loadAllData(){
     kunde_visning: f.kundetype === "Skole" && f.skole_id ? (skoleById[f.skole_id] || f.kunde_navn || "") : (f.kunde_navn || ""),
     // Reiserådgiver: ansatt eller person fra Personer (radgiver_person_id).
     ansvarlig_navn: personNavnById[f.radgiver_person_id] || navnById[f.ansvarlig] || "",
+    er_min: f.radgiver_person_id ? minePersoner.has(f.radgiver_person_id) : f.ansvarlig ? f.ansvarlig === currentUserId : f.opprettet_av === currentUserId,
     // Destinasjon i listen = det koblede reisemålet. «destinasjon»-feltet er
     // tittelen i PDF-en (redigeres under Presentasjon) og vises under.
     reisemaal_visning: reisemaalNavnById[f.reisemaal_id] || f.destinasjon || "",
@@ -334,6 +344,7 @@ function filteredForslag(){
     }
     if(state.status && f.status !== state.status) return false;
     if(state.kundetype && f.kundetype !== state.kundetype) return false;
+    if(state.mine && !f.er_min) return false;
     return true;
   });
   const key = state.sortKey, dir = state.sortDir;
@@ -488,6 +499,13 @@ async function slettForslagRad(id){
 
 document.getElementById("searchInput").addEventListener("input", (e)=>{ state.search = e.target.value; renderList(); });
 document.getElementById("filterKundetype").addEventListener("change", (e)=>{ state.kundetype = e.target.value; renderList(); });
+const kunMine = document.getElementById("kunMine");
+kunMine.checked = state.mine;
+kunMine.addEventListener("change", ()=>{
+  state.mine = kunMine.checked;
+  try{ sessionStorage.setItem("forslag.kunMine", state.mine ? "ja" : "nei"); }catch(e){}
+  renderList();
+});
 document.getElementById("resetFilters").addEventListener("click", ()=>{
   state.search=""; state.status=""; state.kundetype="";
   document.getElementById("searchInput").value = "";
