@@ -114,6 +114,7 @@
      og listeboksen går ned mot bunnen av skjermen. */
   .list-panel{ border-color:var(--card-border); border-radius:10px; padding:16px 16px 48px; min-height:calc(100vh - 130px); box-sizing:border-box; }
   .list-panel h2{ margin-bottom:12px; }
+  .rm-antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
   .list-panel table{ border-collapse:separate; border-spacing:0 5px; margin-top:-5px; }
   .list-panel thead th{ background:transparent; border-bottom:0; padding:6px 10px 2px; }
   .list-panel tbody td{ background:var(--page); padding:10px 10px; border-top:1px solid #b9cdea; border-bottom:1px solid #b9cdea; white-space:nowrap; }
@@ -334,10 +335,10 @@
   <!-- Europa har tre av fire kolonner (reisemålene i tre kolonner, alfabetisk bortover);
        Amerika og Resten av verden ligger over hverandre i den fjerde. -->
   <div class="rm-deler">
-    <div class="list-panel rm-europa"><h2>Europa</h2><div class="rm-liste" id="listEuropa"></div><div class="tom-del" id="tomEuropa" hidden>Ingen reisemål.</div></div>
+    <div class="list-panel rm-europa"><h2>Europa <span class="rm-antall" id="antallEuropa"></span></h2><div class="rm-liste" id="listEuropa"></div><div class="tom-del" id="tomEuropa" hidden>Ingen reisemål.</div></div>
     <div class="rm-hoyre">
-      <div class="list-panel"><h2>Amerika</h2><div class="rm-liste" id="listAmerika"></div><div class="tom-del" id="tomAmerika" hidden>Ingen reisemål.</div></div>
-      <div class="list-panel"><h2>Resten av verden</h2><div class="rm-liste" id="listResten"></div><div class="tom-del" id="tomResten" hidden>Ingen reisemål.</div></div>
+      <div class="list-panel"><h2>Amerika <span class="rm-antall" id="antallAmerika"></span></h2><div class="rm-liste" id="listAmerika"></div><div class="tom-del" id="tomAmerika" hidden>Ingen reisemål.</div></div>
+      <div class="list-panel"><h2>Resten av verden <span class="rm-antall" id="antallResten"></span></h2><div class="rm-liste" id="listResten"></div><div class="tom-del" id="tomResten" hidden>Ingen reisemål.</div></div>
     </div>
   </div>
 </div>
@@ -495,6 +496,7 @@ function renderList(){
       boks.appendChild(rad);
     });
     document.getElementById("tom" + del).hidden = rader.length > 0;
+    document.getElementById("antall" + del).textContent = `(${rader.length})`;
   });
 }
 
