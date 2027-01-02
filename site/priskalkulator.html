@@ -328,14 +328,12 @@ async function loadKalkyler(){
 }
 
 // 2.1.2027: enkel kalkyle (kalkyle-enkel.html) og utvidet (kalkyle-editor.html).
-// Menypunktene Enkel og Utvidet viser bare den typen (?vis=enkel / ?vis=utvidet).
-const visType = new URLSearchParams(location.search).get('vis');
+// Menypunktene Enkel og Utvidet oppretter en ny kalkyle av den typen (?ny=enkel / ?ny=utvidet).
 function kalkyleSide(enkel, id){ return `${enkel ? 'kalkyle-enkel.html' : 'kalkyle-editor.html'}?kalkyle=${encodeURIComponent(id)}`; }
 function filteredListe(){
-  const avType = kalkylerListe.filter(k=> visType === 'enkel' ? k.enkel : visType === 'utvidet' ? !k.enkel : true);
-  if(!searchQuery) return avType;
+  if(!searchQuery) return kalkylerListe;
   const q = searchQuery.toLowerCase();
-  return avType.filter(k=>
+  return kalkylerListe.filter(k=>
     (k.navn||'').toLowerCase().includes(q) || (k.reisemaal||'').toLowerCase().includes(q));
 }
 
@@ -388,7 +386,7 @@ async function opprettEnkelKalkyle(){
     opprettet_av: currentUserId,
   }).select().single();
   if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
-  window.location.href = kalkyleSide(true, data.id);
+  window.location.replace(kalkyleSide(true, data.id));
 }
 
 async function opprettNyKalkyle(){
@@ -397,7 +395,7 @@ async function opprettNyKalkyle(){
     opprettet_av: currentUserId,
   }).select().single();
   if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
-  window.location.href = `kalkyle-editor.html?kalkyle=${encodeURIComponent(data.id)}`;
+  window.location.replace(kalkyleSide(false, data.id));
 }
 
 async function opprettKalkyleForSkole(skoleId, skoleNavn){
@@ -449,6 +447,14 @@ document.getElementById('searchInput').addEventListener('input', (e)=>{ searchQu
   // ny kalkyle forhåndskoblet til skolen, og sender deg rett inn i editoren -
   // listen under vises ikke i dette tilfellet.
   const params = new URLSearchParams(location.search);
+  // 2.1.2027: menypunktene Enkel og Utvidet (?ny=enkel|utvidet) går rett til en ny
+  // kalkyle. replace() over, så Tilbake ikke lager enda en.
+  const nyType = params.get('ny');
+  if(nyType === 'enkel' || nyType === 'utvidet'){
+    document.getElementById('loadMsg').textContent = 'Oppretter kalkyle…';
+    if(nyType === 'enkel') await opprettEnkelKalkyle(); else await opprettNyKalkyle();
+    return;
+  }
   const nySkoleId = params.get('nySkole');
   if(nySkoleId){
     document.getElementById('loadMsg').textContent = 'Oppretter kalkyle…';

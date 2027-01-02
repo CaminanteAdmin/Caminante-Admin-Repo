@@ -448,6 +448,9 @@
      aldri selve "vinkel"-boksen, bare den kontinuerlige to-kolonners flyten. */
   .kalkyle-actions .btn{ height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
   .kalkyle-actions .btn:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
+  /* 2.1.2027: «Opprett gruppetilbud fra kalkyle» er hovedknappen på siden. */
+  .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
+  .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
   .kalkyle-actions{
     display:flex;
     gap:8px;
@@ -541,15 +544,9 @@
             <input type="date" id="meta_slutt" title="Til dato (valgfritt)" style="width:150px;flex:none;">
           </div>
         </div>
-        <div class="row2">
-          <div class="field">
-            <label for="e_antall">Antall betalende deltakere</label>
-            <input type="number" id="e_antall" min="0" step="1" value="40">
-          </div>
-          <div class="field">
-            <label for="e_reiseledere">Antall reiseledere</label>
-            <input type="number" id="e_reiseledere" min="0" step="1" value="1">
-          </div>
+        <div class="field">
+          <label for="e_antall">Antall betalende deltakere</label>
+          <input type="number" id="e_antall" min="0" step="1" value="40" style="max-width:220px;">
         </div>
       </div>
 
@@ -560,7 +557,6 @@
           <tbody id="kostRader"></tbody>
         </table>
         <button type="button" class="btn small" id="btnNyRad" style="margin-top:6px;">+ Legg til linje</button>
-        <div class="hint" style="margin-top:8px;">Fyll inn per person eller totalt, så regnes det andre ut. Reiseledernes kostnader føres som én post, og fordeles på de betalende.</div>
       </div>
     </div>
 
@@ -576,7 +572,7 @@
             <div class="card-title">Fortjeneste per deltaker</div>
             <div class="field" style="margin:0;">
               <label for="e_onsket">Ønsket fortjeneste per betalende deltaker</label>
-              <input type="number" id="e_onsket" min="0" step="100" value="2000">
+              <select id="e_onsket"></select>
             </div>
           </div>
           <div class="card">
@@ -628,10 +624,10 @@ function pct(v){ return (v===null || v===undefined || isNaN(v)) ? '–' : v.toFi
 function tall(v){ if(v===null || v===undefined) return null; const s = String(v).replace(/\s/g,'').replace(',','.'); if(s==='') return null; const n = parseFloat(s); return isNaN(n) ? null : n; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
-// Standardpostene (samme som Kostnadsdetaljer i den utvidede kalkylen).
+// Standardpostene (som Kostnadsdetaljer i den utvidede kalkylen, uten reiseledere).
 // En rad: { navn, verdi, enhet: 'pp' | 'tot', fast } - enheten er feltet
 // rådgiveren sist skrev i, så den verdien står fast når antallet endres.
-const STANDARD_POSTER = ['Fly', 'Overnatting', 'Transport og guide', 'Mat', 'Aktiviteter', 'Andre kostnader', 'Reiseledere'];
+const STANDARD_POSTER = ['Fly', 'Overnatting', 'Transport', 'Andre kostnader'];
 function standardRader(){ return STANDARD_POSTER.map(navn=> ({ navn, verdi:null, enhet:'pp', fast:true })); }
 
 let rader = standardRader();
@@ -656,6 +652,14 @@ function beregn(){
   return { n, kostPP, beregnet, kundepris, totalOms, dbPerson, dbTotalt, margin, enkeltrom };
 }
 
+// Ønsket fortjeneste: samme valg som i den utvidede kalkylen (500-4 000 kr, hver 100.).
+function fyllOnsket(valgt){
+  const s = el('e_onsket'); let o = '';
+  const verdier = []; for(let v=500; v<=4000; v+=100) verdier.push(v);
+  if(valgt != null && !verdier.includes(valgt)) verdier.push(valgt), verdier.sort((a,b)=>a-b);
+  verdier.forEach(v=> o += `<option value="${v}">${nf.format(v)} kr</option>`);
+  s.innerHTML = o; s.value = String(valgt != null ? valgt : 2000);
+}
 function fmtFelt(v){ return v===null || v===undefined || isNaN(v) ? '' : String(Math.round(v)); }
 
 function tegnRader(){
@@ -664,7 +668,7 @@ function tegnRader(){
       <td>${r.fast ? `<span class="kost-fast">${esc(r.navn)}</span>` : `<input type="text" class="kost-navn" value="${esc(r.navn)}" placeholder="Post">`}</td>
       <td class="num"><input type="text" inputmode="decimal" class="kost-pp" placeholder="0"></td>
       <td class="num"><input type="text" inputmode="decimal" class="kost-tot" placeholder="0"></td>
-      <td class="fjern">${r.fast ? '' : '<button type="button" class="fjern-btn" title="Fjern linjen">✕</button>'}</td>
+      <td class="fjern"><button type="button" class="fjern-btn" title="Fjern linjen">✕</button></td>
     </tr>`).join('') + `<tr class="sum"><td>Sum kostnader</td><td class="num" id="sumPP"></td><td class="num" id="sumTot"></td><td></td></tr>`;
   body.querySelectorAll('tr[data-i]').forEach(tr=>{
     const r = rader[+tr.dataset.i];
@@ -706,7 +710,6 @@ function serialiser(){
     values: {
       m1_navn: el('e_reisemaal').value.trim(),
       antall: tall(el('e_antall').value),
-      reiseledere: tall(el('e_reiseledere').value),
       onsket: tall(el('e_onsket').value),
       enkeltrom: tall(el('e_enkeltrom').value),
       rader: rader.map(r=> ({ navn:r.navn, verdi:r.verdi, enhet:r.enhet, fast:!!r.fast })),
@@ -726,8 +729,7 @@ function lesInn(d){
   const v = (d && d.values) || {};
   el('e_reisemaal').value = v.m1_navn || '';
   if(v.antall!=null) el('e_antall').value = v.antall;
-  if(v.reiseledere!=null) el('e_reiseledere').value = v.reiseledere;
-  if(v.onsket!=null) el('e_onsket').value = v.onsket;
+  fyllOnsket(v.onsket!=null ? v.onsket : 2000);
   el('e_enkeltrom').value = v.enkeltrom!=null ? v.enkeltrom : '';
   rader = Array.isArray(v.rader) && v.rader.length ? v.rader.map(r=> ({ navn:r.navn||'', verdi: r.verdi==null ? null : r.verdi, enhet: r.enhet==='tot' ? 'tot' : 'pp', fast: !!r.fast })) : standardRader();
   kundeprisManuell = d && d.counts && d.counts.kundepris!=null ? d.counts.kundepris : null;
@@ -813,15 +815,16 @@ async function opprettForslag(){
   el('meta_slutt').value = data.reise_slutt_dato || '';
   lesInn(data.kalkyle_data);
   tegnRader();
-  ['meta_navn','e_reisemaal','meta_start','meta_slutt','e_reiseledere','e_enkeltrom'].forEach(i=> el(i).addEventListener('input', ()=>{ oppdater(); endret(); }));
-  ['e_antall','e_onsket'].forEach(i=> el(i).addEventListener('input', ()=>{ oppdater(); endret(); }));
+  ['meta_navn','e_reisemaal','meta_start','meta_slutt','e_enkeltrom'].forEach(i=> el(i).addEventListener('input', ()=>{ oppdater(); endret(); }));
+  el('e_antall').addEventListener('input', ()=>{ oppdater(); endret(); });
+  el('e_onsket').addEventListener('change', ()=>{ oppdater(); endret(); });
   el('e_kundepris').addEventListener('input', (e)=>{ kundeprisManuell = tall(e.target.value); oppdater(); endret(); });
   el('e_kundepris').addEventListener('blur', ()=> oppdater());
   el('btnNyRad').addEventListener('click', ()=>{ rader.splice(rader.length, 0, { navn:'', verdi:null, enhet:'pp', fast:false }); tegnRader(); const inp = el('kostRader').querySelectorAll('.kost-navn'); if(inp.length) inp[inp.length-1].focus(); });
   el('btnNullstill').addEventListener('click', ()=>{
     if(!confirm('Nullstille alle tallene i denne kalkylen?')) return;
     rader = standardRader(); kundeprisManuell = null;
-    el('e_antall').value = 40; el('e_reiseledere').value = 1; el('e_onsket').value = 2000; el('e_enkeltrom').value = '';
+    el('e_antall').value = 40; fyllOnsket(2000); el('e_enkeltrom').value = '';
     tegnRader(); endret();
   });
   el('btnOpprettForslag').addEventListener('click', opprettForslag);
