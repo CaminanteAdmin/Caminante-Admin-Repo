@@ -59,6 +59,7 @@ i databasen). Caminante har ingen egen oversiktsside: `FIRMA.startside` er `fors
 **Prisberegning** (priskalkulatoren, enkel og utvidet) er slått på igjen i Caminante fra 3.1.2027 (`FIRMA.moduler.kalkyle = true`), så begge har den likt. I menyen og skjermbildene heter den «Prisberegning»; filene og tabellen heter fortsatt `priskalkulator.html`, `kalkyle-*.html` og `kalkyler`.
 
 **Verktøy** (3.1.2027): Standardtekster ligger under menypunktet Verktøy (ikon `tool`), ikke under Gruppetilbud. Bare dem i tabellen `verktoy_tilgang` ser punktet og kan endre tekstene (`verktoy_har_tilgang()`, RLS på `standardtekster`; alle innloggede kan lese dem). `tilgang` i `FIRMA.meny` kaller `<tilgang>_har_tilgang` (`nav.js`). SQL: `sql/2027-01-02_verktoy_tilgang.sql`.
+**Uten innlogging** (2.1.2027): ingen tabeller kan leses uten innlogging (reglene for `anon` fra den planlagte nettsiden er fjernet, `sql/2027-01-02_stenger_nettsidetabeller.sql`). Åpnes igjen bare når en offentlig nettside trenger det.
 Standardtekstene for nye gruppetilbud redigeres i fanen Standardtekster (tabellen `standardtekster`,
 `sql/2026-12-29_standardtekster.sql`, lest via `shared/standardtekster.js`).
 
