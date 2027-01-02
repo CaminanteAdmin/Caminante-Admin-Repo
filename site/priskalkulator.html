@@ -202,7 +202,7 @@
 <body>
 
 <div class="toolbar fri">
-  <button class="action primary" id="btnOpprettEnkel" disabled title="Kommer snart">+ Opprett enkel kalkyle</button>
+  <button class="action primary" id="btnOpprettEnkel">+ Opprett enkel kalkyle</button>
   <button class="action primary" id="btnOpprettKalkyle">+ Opprett utvidet kalkyle</button>
   <input type="search" id="searchInput" placeholder="Søk på kundenavn eller reisemål…">
 </div>
@@ -223,6 +223,7 @@
             <th>Kundepris</th>
             <th>Omsetning</th>
             <th>Fortjeneste</th>
+            <th>Type</th>
             <th>Sist endret</th>
             <th></th>
           </tr>
@@ -314,6 +315,7 @@ async function loadKalkyler(){
     const reisemaal = values.m1_navn || '';
     return {
       ...row,
+      enkel: !!(row.kalkyle_data && row.kalkyle_data.type === 'enkel'),
       reisemaal,
       reiseKolonne: fmtReiseKolonne(reisemaal, row.reise_start_dato, row.reise_slutt_dato),
       antall: counts.anslattVisning ?? null,
@@ -325,10 +327,15 @@ async function loadKalkyler(){
   return true;
 }
 
+// 2.1.2027: enkel kalkyle (kalkyle-enkel.html) og utvidet (kalkyle-editor.html).
+// Menypunktene Enkel og Utvidet viser bare den typen (?vis=enkel / ?vis=utvidet).
+const visType = new URLSearchParams(location.search).get('vis');
+function kalkyleSide(enkel, id){ return `${enkel ? 'kalkyle-enkel.html' : 'kalkyle-editor.html'}?kalkyle=${encodeURIComponent(id)}`; }
 function filteredListe(){
-  if(!searchQuery) return kalkylerListe;
+  const avType = kalkylerListe.filter(k=> visType === 'enkel' ? k.enkel : visType === 'utvidet' ? !k.enkel : true);
+  if(!searchQuery) return avType;
   const q = searchQuery.toLowerCase();
-  return kalkylerListe.filter(k=>
+  return avType.filter(k=>
     (k.navn||'').toLowerCase().includes(q) || (k.reisemaal||'').toLowerCase().includes(q));
 }
 
@@ -346,6 +353,7 @@ function renderList(){
       <td class="num-cell">${k.kundepris!=null ? kr(k.kundepris) : '–'}</td>
       <td class="num-cell">${k.totalOms!=null ? kr(k.totalOms) : '–'}</td>
       <td class="num-cell">${k.dbTotalt!=null ? kr(k.dbTotalt) : '–'}</td>
+      <td>${k.enkel ? 'Enkel' : 'Utvidet'}</td>
       <td>${escapeHtml(fmtSistEndret(k.sist_endret))}</td>
       <td class="row-actions">
         <button class="icon-btn" data-action="dupliser" data-id="${k.id}" title="Dupliser kalkyle">
@@ -358,7 +366,7 @@ function renderList(){
     `;
     tr.addEventListener('click', (e)=>{
       if(e.target.closest('button')) return;
-      window.location.href = `kalkyle-editor.html?kalkyle=${encodeURIComponent(k.id)}`;
+      window.location.href = kalkyleSide(k.enkel, k.id);
     });
     body.appendChild(tr);
   });
@@ -371,6 +379,16 @@ function renderList(){
   body.querySelectorAll('button[data-action="slett"]').forEach(btn=>{
     btn.addEventListener('click', (e)=>{ e.stopPropagation(); slettKalkyle(btn.dataset.id); });
   });
+}
+
+async function opprettEnkelKalkyle(){
+  const { data, error } = await window.sb.from('kalkyler').insert({
+    navn: 'Uten navn',
+    kalkyle_data: { type: 'enkel' },
+    opprettet_av: currentUserId,
+  }).select().single();
+  if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
+  window.location.href = kalkyleSide(true, data.id);
 }
 
 async function opprettNyKalkyle(){
@@ -406,7 +424,7 @@ async function dupliserKalkyle(id){
     opprettet_av: currentUserId,
   }).select().single();
   if(error){ alert('Kunne ikke duplisere: ' + error.message); return; }
-  window.location.href = `kalkyle-editor.html?kalkyle=${encodeURIComponent(data.id)}`;
+  window.location.href = kalkyleSide(kilde.enkel, data.id);
 }
 
 async function slettKalkyle(id){
@@ -419,6 +437,7 @@ async function slettKalkyle(id){
 }
 
 document.getElementById('btnOpprettKalkyle').addEventListener('click', opprettNyKalkyle);
+document.getElementById('btnOpprettEnkel').addEventListener('click', opprettEnkelKalkyle);
 document.getElementById('searchInput').addEventListener('input', (e)=>{ searchQuery = e.target.value; renderList(); });
 
 (async ()=>{

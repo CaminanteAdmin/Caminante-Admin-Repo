@@ -2529,6 +2529,8 @@ async function openKalkyleById(id){
   autosaveSuppressed = true;
   const { data, error } = await window.sb.from('kalkyler').select('*').eq('id', id).single();
   if(error){ setKalkyleStatus('Fant ikke kalkylen: ' + error.message); autosaveSuppressed = false; return; }
+  // 2.1.2027: en enkel kalkyle åpnes i den enkle kalkulatoren.
+  if(data.kalkyle_data && data.kalkyle_data.type === 'enkel'){ location.replace(`kalkyle-enkel.html?kalkyle=${encodeURIComponent(data.id)}`); return; }
   currentKalkyleId = data.id;
   currentKalkyleSistEndret = data.sist_endret;
   // v46: loadCalculatorData() kaller buildModule1(false), som bygger om

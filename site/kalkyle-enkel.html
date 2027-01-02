@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{adminNavn}} – Enkel kalkyle</title>
+<meta name="firma-side" content="blaa">
+<script src="shared/firma.js"></script>
+<script src="shared/firma-oppsett.js"></script>
+<!--
+  Enkel kalkyle (2.1.2027). Samme tabell som den utvidede (kalkyler), men
+  kalkyle_data.type = "enkel". Rådgiveren regner ut romprisen osv. selv og
+  fører kostnadene rett inn, per person eller totalt. counts.* lagres med de
+  samme navnene som i kalkyle-editor.html, så oversikten og «Oppdater fra
+  kalkyle» i gruppetilbudet leser begge typene likt.
+  Stilarket er kopiert fra kalkyle-editor.html, så de to ser like ut.
+-->
+<style>
+  :root{
+    /* --surface-1 og --page kommer fra shared/firma.js */
+    --ink:#0b0b0b;
+    --ink-2:#52514e;
+    --ink-muted:#898781;
+    --grid:var(--hairline, #e1e0d9);
+    --baseline:#c3c2b7;
+    --border:rgba(11,11,11,0.10);
+    /* --blue og --blue-dark kommer fra shared/firma.js */
+    --good:#0ca30c;
+    --critical:#d03b3b;
+    --warning:#fab219;
+    --aqua:#1baf7a;
+    /* Kakediagram (kun brukt der): ulike nyanser av blå, samme hue (212°),
+       rekkefølgen er valgt slik at naboer i sirkelen har mest mulig ulik lyshet. */
+    --cat-1:#0d2c4f;
+    --cat-2:#1e66b8;
+    --cat-3:#113a69;
+    --cat-4:#2275d3;
+    --cat-5:#154984;
+    --cat-6:#3584de;
+    --cat-7:#1a579e;
+    --cat-8:#5094e2;
+    --card-bg:#eaf2fb;
+    --card-border:#a9c9ec;
+    /* v29: rødt motstykke til --card-bg/--card-border, samme visuelle stil
+       (dus/lys pastell bakgrunn + tydelig, klar kantlinje), brukt på bokser
+       som viser en aktiv feil/mismatch (f.eks. "Estimert rommiks"). */
+    --card-bg-critical:#fbeaea;
+    --card-border-critical:#d03b3b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --surface-1:#1a1a19;
+      --page:#0d0d0d;
+      --ink:#ffffff;
+      --ink-2:#c3c2b7;
+      --ink-muted:#898781;
+      --grid:#2c2c2a;
+      --baseline:#383835;
+      --border:rgba(255,255,255,0.10);
+      --blue:#3987e5;
+      --blue-dark:#86b6ef;
+      --good:#0ca30c;
+      --critical:#e66767;
+      --warning:#fab219;
+      --aqua:#199e70;
+      /* Kakediagram (kun brukt der): ulike nyanser av blå, samme hue (212°) */
+      --cat-1:#1b66bb;
+      --cat-2:#8bb9ee;
+      --cat-3:#2079df;
+      --cat-4:#aaccf3;
+      --cat-5:#448fe4;
+      --cat-6:#c5dcf7;
+      --cat-7:#67a4e9;
+      --cat-8:#e0ecfb;
+      --card-bg:#16202c;
+      --card-border:#3d6094;
+      --card-bg-critical:#2c1616;
+      --card-border-critical:#e66767;
+    }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:var(--page);
+    color:var(--ink);
+    line-height:1.45;
+  }
+  header.app-header{
+    padding:12px 24px;
+    border-bottom:1px solid var(--border);
+    background:var(--surface-1);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  header.app-header h1{
+    font-size:19px;
+    margin:0;
+    font-weight:700;
+  }
+  main{
+    padding:4px 24px 48px;
+  }
+  .workspace{
+    display:grid;
+    grid-template-columns:minmax(340px,480px) 1fr;
+    gap:20px;
+    margin-top:16px;
+    align-items:start;
+  }
+  @media (max-width:900px){
+    .workspace{grid-template-columns:1fr;}
+  }
+  .dual-col{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+    margin-bottom:16px;
+  }
+  .dual-col > .card{margin-bottom:0;}
+  @media (max-width:700px){
+    .dual-col{grid-template-columns:1fr;}
+  }
+  .section-heading{
+    font-weight:700;
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--ink-muted);
+    margin:22px 0 8px;
+    padding-top:14px;
+    border-top:1px solid var(--grid);
+  }
+  .section-heading:first-child{border-top:none;padding-top:0;margin-top:0;}
+  /* 2.1.2027: hvite bokser på lyseblå bakgrunn, som resten av admin; feltene og
+     tallflisene er lyseblå inne i boksene. */
+  .card{
+    background:var(--surface-1);
+    border:1px solid #b9cdea;
+    border-radius:10px;
+    padding:16px 18px;
+    margin-bottom:16px;
+  }
+  .card-title{
+    font-weight:700;
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--ink-2);
+    margin:0 0 12px;
+    padding:0;
+  }
+  .field{
+    margin-bottom:10px;
+  }
+  .field label{
+    display:block;
+    font-size:13px;
+    color:var(--ink-2);
+    margin-bottom:3px;
+  }
+  .input-group{
+    display:flex;
+    gap:6px;
+  }
+  input[type=text],input[type=number],input[type=date],select{
+    width:100%;
+    padding:8px 10px;
+    border:1px solid #b9cdea;
+    border-radius:6px;
+    background:var(--page);
+    color:var(--ink);
+    font-size:14px;
+    font-family:inherit;
+  }
+  /* v46: "Antall dager" ser slik ut når feltet er låst fordi verdien er
+     beregnet automatisk fra reisedato - skal synes tydelig at feltet ikke er
+     ment å skrives i akkurat nå (se syncDagerFraDatoer()). */
+  input[type=number]:disabled{
+    background:var(--grid);
+    color:var(--ink-muted);
+    cursor:not-allowed;
+  }
+  .input-group select{
+    width:110px;
+    flex:0 0 auto;
+  }
+  .row2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .row3{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+  }
+  .row4{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr 1fr;
+    gap:8px;
+  }
+  @media (max-width:520px){
+    .row4{grid-template-columns:1fr 1fr;}
+  }
+  .hint{
+    font-size:12px;
+    color:var(--ink-muted);
+    margin-top:2px;
+  }
+  .checkbox-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+  }
+  .checkbox-row input{width:auto;}
+  .checkbox-row label{margin:0;font-size:14px;color:var(--ink);}
+  .hotel-block{
+    border-top:1px dashed var(--grid);
+    padding-top:12px;
+    margin-top:12px;
+  }
+  .hotel-block:first-of-type{border-top:none;margin-top:0;padding-top:0;}
+  input.hotel-name-input{
+    display:block;
+    width:auto;
+    max-width:100%;
+    margin:0 0 8px;
+    padding:2px 4px;
+    font-size:13px;
+    font-weight:700;
+    color:var(--ink-2);
+    background:transparent;
+    border:1px solid transparent;
+    border-radius:4px;
+  }
+  input.hotel-name-input:hover{border-color:var(--card-border);}
+  input.hotel-name-input:focus{
+    background:var(--surface-1);
+    border-color:var(--card-border);
+    outline:none;
+  }
+  .rate-card{
+    background:var(--page);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px;
+    margin-top:8px;
+  }
+  .rate-row{
+    display:grid;
+    grid-template-columns:1fr 90px 80px;
+    gap:6px;
+    align-items:center;
+    margin-bottom:6px;
+    font-size:13px;
+  }
+  .rate-row .rt-label{color:var(--ink-2);}
+  .list-row{
+    display:grid;
+    grid-template-columns:2fr 1fr 96px 30px;
+    gap:6px;
+    align-items:center;
+    margin-bottom:6px;
+  }
+  .list-row input,.list-row select{margin:0;}
+  button{
+    font-family:inherit;
+    cursor:pointer;
+  }
+  .btn{
+    border:1px solid var(--border);
+    background:var(--surface-1);
+    color:var(--ink);
+    padding:9px 16px;
+    border-radius:7px;
+    font-size:13px;
+    font-weight:600;
+  }
+  .btn.primary{
+    background:var(--blue);
+    border-color:var(--blue);
+    color:#fff;
+  }
+  .btn.ghost{
+    background:transparent;
+  }
+  .btn.small{
+    padding:5px 10px;
+    font-size:12px;
+    font-weight:500;
+  }
+  .remove-btn{
+    color:var(--critical);
+    border-color:var(--critical);
+    background:transparent;
+    padding:5px 8px;
+  }
+  .remove-btn:hover{background:rgba(208,59,59,0.08);}
+  .toolbar{
+    display:flex;
+    gap:8px;
+    justify-content:flex-end;
+    margin:16px 0 4px;
+  }
+  .warning-box{
+    background:rgba(250,178,25,0.14);
+    border:1px solid var(--warning);
+    color:var(--ink);
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:13px;
+    margin-bottom:12px;
+  }
+  .critical-box{
+    background:rgba(208,59,59,0.10);
+    border:1px solid var(--critical);
+    color:var(--ink);
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:13px;
+    margin-bottom:12px;
+  }
+  .stat-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .stat-tile{
+    background:var(--page);
+    border:1px solid #b9cdea;
+    border-radius:8px;
+    padding:12px 14px;
+  }
+  .stat-tile .label{
+    font-size:12px;
+    color:var(--ink-muted);
+    margin-bottom:4px;
+  }
+  .stat-tile .value{
+    font-size:22px;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+  }
+  .stat-tile.hero .value{font-size:28px;color:var(--blue);}
+  .stat-tile .sub{
+    font-size:12px;
+    color:var(--ink-2);
+    margin-top:2px;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    margin-top:8px;
+  }
+  th,td{
+    text-align:right;
+    padding:7px 8px;
+    border-bottom:1px solid var(--grid);
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  th:first-child,td:first-child{text-align:left;}
+  th{
+    color:var(--ink-muted);
+    font-weight:600;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.02em;
+  }
+  tr.base-row td{
+    background:rgba(42,120,214,0.08);
+    font-weight:700;
+  }
+  .chart-wrap{
+    margin-top:10px;
+  }
+  .chart-wrap svg{width:100%;height:auto;display:block;}
+  .legend-row{
+    display:flex;
+    gap:14px;
+    align-items:center;
+    font-size:12px;
+    color:var(--ink-2);
+    margin-top:6px;
+  }
+  .legend-swatch{
+    display:inline-block;
+    width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle;
+  }
+  .db-note{
+    font-size:12px;
+    color:var(--ink-2);
+    background:var(--page);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 10px;
+    margin-top:8px;
+  }
+  /* v18: kompakt høyde på alle bokser i resultatpanelet (høyresiden), slik at
+     mer info vises uten scrolling. Kun #m1_results - venstre inputpanel er
+     upåvirket. Bredden på boksene er uendret, kun vertikale mål er redusert. */
+  #m1_hoyre .card{
+    padding:12px 16px;
+    margin-bottom:12px;
+  }
+  #m1_hoyre .dual-col{margin-bottom:12px;}
+  #m1_hoyre .dual-col > .card{ height:100%; box-sizing:border-box; }
+  #m1_hoyre .dual-col .stat-row{ grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); }
+  #m1_onsket .card, #m1_beregnet .card{ margin-bottom:0; height:100%; box-sizing:border-box; }
+  #m1_hoyre .card-title{margin:0 0 8px;}
+  #m1_hoyre .stat-row{gap:8px;margin-bottom:2px;}
+  #m1_hoyre .stat-tile{padding:8px 12px;}
+  #m1_hoyre .stat-tile .value{font-size:19px;}
+  #m1_hoyre .stat-tile.hero .value{font-size:23px;}
+  #m1_hoyre .stat-tile .label{margin-bottom:2px;}
+  #m1_hoyre table{margin-top:4px;}
+  #m1_hoyre th,#m1_hoyre td{padding:5px 8px;}
+
+  /* ==========================================================
+     Lagt til for Caminante Admin: topbar-brukerområde, kalkyle-
+     verktøylinje (lagre/åpne/slett) og "Åpne kalkyle"-panelet.
+     Rører ikke noen av klassene/reglene over - kun nye, egne regler,
+     bygget med de samme CSS-variablene som resten av siden.
+     ========================================================== */
+  .topbar-user{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:13px;
+    color:var(--ink-2);
+  }
+  /* v46: droppet igjen (etter tilbakemelding) - hverken "vinkel"-formen eller
+     den sømløse overlapp-boksen fra v45 er lenger i bruk. Reiseinformasjon
+     er nå bare et helt vanlig .card i venstre kolonne. Knapperaden
+     ("Tilbake til oversikten" osv.) og lagringsstatusen ligger IKKE lenger i
+     noen boks - de står direkte på sidens bakgrunn, øverst i høyre kolonne,
+     over "Beregnet pris per deltaker"/"Kostnadsfordeling" (se #m1_results).
+     .workspace (se lenger opp) har fortsatt align-items:start, slik at hver
+     kolonne kun tar den høyden dens eget innhold trenger, og kortene under
+     en kort høyrekolonne-topp flyter rett opp under - denne effekten trengte
+     aldri selve "vinkel"-boksen, bare den kontinuerlige to-kolonners flyten. */
+  .kalkyle-actions .btn{ height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
+  .kalkyle-actions .btn:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
+  .kalkyle-actions{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .kalkyle-status{
+    font-size:12px;
+    color:var(--ink-muted);
+    margin-top:6px;
+  }
+  .ovl-open{ position:fixed; inset:0; background:rgba(11,11,11,0.30); display:none; z-index:30; }
+  .ovl-open.open{ display:block; }
+  .open-panel{
+    position:fixed;
+    top:0; right:0; bottom:0;
+    width:min(480px,100%);
+    background:var(--surface-1);
+    box-shadow:-8px 0 24px rgba(0,0,0,0.2);
+    transform:translateX(100%);
+    transition:transform .18s ease;
+    overflow-y:auto;
+    z-index:31;
+    padding:20px 22px 40px;
+  }
+  .open-panel.open{ transform:translateX(0); }
+  .open-panel .close-btn{
+    position:absolute; top:14px; right:16px;
+    border:none; background:none; font-size:20px; cursor:pointer; color:var(--ink-muted);
+  }
+  .open-panel h2{ font-size:16px; margin:0 0 14px; padding-right:30px; }
+  .kalkyle-item{
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 12px;
+    margin-bottom:8px;
+    cursor:pointer;
+  }
+  .kalkyle-item:hover{ background:var(--page); }
+  .kalkyle-item .k-navn{ font-weight:700; font-size:13px; }
+  .kalkyle-item .k-meta{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
+
+  /* ---------- Enkel kalkyle ---------- */
+  .kost-tabell{ width:100%; border-collapse:separate; border-spacing:0 6px; }
+  .kost-tabell th{ font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-muted); font-weight:650; padding:0 6px 2px; text-align:left; border:0; background:none; }
+  .kost-tabell td{ padding:0 3px; border:0; text-align:left; }
+  .kost-tabell td.num{ width:120px; }
+  .kost-tabell td.fjern{ width:28px; text-align:center; }
+  .kost-tabell input{ margin:0; text-align:right; }
+  .kost-tabell input.kost-navn{ text-align:left; }
+  .kost-tabell .kost-fast{ font-size:14px; padding-left:6px; color:var(--ink); }
+  .kost-tabell tr.sum td{ padding-top:6px; font-weight:700; font-size:14px; }
+  .kost-tabell tr.sum td.num{ text-align:right; padding-right:12px; }
+  .kost-tabell .fjern-btn{ border:0; background:none; color:var(--critical); cursor:pointer; font-size:14px; padding:2px 4px; }
+  #e_hoyre .card{ padding:12px 16px; margin-bottom:0; height:100%; box-sizing:border-box; }
+  #e_hoyre .dual-col{ margin-bottom:12px; }
+  #e_hoyre .card-title{ margin:0 0 8px; }
+  #e_hoyre .stat-row{ gap:8px; margin-bottom:2px; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); }
+  #e_hoyre .stat-tile{ padding:8px 12px; }
+  #e_hoyre .stat-tile .value{ font-size:19px; }
+  #e_hoyre .stat-tile.hero .value, #e_hoyre .stat-tile.hero input.tall-input{ font-size:23px; }
+  #e_hoyre input.tall-input{ font-weight:700; font-variant-numeric:tabular-nums; color:var(--blue); border:none !important; border-bottom:1px dashed var(--border) !important; background:transparent !important; padding:0 0 2px 0 !important; width:100%; outline:none; border-radius:0 !important; }
+</style>
+</head>
+<body>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="shared/supabase-client.js"></script>
+<script src="shared/auth.js"></script>
+<script src="shared/nav.js"></script>
+<script src="shared/standardtekster.js"></script>
+
+<main>
+  <div class="workspace">
+    <div class="col-left">
+      <div class="card">
+        <div class="card-title">Reiseinformasjon</div>
+        <div class="field">
+          <label for="meta_navn">Kundenavn</label>
+          <input type="text" id="meta_navn" placeholder="Kundenavn" autocomplete="off">
+          <div class="save-hint" id="forslagLink" style="margin-top:2px; font-size:10px;"></div>
+        </div>
+        <div class="field">
+          <label for="e_reisemaal">Reisemål</label>
+          <input type="text" id="e_reisemaal" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Reisedato / -periode</label>
+          <div class="input-group">
+            <input type="date" id="meta_start" title="Fra dato" style="width:150px;flex:none;">
+            <input type="date" id="meta_slutt" title="Til dato (valgfritt)" style="width:150px;flex:none;">
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="e_antall">Antall betalende deltakere</label>
+            <input type="number" id="e_antall" min="0" step="1" value="40">
+          </div>
+          <div class="field">
+            <label for="e_reiseledere">Antall reiseledere</label>
+            <input type="number" id="e_reiseledere" min="0" step="1" value="1">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Kostnader</div>
+        <table class="kost-tabell">
+          <thead><tr><th>Post</th><th>Per person</th><th>Totalt</th><th></th></tr></thead>
+          <tbody id="kostRader"></tbody>
+        </table>
+        <button type="button" class="btn small" id="btnNyRad" style="margin-top:6px;">+ Legg til linje</button>
+        <div class="hint" style="margin-top:8px;">Fyll inn per person eller totalt, så regnes det andre ut. Reiseledernes kostnader føres som én post, og fordeles på de betalende.</div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <div class="kalkyle-actions">
+        <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
+        <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} fra kalkyle</button>
+      </div>
+      <div class="kalkyle-status" id="kalkyleStatus" style="margin-bottom:12px;">Laster…</div>
+      <div id="e_hoyre">
+        <div class="dual-col">
+          <div class="card">
+            <div class="card-title">Fortjeneste per deltaker</div>
+            <div class="field" style="margin:0;">
+              <label for="e_onsket">Ønsket fortjeneste per betalende deltaker</label>
+              <input type="number" id="e_onsket" min="0" step="100" value="2000">
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Beregnet pris per deltaker</div>
+            <div class="stat-row"><div class="stat-tile hero"><div class="label">Pris per betalende</div><div class="value" id="r_beregnet">–</div></div></div>
+          </div>
+        </div>
+        <div class="dual-col">
+          <div class="card">
+            <div class="card-title">Fortjeneste</div>
+            <div class="stat-row">
+              <div class="stat-tile"><div class="label">Per person</div><div class="value" id="r_db_person">–</div></div>
+              <div class="stat-tile"><div class="label">Totalt</div><div class="value" id="r_db_totalt">–</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Kundepris per deltaker</div>
+            <div class="stat-row"><div class="stat-tile hero"><div class="label">Kundepris</div>
+              <input type="text" inputmode="decimal" id="e_kundepris" class="tall-input" autocomplete="off"></div></div>
+          </div>
+        </div>
+        <div class="dual-col">
+          <div class="card">
+            <div class="card-title">Omsetning</div>
+            <div class="stat-row">
+              <div class="stat-tile"><div class="label">Total omsetning</div><div class="value" id="r_oms">–</div></div>
+              <div class="stat-tile"><div class="label">Margin</div><div class="value" id="r_margin">–</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Enkeltromstillegg</div>
+            <div class="stat-row"><div class="stat-tile hero"><div class="label">Per person, hele oppholdet</div>
+              <input type="text" inputmode="decimal" id="e_enkeltrom" class="tall-input" placeholder="0" autocomplete="off"></div></div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <button class="btn ghost" id="btnNullstill">Nullstill denne kalkylen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const el = (id)=> document.getElementById(id);
+const nf = new Intl.NumberFormat('nb-NO', {maximumFractionDigits:0});
+function kr(v){ return (v===null || v===undefined || isNaN(v)) ? '–' : nf.format(Math.round(v)) + ' kr'; }
+function pct(v){ return (v===null || v===undefined || isNaN(v)) ? '–' : v.toFixed(1).replace('.',',') + ' %'; }
+function tall(v){ if(v===null || v===undefined) return null; const s = String(v).replace(/\s/g,'').replace(',','.'); if(s==='') return null; const n = parseFloat(s); return isNaN(n) ? null : n; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// Standardpostene (samme som Kostnadsdetaljer i den utvidede kalkylen).
+// En rad: { navn, verdi, enhet: 'pp' | 'tot', fast } - enheten er feltet
+// rådgiveren sist skrev i, så den verdien står fast når antallet endres.
+const STANDARD_POSTER = ['Fly', 'Overnatting', 'Transport og guide', 'Mat', 'Aktiviteter', 'Andre kostnader', 'Reiseledere'];
+function standardRader(){ return STANDARD_POSTER.map(navn=> ({ navn, verdi:null, enhet:'pp', fast:true })); }
+
+let rader = standardRader();
+let kundeprisManuell = null;   // null = følger beregnet pris
+let currentKalkyleId = null, currentKalkyleSistEndret = null, currentUserId = null, linkedForslagId = null;
+
+function antall(){ const n = tall(el('e_antall').value); return n && n > 0 ? n : 0; }
+function perPerson(r){ const n = antall(); if(r.verdi===null) return 0; return r.enhet==='pp' ? r.verdi : (n ? r.verdi/n : 0); }
+function totalt(r){ const n = antall(); if(r.verdi===null) return 0; return r.enhet==='tot' ? r.verdi : r.verdi*n; }
+
+function beregn(){
+  const n = antall();
+  const kostPP = rader.reduce((s,r)=> s + perPerson(r), 0);
+  const onsket = tall(el('e_onsket').value) || 0;
+  const beregnet = n ? kostPP + onsket : null;
+  const kundepris = kundeprisManuell!==null ? kundeprisManuell : (beregnet!==null ? Math.round(beregnet) : null);
+  const totalOms = (kundepris!==null && n) ? kundepris*n : null;
+  const dbPerson = (kundepris!==null && n) ? kundepris - kostPP : null;
+  const dbTotalt = dbPerson!==null ? dbPerson*n : null;
+  const margin = (dbPerson!==null && kundepris) ? dbPerson/kundepris*100 : null;
+  const enkeltrom = tall(el('e_enkeltrom').value);
+  return { n, kostPP, beregnet, kundepris, totalOms, dbPerson, dbTotalt, margin, enkeltrom };
+}
+
+function fmtFelt(v){ return v===null || v===undefined || isNaN(v) ? '' : String(Math.round(v)); }
+
+function tegnRader(){
+  const body = el('kostRader');
+  body.innerHTML = rader.map((r,i)=> `<tr data-i="${i}">
+      <td>${r.fast ? `<span class="kost-fast">${esc(r.navn)}</span>` : `<input type="text" class="kost-navn" value="${esc(r.navn)}" placeholder="Post">`}</td>
+      <td class="num"><input type="text" inputmode="decimal" class="kost-pp" placeholder="0"></td>
+      <td class="num"><input type="text" inputmode="decimal" class="kost-tot" placeholder="0"></td>
+      <td class="fjern">${r.fast ? '' : '<button type="button" class="fjern-btn" title="Fjern linjen">✕</button>'}</td>
+    </tr>`).join('') + `<tr class="sum"><td>Sum kostnader</td><td class="num" id="sumPP"></td><td class="num" id="sumTot"></td><td></td></tr>`;
+  body.querySelectorAll('tr[data-i]').forEach(tr=>{
+    const r = rader[+tr.dataset.i];
+    const navn = tr.querySelector('.kost-navn');
+    if(navn) navn.addEventListener('input', ()=>{ r.navn = navn.value; endret(); });
+    tr.querySelector('.kost-pp').addEventListener('input', (e)=>{ r.verdi = tall(e.target.value); r.enhet = 'pp'; oppdater(e.target); endret(); });
+    tr.querySelector('.kost-tot').addEventListener('input', (e)=>{ r.verdi = tall(e.target.value); r.enhet = 'tot'; oppdater(e.target); endret(); });
+    const fjern = tr.querySelector('.fjern-btn');
+    if(fjern) fjern.addEventListener('click', ()=>{ rader.splice(+tr.dataset.i, 1); tegnRader(); oppdater(); endret(); });
+  });
+  oppdater();
+}
+
+// Fyller de utregnede feltene og resultatene. Feltet man skriver i, røres ikke.
+function oppdater(aktivt){
+  el('kostRader').querySelectorAll('tr[data-i]').forEach(tr=>{
+    const r = rader[+tr.dataset.i];
+    const pp = tr.querySelector('.kost-pp'), tot = tr.querySelector('.kost-tot');
+    if(pp !== aktivt) pp.value = r.verdi===null ? '' : fmtFelt(perPerson(r));
+    if(tot !== aktivt) tot.value = r.verdi===null ? '' : fmtFelt(totalt(r));
+  });
+  const res = beregn();
+  el('sumPP').textContent = kr(res.kostPP);
+  el('sumTot').textContent = kr(res.kostPP * res.n);
+  el('r_beregnet').textContent = kr(res.beregnet);
+  el('r_db_person').textContent = kr(res.dbPerson);
+  el('r_db_totalt').textContent = kr(res.dbTotalt);
+  el('r_oms').textContent = kr(res.totalOms);
+  el('r_margin').textContent = pct(res.margin);
+  const kp = el('e_kundepris');
+  if(kp !== document.activeElement) kp.value = res.kundepris===null ? '' : String(res.kundepris);
+}
+
+/* ---------- Lagring ---------- */
+function serialiser(){
+  const res = beregn();
+  return {
+    type: 'enkel',
+    values: {
+      m1_navn: el('e_reisemaal').value.trim(),
+      antall: tall(el('e_antall').value),
+      reiseledere: tall(el('e_reiseledere').value),
+      onsket: tall(el('e_onsket').value),
+      enkeltrom: tall(el('e_enkeltrom').value),
+      rader: rader.map(r=> ({ navn:r.navn, verdi:r.verdi, enhet:r.enhet, fast:!!r.fast })),
+    },
+    // Samme navn som i kalkyle-editor.html (oversikten og gruppetilbudet leser dem).
+    counts: {
+      kundepris: kundeprisManuell,
+      kundeprisVisning: res.kundepris,
+      totalOmsVisning: res.totalOms,
+      dbTotaltVisning: res.dbTotalt,
+      anslattVisning: res.n || null,
+      enkeltTilleggPerPerson: res.enkeltrom,
+    },
+  };
+}
+function lesInn(d){
+  const v = (d && d.values) || {};
+  el('e_reisemaal').value = v.m1_navn || '';
+  if(v.antall!=null) el('e_antall').value = v.antall;
+  if(v.reiseledere!=null) el('e_reiseledere').value = v.reiseledere;
+  if(v.onsket!=null) el('e_onsket').value = v.onsket;
+  el('e_enkeltrom').value = v.enkeltrom!=null ? v.enkeltrom : '';
+  rader = Array.isArray(v.rader) && v.rader.length ? v.rader.map(r=> ({ navn:r.navn||'', verdi: r.verdi==null ? null : r.verdi, enhet: r.enhet==='tot' ? 'tot' : 'pp', fast: !!r.fast })) : standardRader();
+  kundeprisManuell = d && d.counts && d.counts.kundepris!=null ? d.counts.kundepris : null;
+}
+
+let lagreTimer = null, lagrer = false, lagreIgjen = false, lasterInn = true;
+function status(t){ el('kalkyleStatus').textContent = t; }
+function endret(){
+  if(lasterInn || !currentKalkyleId) return;
+  status('Ulagrede endringer …');
+  clearTimeout(lagreTimer);
+  lagreTimer = setTimeout(lagre, 1500);
+}
+async function lagre(){
+  if(lagrer){ lagreIgjen = true; return; }
+  lagrer = true; status('Lagrer …');
+  const navn = el('meta_navn').value.trim();
+  const { data, error } = await window.sb.from('kalkyler').update({
+    navn: navn || 'Uten navn',
+    reise_start_dato: el('meta_start').value || null,
+    reise_slutt_dato: el('meta_slutt').value || null,
+    kalkyle_data: serialiser(),
+  }).eq('id', currentKalkyleId).select('sist_endret').single();
+  lagrer = false;
+  if(error) status('Kunne ikke lagre: ' + error.message);
+  else { currentKalkyleSistEndret = data.sist_endret; status('Lagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'})); }
+  if(lagreIgjen){ lagreIgjen = false; lagre(); }
+}
+
+/* ---------- Gruppetilbud ---------- */
+async function visForslagLenke(){
+  const { data } = await window.sb.from('forslag').select('id,tittel').eq('kalkyle_id', currentKalkyleId).order('opprettet_dato', { ascending:false }).limit(1);
+  const f = data && data[0];
+  linkedForslagId = f ? f.id : null;
+  el('forslagLink').innerHTML = f ? `📄 <a href="forslag-editor.html?id=${encodeURIComponent(f.id)}">${esc(f.tittel || FIRMA.tekst.Tilbud)} →</a>` : '';
+  const btn = el('btnOpprettForslag');
+  btn.textContent = f ? `Gå til ${FIRMA.tekst.tilbud} →` : `Opprett ${FIRMA.tekst.tilbud} fra kalkyle`;
+}
+async function opprettForslag(){
+  if(linkedForslagId){ location.href = `forslag-editor.html?id=${encodeURIComponent(linkedForslagId)}`; return; }
+  clearTimeout(lagreTimer); await lagre();
+  const res = beregn();
+  const destinasjon = el('e_reisemaal').value.trim();
+  const kunde = el('meta_navn').value.trim();
+  const standard = await hentStandardtekster();
+  const { data, error } = await window.sb.from('forslag').insert({
+    ...standard,
+    tittel: destinasjon || kunde || `Nytt ${FIRMA.tekst.tilbud}`,
+    destinasjon,
+    kundetype: FIRMA.standardKundetype,
+    kunde_navn: kunde || null,
+    ansvarlig: currentUserId,
+    fra_dato: el('meta_start').value || null,
+    til_dato: el('meta_slutt').value || null,
+    antall_reisende: res.n || null,
+    kalkyle_id: currentKalkyleId,
+    kalkyle_sist_endret_ved_kobling: currentKalkyleSistEndret,
+    pris_per_person: res.kundepris,
+    pris_antall_personer: res.n || null,
+    enkeltromstillegg: res.enkeltrom,
+    valuta: 'NOK',
+    ikke_inkludert: standard.ikke_inkludert,
+    opprettet_av: currentUserId,
+  }).select().single();
+  if(error){ alert(`Kunne ikke opprette ${FIRMA.tekst.tilbud}: ` + error.message); return; }
+  location.href = `forslag-editor.html?id=${encodeURIComponent(data.id)}`;
+}
+
+/* ---------- Oppstart ---------- */
+(async function(){
+  const session = await requireLogin();
+  if(!session) return;
+  currentUserId = session.user.id;
+  const id = new URLSearchParams(location.search).get('kalkyle');
+  if(!id){ location.replace('priskalkulator.html'); return; }
+  const { data, error } = await window.sb.from('kalkyler').select('*').eq('id', id).single();
+  if(error || !data){ status('Fant ikke kalkylen.'); return; }
+  // En utvidet kalkyle åpnes i den utvidede kalkulatoren.
+  if(!data.kalkyle_data || data.kalkyle_data.type !== 'enkel'){ location.replace(`kalkyle-editor.html?kalkyle=${encodeURIComponent(id)}`); return; }
+  currentKalkyleId = data.id; currentKalkyleSistEndret = data.sist_endret;
+  el('meta_navn').value = data.navn && data.navn !== 'Uten navn' ? data.navn : '';
+  el('meta_start').value = data.reise_start_dato || '';
+  el('meta_slutt').value = data.reise_slutt_dato || '';
+  lesInn(data.kalkyle_data);
+  tegnRader();
+  ['meta_navn','e_reisemaal','meta_start','meta_slutt','e_reiseledere','e_enkeltrom'].forEach(i=> el(i).addEventListener('input', ()=>{ oppdater(); endret(); }));
+  ['e_antall','e_onsket'].forEach(i=> el(i).addEventListener('input', ()=>{ oppdater(); endret(); }));
+  el('e_kundepris').addEventListener('input', (e)=>{ kundeprisManuell = tall(e.target.value); oppdater(); endret(); });
+  el('e_kundepris').addEventListener('blur', ()=> oppdater());
+  el('btnNyRad').addEventListener('click', ()=>{ rader.splice(rader.length, 0, { navn:'', verdi:null, enhet:'pp', fast:false }); tegnRader(); const inp = el('kostRader').querySelectorAll('.kost-navn'); if(inp.length) inp[inp.length-1].focus(); });
+  el('btnNullstill').addEventListener('click', ()=>{
+    if(!confirm('Nullstille alle tallene i denne kalkylen?')) return;
+    rader = standardRader(); kundeprisManuell = null;
+    el('e_antall').value = 40; el('e_reiseledere').value = 1; el('e_onsket').value = 2000; el('e_enkeltrom').value = '';
+    tegnRader(); endret();
+  });
+  el('btnOpprettForslag').addEventListener('click', opprettForslag);
+  status('Sist lagret ' + new Date(data.sist_endret).toLocaleString('nb-NO'));
+  lasterInn = false;
+  visForslagLenke();
+})();
+</script>
+</body>
+</html>
