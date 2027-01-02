@@ -35,12 +35,17 @@
     background:var(--page); border:1px solid #b9cdea; border-radius:9px;
     padding:12px 14px; display:flex; flex-direction:column;
   }
-  .kort .bunn{ margin-top:auto !important; padding-top:8px; }
+  /* 3.1.2027: overskriften og «Lagre» rett over tekstfeltet, knappen høyrestilt litt inn fra hjørnet;
+     tegn og «Endret» rett under feltet til venstre. Ingen hjelpetekster (forklaring brukes ikke). */
+  .kort .topp{ display:flex; align-items:flex-end; gap:10px; margin:0 8px 5px 0; }
+  .kort .topp h2{ flex:1 1 auto; margin:0 0 2px; }
+  .kort .topp .status{ font-size:12px; color:var(--ink-muted); }
+  .kort .topp button{ padding:4px 12px; font-size:12.5px; }
+  .kort textarea{ flex:none; }
   .kort h2{
     font-size:13px; font-weight:650; margin:0 0 2px; color:var(--ink-secondary);
     text-transform:uppercase; letter-spacing:0.03em;
   }
-  .kort .forklaring{ font-size:12px; color:var(--ink-muted); margin:0 0 8px; }
   /* Feltet vokser med teksten (se tilpassHoyde), så man slipper å rulle i boksen. */
   .kort textarea{
     display:block; width:100%; min-height:70px; padding:10px 12px; font:inherit; font-size:14px; line-height:1.5;
@@ -49,9 +54,8 @@
   }
   .kort textarea:focus{ outline:none; border-color:var(--blue); box-shadow:0 0 0 3px var(--card-bg); }
   .kort textarea.for-lang{ border-color:#c0392b; }
-  .kort .bunn{ display:flex; align-items:center; gap:12px; margin-top:8px; font-size:12px; color:var(--ink-muted); flex-wrap:wrap; }
+  .kort .bunn{ display:flex; align-items:center; gap:12px; margin-top:5px; font-size:12px; color:var(--ink-muted); flex-wrap:wrap; }
   .kort .teller.for-lang{ color:#c0392b; font-weight:600; }
-  .kort .status{ margin-left:auto; }
   .kort .status.lagret{ color:var(--good); }
   .kort .status.feil{ color:#c0392b; }
   .kort button{
@@ -126,14 +130,11 @@ function tegnKort(r, navn){
   const kort = document.createElement("div");
   kort.className = "kort";
   kort.innerHTML = `
-    <h2>${escapeHtml(r.tittel)}</h2>
-    ${r.forklaring ? `<p class="forklaring">${escapeHtml(r.forklaring)}</p>` : ""}
+    <div class="topp"><h2>${escapeHtml(r.tittel)}</h2><span class="status"></span><button type="button" disabled>Lagre</button></div>
     <textarea>${escapeHtml(r.tekst)}</textarea>
     <div class="bunn">
       <span class="teller"></span>
       <span class="sist"></span>
-      <span class="status"></span>
-      <button type="button" disabled>Lagre</button>
     </div>`;
   const ta = kort.querySelector("textarea");
   const teller = kort.querySelector(".teller");
