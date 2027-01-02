@@ -680,7 +680,7 @@ function fmtFelt(v){ return v===null || v===undefined || isNaN(v) ? '' : String(
 function tegnRader(){
   const body = el('kostRader');
   body.innerHTML = rader.map((r,i)=> `<tr data-i="${i}">
-      <td>${r.fast ? `<span class="kost-fast">${esc(r.navn)}</span>` : `<input type="text" class="kost-navn" value="${esc(r.navn)}" placeholder="Post">`}</td>
+      <td><input type="text" class="kost-navn" value="${esc(r.navn)}" placeholder="Post"></td>
       <td class="num"><input type="text" inputmode="decimal" class="kost-pp" placeholder="0"></td>
       <td class="num"><input type="text" inputmode="decimal" class="kost-tot" placeholder="0"></td>
       <td class="fjern"><button type="button" class="fjern-btn" title="Fjern linjen">✕</button></td>
