@@ -287,8 +287,10 @@
     color:#fff;
   }
   .btn.ghost{
-    background:transparent;
+    background:var(--surface-1);   /* 2.1.2027: hvit, som de andre knappene */
+    border-color:#b9cdea;
   }
+  .btn.ghost:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
   .btn.small{
     padding:5px 10px;
     font-size:12px;
@@ -546,7 +548,7 @@
         <div class="card-title">Reiseinformasjon</div>
         <div class="field">
           <label for="meta_navn">Kundenavn</label>
-          <input type="text" id="meta_navn" placeholder="Kundenavn" autocomplete="off">
+          <input type="text" id="meta_navn" autocomplete="off">
           <div class="save-hint" id="forslagLink" style="margin-top:2px; font-size:10px;"></div>
         </div>
         <div class="row2">
@@ -574,7 +576,7 @@
           <thead><tr><th>Post</th><th>Per person</th><th>Totalt</th><th></th></tr></thead>
           <tbody id="kostRader"></tbody>
         </table>
-        <button type="button" class="btn small" id="btnNyRad" style="margin-top:6px;">+ Legg til linje</button>
+        <button type="button" class="btn small primary" id="btnNyRad" style="margin-top:6px;">+ Legg til linje</button>
       </div>
     </div>
 

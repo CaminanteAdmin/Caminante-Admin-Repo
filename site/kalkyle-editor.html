@@ -279,8 +279,10 @@
     color:#fff;
   }
   .btn.ghost{
-    background:transparent;
+    background:var(--surface-1);   /* 2.1.2027: hvit, som de andre knappene */
+    border-color:#b9cdea;
   }
+  .btn.ghost:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
   .btn.small{
     padding:5px 10px;
     font-size:12px;
@@ -525,7 +527,7 @@
           <div class="field">
             <label for="meta_navn">Kundenavn</label>
             <div style="position:relative;">
-              <input type="text" id="meta_navn" placeholder="Kundenavn" autocomplete="off" style="width:100%; box-sizing:border-box; padding-right:24px;">
+              <input type="text" id="meta_navn" autocomplete="off" style="width:100%; box-sizing:border-box; padding-right:24px;">
               <button type="button" id="metaSkoleClear" title="Fjern kobling til skole" style="display:none; position:absolute; right:4px; top:50%; transform:translateY(-50%); border:none; background:none; cursor:pointer; font-size:13px; color:var(--ink-muted); line-height:1; padding:3px 5px;">✕</button>
               <div id="skoleDropdown" style="display:none; position:absolute; z-index:20; top:100%; left:0; right:0; margin-top:2px; background:var(--surface-1); border:1px solid var(--border); border-radius:6px; max-height:220px; overflow-y:auto; box-shadow:0 4px 14px rgba(0,0,0,0.12);"></div>
             </div>
@@ -2480,7 +2482,7 @@ function collectMeta(){
   };
 }
 function fillMeta(row){
-  // 2.1.2027: «Uten navn» (lagret når feltet er tomt) vises som tomt felt med plassholderen «Kundenavn».
+  // 2.1.2027: «Uten navn» (lagret når feltet er tomt) vises som tomt felt.
   el('meta_navn').value = row.navn && row.navn !== 'Uten navn' ? row.navn : '';
   el('meta_start').value = row.reise_start_dato || '';
   el('meta_slutt').value = row.reise_slutt_dato || '';
