@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<!-- Fane-ikon for Caminante Admin: solen fra Caminante-logoen (i Caminantes sandfarger: lys sand #eadcc1 på brun #8a6d3b). -->
-<rect width="64" height="64" rx="14" fill="#8a6d3b"/>
-<g fill="#eadcc1">
+<!-- Fane-ikon for Caminante Admin: solen fra Caminante-logoen (i Caminantes sandfarger: brun #8a6d3b på sand #eadcc1). -->
+<rect width="64" height="64" rx="14" fill="#eadcc1"/>
+<g fill="#8a6d3b">
 <circle cx="32" cy="32" r="12.5"/>
 <ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(0 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(45 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(90 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(135 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(180 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(225 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(270 32 32)"/><ellipse cx="32" cy="9.5" rx="2.6" ry="5.6" transform="rotate(315 32 32)"/>
 </g>
