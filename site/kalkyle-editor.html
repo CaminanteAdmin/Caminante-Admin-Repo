@@ -94,9 +94,7 @@
     font-weight:700;
   }
   main{
-    padding:0 24px 48px;
-    max-width:1320px;
-    margin:0 auto;
+    padding:4px 24px 48px;
   }
   .workspace{
     display:grid;
@@ -129,9 +127,11 @@
     border-top:1px solid var(--grid);
   }
   .section-heading:first-child{border-top:none;padding-top:0;margin-top:0;}
+  /* 2.1.2027: hvite bokser på lyseblå bakgrunn, som resten av admin; feltene og
+     tallflisene er lyseblå inne i boksene. */
   .card{
-    background:var(--card-bg);
-    border:1px solid var(--card-border);
+    background:var(--surface-1);
+    border:1px solid #b9cdea;
     border-radius:10px;
     padding:16px 18px;
     margin-bottom:16px;
@@ -161,7 +161,7 @@
   input[type=text],input[type=number],input[type=date],select{
     width:100%;
     padding:8px 10px;
-    border:1px solid var(--border);
+    border:1px solid #b9cdea;
     border-radius:6px;
     background:var(--page);
     color:var(--ink);
@@ -325,7 +325,7 @@
   }
   .stat-tile{
     background:var(--page);
-    border:1px solid var(--border);
+    border:1px solid #b9cdea;
     border-radius:8px;
     padding:12px 14px;
   }
@@ -398,19 +398,22 @@
   /* v18: kompakt høyde på alle bokser i resultatpanelet (høyresiden), slik at
      mer info vises uten scrolling. Kun #m1_results - venstre inputpanel er
      upåvirket. Bredden på boksene er uendret, kun vertikale mål er redusert. */
-  #m1_results .card{
+  #m1_hoyre .card{
     padding:12px 16px;
     margin-bottom:12px;
   }
-  #m1_results .dual-col{margin-bottom:12px;}
-  #m1_results .card-title{margin:0 0 8px;}
-  #m1_results .stat-row{gap:8px;margin-bottom:2px;}
-  #m1_results .stat-tile{padding:8px 12px;}
-  #m1_results .stat-tile .value{font-size:19px;}
-  #m1_results .stat-tile.hero .value{font-size:23px;}
-  #m1_results .stat-tile .label{margin-bottom:2px;}
-  #m1_results table{margin-top:4px;}
-  #m1_results th,#m1_results td{padding:5px 8px;}
+  #m1_hoyre .dual-col{margin-bottom:12px;}
+  #m1_hoyre .dual-col > .card{ height:100%; box-sizing:border-box; }
+  #m1_hoyre .dual-col .stat-row{ grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); }
+  #m1_onsket .card, #m1_beregnet .card{ margin-bottom:0; height:100%; box-sizing:border-box; }
+  #m1_hoyre .card-title{margin:0 0 8px;}
+  #m1_hoyre .stat-row{gap:8px;margin-bottom:2px;}
+  #m1_hoyre .stat-tile{padding:8px 12px;}
+  #m1_hoyre .stat-tile .value{font-size:19px;}
+  #m1_hoyre .stat-tile.hero .value{font-size:23px;}
+  #m1_hoyre .stat-tile .label{margin-bottom:2px;}
+  #m1_hoyre table{margin-top:4px;}
+  #m1_hoyre th,#m1_hoyre td{padding:5px 8px;}
 
   /* ==========================================================
      Lagt til for Caminante Admin: topbar-brukerområde, kalkyle-
@@ -435,6 +438,8 @@
      kolonne kun tar den høyden dens eget innhold trenger, og kortene under
      en kort høyrekolonne-topp flyter rett opp under - denne effekten trengte
      aldri selve "vinkel"-boksen, bare den kontinuerlige to-kolonners flyten. */
+  .kalkyle-actions .btn{ height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
+  .kalkyle-actions .btn:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
   .kalkyle-actions{
     display:flex;
     gap:8px;
@@ -486,11 +491,6 @@
 <script src="shared/nav.js"></script>
 <script src="shared/standardtekster.js"></script>
 
-<header class="app-header">
-  <div>
-    <h1><a href="priskalkulator.html" style="color:inherit;text-decoration:none;">Priskalkulator</a></h1>
-  </div>
-</header>
 
 <main>
 
@@ -535,7 +535,11 @@
           <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} fra kalkyle</button>
         </div>
         <div class="kalkyle-status" id="kalkyleStatus" style="margin-bottom:12px;">Laster…</div>
-        <div class="results" id="m1_results"></div>
+        <div id="m1_hoyre">
+          <!-- 2.1.2027: Ønsket fortjeneste (feltet) og Beregnet pris øverst, side om side. -->
+          <div class="dual-col"><div id="m1_onsket"></div><div id="m1_beregnet"></div></div>
+          <div class="results" id="m1_results"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -658,11 +662,12 @@ function restoreValues(rootId, vals){
    snapshotter/gjenoppretter "hele modulen" (f.eks. ved fjerning av en
    hotell-/listelinje) ikke mister disse feltverdiene. */
 function snapshotModuleAll(moduleKey){
-  return { ...snapshotValues(moduleKey+'_inputs'), ...snapshotValues(moduleKey+'_turdetaljer') };
+  return { ...snapshotValues(moduleKey+'_inputs'), ...snapshotValues(moduleKey+'_turdetaljer'), ...snapshotValues(moduleKey+'_onsket') };
 }
 function restoreModuleAll(moduleKey, vals){
   restoreValues(moduleKey+'_inputs', vals);
   restoreValues(moduleKey+'_turdetaljer', vals);
+  restoreValues(moduleKey+'_onsket', vals);
 }
 
 /* ---------- Fjerne linjer: reindekser snapshot-verdier når en linje midt i en liste fjernes ---------- */
@@ -1398,8 +1403,11 @@ function buildModule1(preserve){
     syncDagerFraDatoer();
   }
   const saved = (preserve && el('m1_inputs')) ? snapshotValues('m1_inputs') : {};
+  // 2.1.2027: «Fortjeneste per deltaker» (ønsket fortjeneste) står øverst i høyrekolonnen.
+  const savedOnsket = (preserve && el('m1_onsket')) ? snapshotValues('m1_onsket') : {};
+  el('m1_onsket').innerHTML = priceCardM1(p);
+  if(preserve) restoreValues('m1_onsket', savedOnsket);
   el('m1_inputs').innerHTML = `
-    ${priceCardM1(p)}
     ${flyCard(p,'m1')}
     ${hotelCard(p, true, 'm1')}
     ${listCard(p,'transport','Transport og guide','','transportCount','m1',['Buss','Lokale guider'])}
@@ -2137,8 +2145,11 @@ function renderModule1(res, raw){
   // v45: "Beregnet pris per deltaker" er tilbake sammen med "Kostnadsfordeling"
   // som et .dual-col-par, akkurat som før v44 - Vidar ønsket den rett under
   // Reiseinformasjon-/Reisedato-boksen, ikke inne i selve knappe-boksen.
-  html += `<div class="dual-col">
-    <div class="card">
+  // 2.1.2027 (etter ønske fra Vidar): øverst Ønsket fortjeneste | Beregnet pris
+  // (egne plasser over resultatene), så Fortjeneste | Enkeltromstillegg,
+  // Kundepris, Kostnadsdetaljer, Kostnadsfordeling (hele bredden),
+  // Sensitivitet og til slutt Estimert rommiks (hele bredden).
+  el('m1_beregnet').innerHTML = `<div class="card">
       <div class="card-title">Beregnet pris per deltaker</div>
       <div class="stat-row">
         <div class="stat-tile hero">
@@ -2146,63 +2157,58 @@ function renderModule1(res, raw){
           <div class="value">${kr(res.prisOpprinnelig)}</div>
         </div>
       </div>
-    </div>
-    <div class="card">
+    </div>`;
+  // Kostnadsfordeling over hele bredden, rett over sensitiviteten.
+  const kostnadsfordeling = `<div class="card">
       <div class="card-title">Kostnadsfordeling</div>
       ${res.perPerson ? costPieChart(pieCategoriesM1(res.perPerson)) : '<div class="hint">Ingen kostnader å vise ennå.</div>'}
-    </div>
-  </div>`;
+    </div>`;
 
   window._lastRes = window._lastRes || {};
   window._lastRes.m1 = res;
 
-  html += `<div class="card">
-    <div class="card-title">Kundepris per deltaker</div>
-    <div class="stat-row">
-      <div class="stat-tile hero">
-        <div class="label">Kundepris</div>
-        <input type="text" inputmode="decimal" id="m1_kundepris" value="${res.kundepris!==null?res.kundepris:''}"
-          style="font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue);border:none;border-bottom:1px dashed var(--border);background:transparent;padding:0 0 2px 0;width:100%;outline:none;"
-          oninput="updateKundepris('m1', this.value)">
-      </div>
-      <div class="stat-tile">
-        <div class="label">Total omsetning</div>
-        <div class="value" id="m1_kundepris_omsetning">${res.totalOms!==null ? kr(res.totalOms) : '–'}</div>
-      </div>
-    </div>
-  </div>`;
-
-  html += `<div class="card">
-    <div class="card-title">Fortjeneste</div>
-    <div class="stat-row">
-      <div class="stat-tile">
-        <div class="label">Fortjeneste per person</div>
-        <div class="value" id="m1_db_person">${res.dbPerson!==null ? kr(res.dbPerson) : '–'}</div>
-      </div>
-      <div class="stat-tile">
-        <div class="label">Fortjeneste totalt</div>
-        <div class="value" id="m1_db_totalt">${res.dbTotalt!==null ? kr(res.dbTotalt) : '–'}</div>
-      </div>
-      <div class="stat-tile">
-        <div class="label">Fortjeneste i %</div>
-        <div class="value" id="m1_db_pct">${res.dbPct!==null ? pct(res.dbPct) : '–'}</div>
-      </div>
-    </div>
-  </div>`;
-
-  // v17: rommiks-estimat og enkeltromstillegg side om side, over sensitiviteten.
-  // v24: rommiks-boksen vises rød (border/bakgrunn) med varselet inni boksen
-  // dersom sengeplasser ikke stemmer med antall deltakere + reiseledere,
-  // i stedet for en generell advarsel øverst på siden.
-  // v29: rødfargen bruker nå --card-bg-critical/--card-border-critical, som er
-  // bygget med samme visuelle stil (dus pastell bakgrunn + klar, tynn kantlinje)
-  // som de vanlige blå boksene (--card-bg/--card-border), i stedet for en
-  // ad-hoc rgba-overlegg.
+  // 2.1.2027: Fortjeneste (per person, totalt) | Kundepris, så
+  // Omsetning (total omsetning, margin) | Enkeltromstillegg.
   html += `<div class="dual-col">
-    <div class="card" style="${res.bedsMismatch ? 'border-color:var(--card-border-critical);background:var(--card-bg-critical);' : ''}">
-      <div class="card-title">Estimert rommiks</div>
-      ${roomMiksBoxHtml(res.romMiksHotels)}
-      ${res.bedsMismatch ? `<div class="hint" style="color:var(--card-border-critical);font-weight:600;margin-top:8px;">${res.bedsMismatchText}</div>` : ''}
+    <div class="card">
+      <div class="card-title">Fortjeneste</div>
+      <div class="stat-row">
+        <div class="stat-tile">
+          <div class="label">Per person</div>
+          <div class="value" id="m1_db_person">${res.dbPerson!==null ? kr(res.dbPerson) : '–'}</div>
+        </div>
+        <div class="stat-tile">
+          <div class="label">Totalt</div>
+          <div class="value" id="m1_db_totalt">${res.dbTotalt!==null ? kr(res.dbTotalt) : '–'}</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Kundepris per deltaker</div>
+      <div class="stat-row">
+        <div class="stat-tile hero">
+          <div class="label">Kundepris</div>
+          <input type="text" inputmode="decimal" id="m1_kundepris" value="${res.kundepris!==null?res.kundepris:''}"
+            style="font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue);border:none;border-bottom:1px dashed var(--border);background:transparent;padding:0 0 2px 0;width:100%;outline:none;"
+            oninput="updateKundepris('m1', this.value)">
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  html += `<div class="dual-col">
+    <div class="card">
+      <div class="card-title">Omsetning</div>
+      <div class="stat-row">
+        <div class="stat-tile">
+          <div class="label">Total omsetning</div>
+          <div class="value" id="m1_kundepris_omsetning">${res.totalOms!==null ? kr(res.totalOms) : '–'}</div>
+        </div>
+        <div class="stat-tile">
+          <div class="label">Margin</div>
+          <div class="value" id="m1_db_pct">${res.dbPct!==null ? pct(res.dbPct) : '–'}</div>
+        </div>
+      </div>
     </div>
     <div class="card">
       <div class="card-title">Enkeltromstillegg</div>
@@ -2214,25 +2220,6 @@ function renderModule1(res, raw){
       </div>
     </div>
   </div>`;
-
-  // v19/v21: sensitivitet skal stå over kostnadsdetaljer.
-  if(res.sensRows.length){
-    window._sensRows.m1 = res.sensRows;
-    let baseIdx = res.sensRows.findIndex(r=>r.isBase);
-    if(baseIdx<0) baseIdx = Math.floor(res.sensRows.length/2);
-    let selIdx = state.m1.sensIndex;
-    if(selIdx===null || selIdx===undefined || selIdx<0 || selIdx>=res.sensRows.length) selIdx = baseIdx;
-    const selRow = res.sensRows[selIdx] || res.sensRows[baseIdx];
-    html += `<div class="card">
-      <div class="card-title">Sensitivitet ved deltakerantall</div>
-      <input type="range" id="${p}sens_slider" min="0" max="${res.sensRows.length-1}" step="1" value="${selIdx}" oninput="updateSensDisplay('m1')" style="width:100%;">
-      <div class="hint" style="display:flex;justify-content:space-between;margin-top:2px;">
-        <span>${res.sensRows[0].N} betalende</span>
-        <span>${res.sensRows[res.sensRows.length-1].N} betalende</span>
-      </div>
-      <div id="${p}sens_readout">${sensReadoutHtml(selRow, res.breakEven)}</div>
-    </div>`;
-  }
 
   // v18: "Kostnadsdetaljer per person" og "Kostnadsdetaljer totalt" slått sammen
   // til én tabell med to verdikolonner (per person, så totalt).
@@ -2256,6 +2243,35 @@ function renderModule1(res, raw){
       </table>
     </div>`;
   }
+
+  html += kostnadsfordeling;
+
+  // 2.1.2027: kostnadsdetaljene står over sensitiviteten (etter ønske fra Vidar).
+  if(res.sensRows.length){
+    window._sensRows.m1 = res.sensRows;
+    let baseIdx = res.sensRows.findIndex(r=>r.isBase);
+    if(baseIdx<0) baseIdx = Math.floor(res.sensRows.length/2);
+    let selIdx = state.m1.sensIndex;
+    if(selIdx===null || selIdx===undefined || selIdx<0 || selIdx>=res.sensRows.length) selIdx = baseIdx;
+    const selRow = res.sensRows[selIdx] || res.sensRows[baseIdx];
+    html += `<div class="card">
+      <div class="card-title">Sensitivitet ved deltakerantall</div>
+      <input type="range" id="${p}sens_slider" min="0" max="${res.sensRows.length-1}" step="1" value="${selIdx}" oninput="updateSensDisplay('m1')" style="width:100%;">
+      <div class="hint" style="display:flex;justify-content:space-between;margin-top:2px;">
+        <span>${res.sensRows[0].N} betalende</span>
+        <span>${res.sensRows[res.sensRows.length-1].N} betalende</span>
+      </div>
+      <div id="${p}sens_readout">${sensReadoutHtml(selRow, res.breakEven)}</div>
+    </div>`;
+  }
+
+  // Estimert rommiks over hele bredden. Rød (border/bakgrunn) med varselet inni
+  // boksen dersom sengeplasser ikke stemmer med antall deltakere + reiseledere.
+  html += `<div class="card" style="${res.bedsMismatch ? 'border-color:var(--card-border-critical);background:var(--card-bg-critical);' : ''}">
+      <div class="card-title">Estimert rommiks</div>
+      ${roomMiksBoxHtml(res.romMiksHotels)}
+      ${res.bedsMismatch ? `<div class="hint" style="color:var(--card-border-critical);font-weight:600;margin-top:8px;">${res.bedsMismatchText}</div>` : ''}
+    </div>`;
 
   html += `<div class="toolbar">
     <button class="btn ghost" onclick="resetModule()">Nullstill denne kalkylen</button>
