@@ -11,6 +11,7 @@ window.FIRMA = {
   "kode": "caminante",
   "filprefiks": "caminante",
   "startside": "forslag.html",
+  "favikon": { "svg": "logo/favicon.svg", "png": "logo/favicon-32.png", "apple": "logo/apple-touch-icon.png" },   // ikonet i nettleserfanen: solen fra Caminante-logoen (3.1.2027)
   "tekst": {
     "adminNavn": "Caminante Admin",
     "merke": "Caminante",

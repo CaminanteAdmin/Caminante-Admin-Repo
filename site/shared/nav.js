@@ -175,9 +175,11 @@
     const brand = document.createElement("div");
     brand.className = "cam-sidebar-brand";
     // 31.12.2026: FIRMA.navLogo (bildefil i site/) vises i stedet for firmanavnet.
+    // 3.1.2027: logoen/firmanavnet går til startsiden (OK: Dashboard, Caminante: Gruppetilbud).
+    const hjem = FIRMA.startside || "index.html";
     brand.innerHTML = FIRMA.navLogo
-      ? `<a href="index.html"><img class="cam-logo" src="${FIRMA.navLogo}" alt="${FIRMA.tekst.merke}"></a><span class="cam-tagline">Admin</span>`
-      : `<span class="cam-company">${FIRMA.tekst.merke}</span><span class="cam-tagline">Admin</span>`;
+      ? `<a href="${hjem}"><img class="cam-logo" src="${FIRMA.navLogo}" alt="${FIRMA.tekst.merke}"></a><span class="cam-tagline">Admin</span>`
+      : `<a class="cam-company" href="${hjem}">${FIRMA.tekst.merke}</a><span class="cam-tagline">Admin</span>`;
     aside.appendChild(brand);
 
     const nav = document.createElement("nav");
