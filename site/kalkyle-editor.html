@@ -493,6 +493,9 @@
   .lagre-feil{ align-self:center; font-size:12.5px; color:var(--critical); }
   .pakrevd{ color:var(--critical); margin-left:2px; }
   input.mangler, input.mangler:focus{ border-color:var(--critical) !important; outline:2px solid var(--critical); outline-offset:0; box-shadow:none; }
+  /* 3.1.2027: lagringsstatusen står der «Lagre kalkyle» stod, som en knappelik
+     merkelapp (ikke klikkbar), så knapperaden beholder samme plassering. */
+  .kalkyle-actions .status-pill{ height:38px; box-sizing:border-box; display:inline-flex; align-items:center; padding:0 14px; border:1px solid #b9cdea; border-radius:9px; background:var(--page); color:var(--ink-muted); font-size:13px; font-weight:600; white-space:nowrap; margin:0; }
 </style>
 </head>
 <body>
@@ -521,14 +524,15 @@
     <div class="kalkyle-topp"><div class="kalkyle-actions">
           <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
           <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre kalkyle</button>
+        <span class="kalkyle-status status-pill" id="kalkyleStatus">Laster…</span>
           <!-- v10: "Opprett tilbud fra kalkyle"-placeholderen er fjernet -
                Tilbud-flyten går nå via Forslag (se "Gå til forslag"/"Opprett
                forslag fra kalkyle" over) i stedet for en egen snarvei her. -->
-          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} fra kalkyle</button>
+          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} →</button>
           <button class="btn small ghost" onclick="resetModule()">Nullstill</button>
         </div>
         <div class="lagre-feil" id="lagreFeil"></div>
-        <div class="kalkyle-status" id="kalkyleStatus">Laster…</div></div>
+</div>
     <div class="workspace">
       <div class="col-left">
         <div class="card">
@@ -2550,8 +2554,9 @@ async function lagreNyKalkyle(){
   if(!kundenavnOk()) return;
   setKalkyleStatus('Lagrer …');
   if(!(await sikreKalkyle())) return;
-  setKalkyleStatus('Lagret ' + new Date(currentKalkyleSistEndret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'}));
+  setKalkyleStatus('Autolagret ' + new Date(currentKalkyleSistEndret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'}));
   el('btnLagreKalkyle').style.display = 'none';
+  el('kalkyleStatus').style.display = '';
   updateForslagLinkDisplay();
 }
 
@@ -2566,7 +2571,7 @@ async function runAutosave(){
   if(!currentKalkyleId) return;
   if(autosaveInFlight){ autosavePending = true; return; }
   autosaveInFlight = true;
-  setKalkyleStatus('Lagrer …');
+  setKalkyleStatus('Autolagrer …');
   const payload = { ...collectMeta(), kalkyle_data: serializeCalculator() };
   const { data, error } = await window.sb.from('kalkyler').update(payload).eq('id', currentKalkyleId).select('sist_endret').single();
   autosaveInFlight = false;
@@ -2574,7 +2579,7 @@ async function runAutosave(){
     setKalkyleStatus('Kunne ikke lagre: ' + error.message);
   } else {
     currentKalkyleSistEndret = data.sist_endret;
-    setKalkyleStatus('Lagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'}));
+    setKalkyleStatus('Autolagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'}));
     updateForslagLinkDisplay();
   }
   if(autosavePending){ autosavePending = false; runAutosave(); }
@@ -2600,7 +2605,7 @@ async function openKalkyleById(id){
   syncDagerFraDatoer();
   recalcAll();
   autosaveSuppressed = false;
-  setKalkyleStatus('Sist lagret ' + new Date(data.sist_endret).toLocaleString('nb-NO'));
+  setKalkyleStatus('Autolagret ' + new Date(data.sist_endret).toLocaleString('nb-NO', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}));
   updateForslagLinkDisplay();
 }
 
@@ -2648,7 +2653,7 @@ function updateForslagButtonState(){
     btn.textContent = `Gå til ${FIRMA.tekst.tilbud} →`;
     btn.title = `Åpner ${FIRMA.tekst.tilbudet} som allerede er opprettet fra denne kalkylen`;
   } else {
-    btn.textContent = `Opprett ${FIRMA.tekst.tilbud} fra kalkyle`;
+    btn.textContent = `Opprett ${FIRMA.tekst.tilbud} →`;
     btn.title = `Oppretter et nytt ${FIRMA.tekst.tilbud} basert på denne kalkylen`;
   }
 }
@@ -2896,6 +2901,7 @@ async function opprettForslagFraKalkyle(){
     autosaveSuppressed = false;
     setKalkyleStatus('Ikke lagret');
     el('btnLagreKalkyle').style.display = '';
+    el('kalkyleStatus').style.display = 'none';
     el('btnLagreKalkyle').addEventListener('click', lagreNyKalkyle);
   } else {
     setKalkyleStatus('Mangler kalkyle-id - går tilbake til oversikten…');

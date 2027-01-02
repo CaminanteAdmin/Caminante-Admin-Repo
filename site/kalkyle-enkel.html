@@ -532,6 +532,9 @@
   /* «+ Legg til linje» dusere enn hovedknappene. */
   .btn.ny-rad{ background:#e3edfb; border-color:#b9cdea; color:var(--accent, var(--blue)); }
   .btn.ny-rad:hover{ background:#d6e4f8; border-color:var(--accent, var(--blue)); }
+  /* 3.1.2027: lagringsstatusen står der «Lagre kalkyle» stod, som en knappelik
+     merkelapp (ikke klikkbar), så knapperaden beholder samme plassering. */
+  .kalkyle-actions .status-pill{ height:38px; box-sizing:border-box; display:inline-flex; align-items:center; padding:0 14px; border:1px solid #b9cdea; border-radius:9px; background:var(--page); color:var(--ink-muted); font-size:13px; font-weight:600; white-space:nowrap; margin:0; }
 </style>
 </head>
 <body>
@@ -549,11 +552,12 @@
     <div class="kalkyle-topp"><div class="kalkyle-actions">
         <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
         <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre kalkyle</button>
-        <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} fra kalkyle</button>
+      <span class="kalkyle-status status-pill" id="kalkyleStatus">Laster…</span>
+        <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} →</button>
         <button class="btn small ghost" id="btnNullstill">Nullstill</button>
       </div>
       <div class="lagre-feil" id="lagreFeil"></div>
-      <div class="kalkyle-status" id="kalkyleStatus">Laster…</div></div>
+</div>
   <div class="workspace">
     <div class="col-left">
       <div class="card">
@@ -798,6 +802,7 @@ async function lagreNyKalkyle(){
   if(!(await sikreKalkyle())) return;
   await lagre();
   el('btnLagreKalkyle').style.display = 'none';
+  el('kalkyleStatus').style.display = '';
   visForslagLenke();
 }
 function endret(){
@@ -808,7 +813,7 @@ function endret(){
 }
 async function lagre(){
   if(lagrer){ lagreIgjen = true; return; }
-  lagrer = true; status('Lagrer …');
+  lagrer = true; status('Autolagrer …');
   const navn = el('meta_navn').value.trim();
   const { data, error } = await window.sb.from('kalkyler').update({
     navn: navn || 'Uten navn',
@@ -818,7 +823,7 @@ async function lagre(){
   }).eq('id', currentKalkyleId).select('sist_endret').single();
   lagrer = false;
   if(error) status('Kunne ikke lagre: ' + error.message);
-  else { currentKalkyleSistEndret = data.sist_endret; status('Lagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'})); }
+  else { currentKalkyleSistEndret = data.sist_endret; status('Autolagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'})); }
   if(lagreIgjen){ lagreIgjen = false; lagre(); }
 }
 
@@ -829,7 +834,7 @@ async function visForslagLenke(){
   linkedForslagId = f ? f.id : null;
   el('forslagLink').innerHTML = f ? `📄 <a href="forslag-editor.html?id=${encodeURIComponent(f.id)}">${esc(f.tittel || FIRMA.tekst.Tilbud)} →</a>` : '';
   const btn = el('btnOpprettForslag');
-  btn.textContent = f ? `Gå til ${FIRMA.tekst.tilbud} →` : `Opprett ${FIRMA.tekst.tilbud} fra kalkyle`;
+  btn.textContent = f ? `Gå til ${FIRMA.tekst.tilbud} →` : `Opprett ${FIRMA.tekst.tilbud} →`;
 }
 async function opprettForslag(){
   if(linkedForslagId){ location.href = `forslag-editor.html?id=${encodeURIComponent(linkedForslagId)}`; return; }
@@ -907,7 +912,8 @@ async function opprettForslag(){
   el('meta_navn').addEventListener('input', ()=>{ if(el('meta_navn').value.trim()){ el('meta_navn').classList.remove('mangler'); el('lagreFeil').textContent = ''; } });
   reisemaalForslag(el('e_reisemaal'));
   el('btnLagreKalkyle').style.display = nyKalkyle ? '' : 'none';
-  status(nyKalkyle ? 'Ikke lagret' : 'Sist lagret ' + new Date(data.sist_endret).toLocaleString('nb-NO'));
+  el('kalkyleStatus').style.display = nyKalkyle ? 'none' : '';
+  status(nyKalkyle ? 'Ikke lagret' : 'Autolagret ' + new Date(data.sist_endret).toLocaleString('nb-NO', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}));
   lasterInn = false;
   if(!nyKalkyle) visForslagLenke();
 })();
