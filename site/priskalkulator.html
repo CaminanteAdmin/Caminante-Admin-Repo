@@ -202,18 +202,18 @@
 <body>
 
 <div class="toolbar fri">
-  <button class="action primary" id="btnOpprettEnkel">+ Opprett enkel kalkyle</button>
-  <button class="action primary" id="btnOpprettKalkyle">+ Opprett utvidet kalkyle</button>
+  <button class="action primary" id="btnOpprettEnkel">+ Opprett enkel prisberegning</button>
+  <button class="action primary" id="btnOpprettKalkyle">+ Opprett utvidet prisberegning</button>
   <input type="search" id="searchInput" placeholder="Søk på kundenavn eller reisemål…">
 </div>
 
 <main>
 
-  <div id="loadMsg" class="load-msg">Laster kalkyler…</div>
+  <div id="loadMsg" class="load-msg">Laster prisberegninger…</div>
 
   <div id="mainArea" style="display:none;">
     <div class="list-panel">
-      <h2>Kalkyler <span class="antall" id="countPill"></span></h2>
+      <h2>Prisberegninger <span class="antall" id="countPill"></span></h2>
       <table>
         <thead>
           <tr>
@@ -230,7 +230,7 @@
         </thead>
         <tbody id="listBody"></tbody>
       </table>
-      <div id="emptyMsg" class="empty-msg" style="display:none;">Ingen kalkyler matcher søket.</div>
+      <div id="emptyMsg" class="empty-msg" style="display:none;">Ingen prisberegninger matcher søket.</div>
     </div>
   </div>
 </main>
@@ -244,7 +244,7 @@
    v38: erstatter den gamle "Åpne kalkyle"-sleide-inn-panelet i selve
    kalkulatoren med en egen oversiktsside, etter samme mønster som Forslag &
    tilbud (forslag.html -> forslag-editor.html). Selve regnearket/motoren bor
-   nå i kalkyle-editor.html?kalkyle=<id>. Kalkyler lagres automatisk der -
+   nå i kalkyle-editor.html?kalkyle=<id>. Prisberegninger lagres automatisk der -
    "Lagre"/"Lagre som kopi" er derfor fjernet, og erstattet med "Dupliser" på
    hver linje her. */
 
@@ -301,7 +301,7 @@ async function loadKalkyler(){
     .select('id,navn,' + (FIRMA.moduler.skoler ? 'skole_id,' : '') + 'kalkyle_data,sist_endret,reise_start_dato,reise_slutt_dato')
     .order('sist_endret', { ascending:false });
   if(error){
-    document.getElementById('loadMsg').textContent = 'Kunne ikke laste kalkyler: ' + error.message;
+    document.getElementById('loadMsg').textContent = 'Kunne ikke laste prisberegninger: ' + error.message;
     return false;
   }
   // Reisemål og oppsummeringstall (antall/kundepris/omsetning/fortjeneste)
@@ -354,10 +354,10 @@ function renderList(){
       <td>${k.enkel ? 'Enkel' : 'Utvidet'}</td>
       <td>${escapeHtml(fmtSistEndret(k.sist_endret))}</td>
       <td class="row-actions">
-        <button class="icon-btn" data-action="dupliser" data-id="${k.id}" title="Dupliser kalkyle">
+        <button class="icon-btn" data-action="dupliser" data-id="${k.id}" title="Dupliser prisberegning">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6.5" y="6.5" width="10" height="10" rx="1.8"/><path d="M3.5 13V4.8A1.3 1.3 0 0 1 4.8 3.5h8.2"/></svg>
         </button>
-        <button class="icon-btn danger" data-action="slett" data-id="${k.id}" title="Slett kalkyle">
+        <button class="icon-btn danger" data-action="slett" data-id="${k.id}" title="Slett prisberegning">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4.6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V6M6.2 6l.6 9.3a1 1 0 0 0 1 .95h4.4a1 1 0 0 0 1-.95L14 6"/></svg>
         </button>
       </td>
@@ -390,7 +390,7 @@ async function opprettKalkyleForSkole(skoleId, skoleNavn){
     ...(FIRMA.moduler.skoler ? { skole_id: skoleId } : {}),
     opprettet_av: currentUserId,
   }).select().single();
-  if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
+  if(error){ alert('Kunne ikke opprette prisberegning: ' + error.message); return; }
   window.location.href = `kalkyle-editor.html?kalkyle=${encodeURIComponent(data.id)}`;
 }
 
@@ -398,7 +398,7 @@ async function dupliserKalkyle(id){
   const kilde = kalkylerListe.find(k=>k.id===id);
   if(!kilde) return;
   const { data: full, error: readErr } = await window.sb.from('kalkyler').select('*').eq('id', id).single();
-  if(readErr){ alert('Kunne ikke lese kalkylen: ' + readErr.message); return; }
+  if(readErr){ alert('Kunne ikke lese prisberegningen: ' + readErr.message); return; }
   const { data, error } = await window.sb.from('kalkyler').insert({
     navn: (full.navn || 'Uten navn') + ' (kopi)',
     ...(FIRMA.moduler.skoler ? { skole_id: full.skole_id } : {}),
@@ -413,7 +413,7 @@ async function dupliserKalkyle(id){
 
 async function slettKalkyle(id){
   const kilde = kalkylerListe.find(k=>k.id===id);
-  if(!confirm(`Slette kalkylen "${(kilde && kilde.navn) || 'Uten navn'}" permanent?`)) return;
+  if(!confirm(`Slette prisberegningen "${(kilde && kilde.navn) || 'Uten navn'}" permanent?`)) return;
   const { error } = await window.sb.from('kalkyler').delete().eq('id', id);
   if(error){ alert('Kunne ikke slette: ' + error.message); return; }
   kalkylerListe = kalkylerListe.filter(k=>k.id!==id);
@@ -442,7 +442,7 @@ document.getElementById('searchInput').addEventListener('input', (e)=>{ searchQu
   }
   const nySkoleId = params.get('nySkole');
   if(nySkoleId){
-    document.getElementById('loadMsg').textContent = 'Oppretter kalkyle…';
+    document.getElementById('loadMsg').textContent = 'Oppretter prisberegning…';
     await opprettKalkyleForSkole(nySkoleId, params.get('nySkoleNavn') || '');
     return;
   }

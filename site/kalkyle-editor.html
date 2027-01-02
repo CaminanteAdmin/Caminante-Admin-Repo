@@ -445,6 +445,9 @@
   /* 2.1.2027: «Opprett gruppetilbud fra kalkyle» er hovedknappen på siden. */
   .kalkyle-actions #btnLagreKalkyle, .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
   .kalkyle-actions #btnLagreKalkyle:hover, .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  /* 3.1.2027: «Lagre» i den mørke blåfargen, så den skiller seg fra «Opprett gruppetilbud». */
+  .kalkyle-actions #btnLagreKalkyle{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  .kalkyle-actions #btnLagreKalkyle:hover{ filter:brightness(.85); }
   .kalkyle-topp{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:16px 0 0; }
   .kalkyle-topp .kalkyle-status{ margin:0; }
   .kalkyle-actions{
@@ -496,6 +499,11 @@
   /* 3.1.2027: lagringsstatusen står der «Lagre kalkyle» stod, som en knappelik
      merkelapp (ikke klikkbar), så knapperaden beholder samme plassering. */
   .kalkyle-actions .status-pill{ height:38px; box-sizing:border-box; display:inline-flex; align-items:center; padding:0 14px; border:1px solid #b9cdea; border-radius:9px; background:var(--page); color:var(--ink-muted); font-size:13px; font-weight:600; white-space:nowrap; margin:0; }
+  /* 3.1.2027: «Nullstill» er en liten knapp, halvparten så høy som de andre, bunnstilt mot dem. */
+  .kalkyle-actions .btn.nullstill{ height:19px; min-height:0; padding:0 13px; font-size:11px; line-height:1; align-self:flex-end; border-radius:5px; }
+  /* «Slett» i samme lille stil som «Nullstill», men helrød og litt tettere inntil. Vises bare for en lagret prisberegning. */
+  .kalkyle-actions .btn.nullstill.slett{ background:#e0584a; border-color:#e0584a; color:#fff; margin-left:-4px; }
+  .kalkyle-actions .btn.nullstill.slett:hover{ background:#cf4a3c; border-color:#cf4a3c; }
 </style>
 </head>
 <body>
@@ -523,13 +531,14 @@
     <!-- 2.1.2027: knappene og lagringsstatusen over begge kolonnene, så boksene begynner på samme høyde. -->
     <div class="kalkyle-topp"><div class="kalkyle-actions">
           <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
-          <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre kalkyle</button>
+          <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre</button>
         <span class="kalkyle-status status-pill" id="kalkyleStatus">Laster…</span>
           <!-- v10: "Opprett tilbud fra kalkyle"-placeholderen er fjernet -
                Tilbud-flyten går nå via Forslag (se "Gå til forslag"/"Opprett
                forslag fra kalkyle" over) i stedet for en egen snarvei her. -->
-          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} →</button>
-          <button class="btn small ghost" onclick="resetModule()">Nullstill</button>
+          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne prisberegningen" data-f>Opprett {{tilbud}} →</button>
+          <button class="btn small ghost nullstill" onclick="resetModule()">Nullstill</button>
+          <button class="btn small ghost nullstill slett" id="btnSlettKalkyle">Slett</button>
         </div>
         <div class="lagre-feil" id="lagreFeil"></div>
 </div>
@@ -988,7 +997,7 @@ function removeHotel(moduleKey, idx){
    type-valget på transportlinjer er også fjernet igjen på ønske fra Vidar -
    alle transportlinjer overføres nå til Forslaget som type "Buss" (kan
    justeres manuelt i Forslaget ved behov). v40: avkrysningen "Ta med i
-   Inkludert" er fjernet igjen - alt som er med i kalkylen regnes nå alltid
+   Inkludert" er fjernet igjen - alt som er med i prisberegningen regnes nå alltid
    som inkludert (se gatherList() nedenfor, som ikke lenger leser noe
    avkrysningsfelt). */
 
@@ -1209,7 +1218,7 @@ function syncDagerFraDatoer(){
 /* v43: matplan-radioene på hvert hotell ("Ingen måltider" / "Inkludert
    frokost" / "Inkludert halvpensjon" / "Inkludert helpensjon") avgjør om de
    tilsvarende radene i Mat-kortet lenger nede kan skjules, siden måltidet da
-   allerede er dekket av overnattingen. Med flere hotell i samme kalkyle (opp
+   allerede er dekket av overnattingen. Med flere hotell i samme prisberegning (opp
    til 3, kun Modul 1) brukes en forsiktig "alle aktive hotell må dekke
    måltidet"-regel: hvis ett hotell IKKE dekker f.eks. lunsj, holdes
    Lunsj-raden synlig, slik at kostnaden for det hotellet fortsatt kan
@@ -1367,7 +1376,7 @@ function reiselederCardM1(p){
              RL1 og RL2 belastes ETT twinrom (hotellets dobbeltrompris) - RL1
              får kostnaden, RL2 får 0 kr overnatting. Lagres som alle andre
              felt i kalkyle_data.values (m1_rl_deler_rom); mangler nøkkelen i
-             eldre kalkyler, står boksen av. -->
+             eldre prisberegninger, står boksen av. -->
         <div class="field" id="${p}rl_deler_wrap" style="display:none;">
           <label for="${p}rl_deler_rom" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
             <input type="checkbox" id="${p}rl_deler_rom" onchange="recalcAll()" style="width:auto;margin:0;">
@@ -1812,7 +1821,7 @@ function markNetterTouched(moduleKey, idx){ touchedNetter[moduleKey][String(idx)
    selv valgt et annet antall (typisk færre, f.eks. "3 middager på en
    7-dagers tur"), låses IKKE feltet, men det slutter å hoppe til nytt
    maksimum av seg selv ved senere datoendringer. Persisteres sammen med
-   resten av kalkylen (se serializeCalculator()/loadCalculatorData()), slik
+   resten av prisberegningen (se serializeCalculator()/loadCalculatorData()), slik
    at valget husker seg selv på tvers av økter. */
 const touchedMatDager = { m1:{} };
 function markMatDagerTouched(mealKey){ touchedMatDager.m1[mealKey] = true; }
@@ -2512,9 +2521,9 @@ function clearMeta(){
    oversikten, priskalkulator.html) og en ekte id i URL-en. Editoren gjør
    derfor bare UPDATE, aldri INSERT, og lagrer automatisk i stedet for
    manuelle Lagre/Lagre som kopi-knapper.
-   autosaveSuppressed skrus på mens en kalkyle lastes inn (loadCalculatorData
+   autosaveSuppressed skrus på mens en prisberegning lastes inn (loadCalculatorData
    kaller recalcAll() som en del av innlastingen), slik at det å bare ÅPNE en
-   kalkyle ikke i seg selv trigger en (overflødig) lagring. */
+   prisberegning ikke i seg selv trigger en (overflødig) lagring. */
 let autosaveTimer = null;
 let autosaveSuppressed = false;
 let autosaveInFlight = false;
@@ -2537,6 +2546,11 @@ function kundenavnOk(){
   return ok;
 }
 
+// Tidspunktet i lagringsstatusen, f.eks. «2. jan 09:14».
+function lagretTid(t){
+  const d = new Date(t), mnd = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'][d.getMonth()];
+  return `${d.getDate()}. ${mnd} ${d.toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'})}`;
+}
 let oppretterKalkyle = null;  // pågående INSERT (så det bare blir én rad)
 async function sikreKalkyle(){
   if(currentKalkyleId) return true;
@@ -2554,11 +2568,25 @@ async function lagreNyKalkyle(){
   if(!kundenavnOk()) return;
   setKalkyleStatus('Lagrer …');
   if(!(await sikreKalkyle())) return;
-  setKalkyleStatus('Autolagret ' + new Date(currentKalkyleSistEndret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'}));
+  setKalkyleStatus('Lagret ' + lagretTid(currentKalkyleSistEndret));
   el('btnLagreKalkyle').style.display = 'none';
   el('kalkyleStatus').style.display = '';
+  el('btnSlettKalkyle').style.display = '';
   updateForslagLinkDisplay();
 }
+
+// Slett prisberegningen (samme som i oversikten) og gå tilbake dit.
+async function slettDenne(){
+  if(!currentKalkyleId) return;
+  const navn = el('meta_navn').value.trim() || 'Uten navn';
+  if(!confirm(`Slette prisberegningen "${navn}" permanent?`)) return;
+  autosaveSuppressed = true; if(autosaveTimer) clearTimeout(autosaveTimer);
+  const { error } = await window.sb.from('kalkyler').delete().eq('id', currentKalkyleId);
+  if(error){ alert('Kunne ikke slette: ' + error.message); return; }
+  currentKalkyleId = null;
+  window.location.href = 'priskalkulator.html';
+}
+el('btnSlettKalkyle').addEventListener('click', slettDenne);
 
 function scheduleAutosave(){
   if(autosaveSuppressed || !currentKalkyleId) return;
@@ -2579,7 +2607,7 @@ async function runAutosave(){
     setKalkyleStatus('Kunne ikke lagre: ' + error.message);
   } else {
     currentKalkyleSistEndret = data.sist_endret;
-    setKalkyleStatus('Autolagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'}));
+    setKalkyleStatus('Autolagret ' + lagretTid(data.sist_endret));
     updateForslagLinkDisplay();
   }
   if(autosavePending){ autosavePending = false; runAutosave(); }
@@ -2589,7 +2617,7 @@ async function openKalkyleById(id){
   setKalkyleStatus('Laster…');
   autosaveSuppressed = true;
   const { data, error } = await window.sb.from('kalkyler').select('*').eq('id', id).single();
-  if(error){ setKalkyleStatus('Fant ikke kalkylen: ' + error.message); autosaveSuppressed = false; return; }
+  if(error){ setKalkyleStatus('Fant ikke prisberegningen: ' + error.message); autosaveSuppressed = false; return; }
   // 2.1.2027: en enkel kalkyle åpnes i den enkle kalkulatoren.
   if(data.kalkyle_data && data.kalkyle_data.type === 'enkel'){ location.replace(`kalkyle-enkel.html?kalkyle=${encodeURIComponent(data.id)}`); return; }
   currentKalkyleId = data.id;
@@ -2605,7 +2633,7 @@ async function openKalkyleById(id){
   syncDagerFraDatoer();
   recalcAll();
   autosaveSuppressed = false;
-  setKalkyleStatus('Autolagret ' + new Date(data.sist_endret).toLocaleString('nb-NO', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}));
+  setKalkyleStatus('Lagret ' + lagretTid(data.sist_endret));
   updateForslagLinkDisplay();
 }
 
@@ -2638,10 +2666,10 @@ async function updateForslagLinkDisplay(){
   updateForslagButtonState();
 }
 /* v9: "Opprett forslag fra kalkyle"-knappen skal ikke lage et duplikat-
-   forslag hver gang man kommer tilbake til en kalkyle som allerede har fått
+   forslag hver gang man kommer tilbake til en prisberegning som allerede har fått
    et forslag - den blir da "Tilbake til forslag" og åpner det eksisterende
    forslaget direkte i stedet. Kalt fra updateForslagLinkDisplay() (kjøres
-   ved åpning av kalkylen OG etter hver autolagring), slik at knappen alltid
+   ved åpning av prisberegningen OG etter hver autolagring), slik at knappen alltid
    stemmer med databasens faktiske tilstand. */
 function updateForslagButtonState(){
   const btn = el('btnOpprettForslag');
@@ -2770,7 +2798,7 @@ function bygInkludertFraKalkyle(gm1){
 async function opprettForslagFraKalkyle(){
   if(!currentKalkyleId && nyKalkyle){ if(!kundenavnOk()) return; await sikreKalkyle(); }
   if(!currentKalkyleId){
-    alert(`Lagre kalkylen først - et ${FIRMA.tekst.tilbud} må kobles til en lagret kalkyle.`);
+    alert(`Lagre prisberegningen først - et ${FIRMA.tekst.tilbud} må kobles til en lagret prisberegning.`);
     return;
   }
   let gm1, res1;
@@ -2778,7 +2806,7 @@ async function opprettForslagFraKalkyle(){
     gm1 = gatherModule1();
     res1 = pureCalc1(gm1);
   } catch(e){
-    alert('Kunne ikke lese ut pris fra kalkylen: ' + e.message);
+    alert('Kunne ikke lese ut pris fra prisberegningen: ' + e.message);
     return;
   }
   // 2.1.2027: kobles til reisemålet med samme navn i Reisemål, hvis det finnes.
@@ -2902,6 +2930,7 @@ async function opprettForslagFraKalkyle(){
     setKalkyleStatus('Ikke lagret');
     el('btnLagreKalkyle').style.display = '';
     el('kalkyleStatus').style.display = 'none';
+    el('btnSlettKalkyle').style.display = 'none';
     el('btnLagreKalkyle').addEventListener('click', lagreNyKalkyle);
   } else {
     setKalkyleStatus('Mangler kalkyle-id - går tilbake til oversikten…');

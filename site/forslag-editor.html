@@ -982,8 +982,8 @@
       <div id="f-tittel"></div>
       <div class="kalkyle-info" id="kalkyleInfo"></div>
       <div class="kalkyle-drift" id="kalkyleDrift" style="display:none;">
-        <span data-f>Kalkylen er endret siden {{tilbudet}} ble opprettet.</span>
-        <button id="oppdaterPrisBtn">Oppdater pris og datoer fra kalkyle</button>
+        <span data-f>Prisberegningen er endret siden {{tilbudet}} ble opprettet.</span>
+        <button id="oppdaterPrisBtn">Oppdater pris og datoer fra prisberegning</button>
       </div>
       <div class="save-status" id="saveStatus"></div>
       <!-- Samlet validering. Pkt 1 (16.09.2026): vises IKKE mens
@@ -1918,7 +1918,7 @@ function renderKalkyleInfo(){
     return;
   }
   knapp.style.display = "";
-  knapp.textContent = f.kalkyle_id ? "← Gå til priskalkyle" : "Opprett priskalkyle";
+  knapp.textContent = f.kalkyle_id ? "← Gå til prisberegningen" : "Opprett prisberegning";
   knapp.title = f.kalkyle_id ? `Åpner priskalkylen dette ${FIRMA.tekst.tilbudet} er koblet til` : `Oppretter en ny priskalkyle koblet til dette ${FIRMA.tekst.tilbudet}`;
   if(!f.kalkyle_id){
     info.innerHTML = "";
@@ -1931,7 +1931,7 @@ function renderKalkyleInfo(){
   // deretter stå 'åpne kalkyle' som på de andre, når man er tilbake i
   // reiseforslaget." Ingen egen mellomtilstand nødvendig - f.kalkyle_id er
   // det eneste som styrer hvilken av de to tekstene som vises.
-  info.innerHTML = `🧮 Koblet til priskalkyle`;
+  info.innerHTML = `🧮 Koblet til prisberegning`;
   window.sb.from("kalkyler").select("sist_endret").eq("id", f.kalkyle_id).single().then(({data})=>{
     if(!data) return;
     const stale = f.kalkyle_sist_endret_ved_kobling && new Date(data.sist_endret) > new Date(f.kalkyle_sist_endret_ved_kobling);
@@ -1950,14 +1950,14 @@ function renderKalkyleInfo(){
 // kalkyle" i stedet, siden f.kalkyle_id nå er satt.
 async function opprettKalkyleFraForslag(){
   const f = state.forslag;
-  if(!forslagId){ alert(`Lagre ${FIRMA.tekst.tilbudet} først - en kalkyle må kobles til et lagret ${FIRMA.tekst.tilbud}.`); return; }
-  el("saveStatus").textContent = "Oppretter kalkyle…";
+  if(!forslagId){ alert(`Lagre ${FIRMA.tekst.tilbudet} først - en prisberegning må kobles til et lagret ${FIRMA.tekst.tilbud}.`); return; }
+  el("saveStatus").textContent = "Oppretter prisberegning…";
   const { data, error } = await window.sb.from("kalkyler").insert({
     navn: f.tittel || "Uten navn",
     ...(FIRMA.moduler.skoler ? { skole_id: f.kundetype === "Skole" ? (f.skole_id || null) : null } : {}),
     opprettet_av: currentUserId,
   }).select().single();
-  if(error){ alert("Kunne ikke opprette kalkyle: " + error.message); el("saveStatus").textContent = ""; return; }
+  if(error){ alert("Kunne ikke opprette prisberegning: " + error.message); el("saveStatus").textContent = ""; return; }
   f.kalkyle_id = data.id;
   f.kalkyle_sist_endret_ved_kobling = data.sist_endret;
   renderKalkyleInfo();
@@ -1988,7 +1988,7 @@ async function oppdaterFraKalkyle(){
   const f = state.forslag;
   if(!f.kalkyle_id) return;
   const { data, error } = await window.sb.from("kalkyler").select("kalkyle_data, sist_endret, reise_start_dato, reise_slutt_dato").eq("id", f.kalkyle_id).single();
-  if(error || !data){ alert("Kunne ikke hente kalkylen."); return; }
+  if(error || !data){ alert("Kunne ikke hente prisberegningen."); return; }
   const counts = (data.kalkyle_data && data.kalkyle_data.counts) || {};
   // v: pris hentes fra counts.kundeprisVisning - den EFFEKTIVE kundeprisen
   // kalkylen faktisk viser (res1.kundepris fra pureCalc1, lagret av
@@ -2172,21 +2172,21 @@ async function oppdaterFraKalkyle(){
   // påbegynt kalkyle), eller kalkylen har ingen kundepris i det hele tatt
   // (tomt deltakerfelt, eller en gammel kalkyle uten manuelt utfylt pris).
   const avvistAarsak = (counts.kundeprisVisning!=null)
-    ? "Kalkylen har ingen utfylte kostnader - pris, enkeltromstillegg og antall personer står uendret."
-    : "Kalkylen har ingen kundepris - pris, enkeltromstillegg og antall personer står uendret.";
+    ? "Prisberegningen har ingen utfylte kostnader - pris, enkeltromstillegg og antall personer står uendret."
+    : "Prisberegningen har ingen kundepris - pris, enkeltromstillegg og antall personer står uendret.";
   let melding;
   if(harBeregnetPris){
-    melding = datoerOppdatert ? "Pris og datoer hentet fra kalkylen." : "Pris hentet fra kalkylen.";
+    melding = datoerOppdatert ? "Pris og datoer hentet fra prisberegningen." : "Pris hentet fra prisberegningen.";
   } else if(prisOppdatert){
-    melding = (datoerOppdatert ? "Pris og datoer hentet fra kalkylen. " : "Pris hentet fra kalkylen. ")
-            + "Kalkylen mangler kostnadsgrunnlag - enkeltromstillegg og antall personer står uendret.";
+    melding = (datoerOppdatert ? "Pris og datoer hentet fra prisberegningen. " : "Pris hentet fra prisberegningen. ")
+            + "Prisberegningen mangler kostnadsgrunnlag - enkeltromstillegg og antall personer står uendret.";
   } else {
-    melding = (datoerOppdatert ? "Datoer hentet fra kalkylen. " : "") + avvistAarsak;
+    melding = (datoerOppdatert ? "Datoer hentet fra prisberegningen. " : "") + avvistAarsak;
   }
   // v49: de to gjerdene over utelukker hverandre (hvert krever at den ANDRE
   // datoen mangler), så det er alltid nøyaktig én dato som eventuelt avvises.
   if(datoAvvist){
-    melding += " Kalkylens dato ble ikke hentet - den ville gitt omvendt reiseperiode.";
+    melding += " Prisberegningens dato ble ikke hentet - den ville gitt omvendt reiseperiode.";
   }
 
   // v49: lagre med én gang i stedet for å stole på autolagringen som klikket

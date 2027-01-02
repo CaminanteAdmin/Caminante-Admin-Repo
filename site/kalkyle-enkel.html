@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{adminNavn}} – Enkel kalkyle</title>
+<title>{{adminNavn}} – Enkel prisberegning</title>
 <meta name="firma-side" content="blaa">
 <script src="shared/firma.js"></script>
 <script src="shared/firma-oppsett.js"></script>
 <!--
-  Enkel kalkyle (2.1.2027). Samme tabell som den utvidede (kalkyler), men
+  Enkel prisberegning (2.1.2027). Samme tabell som den utvidede (prisberegninger), men
   kalkyle_data.type = "enkel". Rådgiveren regner ut romprisen osv. selv og
   fører kostnadene rett inn, per person eller totalt. counts.* lagres med de
   samme navnene som i kalkyle-editor.html, så oversikten og «Oppdater fra
-  kalkyle» i gruppetilbudet leser begge typene likt.
+  prisberegning» i gruppetilbudet leser begge typene likt.
   Stilarket er kopiert fra kalkyle-editor.html, så de to ser like ut.
 -->
 <style>
@@ -453,6 +453,9 @@
   /* 2.1.2027: «Opprett gruppetilbud fra kalkyle» er hovedknappen på siden. */
   .kalkyle-actions #btnLagreKalkyle, .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
   .kalkyle-actions #btnLagreKalkyle:hover, .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  /* 3.1.2027: «Lagre» i den mørke blåfargen, så den skiller seg fra «Opprett gruppetilbud». */
+  .kalkyle-actions #btnLagreKalkyle{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  .kalkyle-actions #btnLagreKalkyle:hover{ filter:brightness(.85); }
   .kalkyle-topp{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:16px 0 0; }
   .kalkyle-topp .kalkyle-status{ margin:0; }
   .kalkyle-actions{
@@ -535,6 +538,11 @@
   /* 3.1.2027: lagringsstatusen står der «Lagre kalkyle» stod, som en knappelik
      merkelapp (ikke klikkbar), så knapperaden beholder samme plassering. */
   .kalkyle-actions .status-pill{ height:38px; box-sizing:border-box; display:inline-flex; align-items:center; padding:0 14px; border:1px solid #b9cdea; border-radius:9px; background:var(--page); color:var(--ink-muted); font-size:13px; font-weight:600; white-space:nowrap; margin:0; }
+  /* 3.1.2027: «Nullstill» er en liten knapp, halvparten så høy som de andre, bunnstilt mot dem. */
+  .kalkyle-actions .btn.nullstill{ height:19px; min-height:0; padding:0 13px; font-size:11px; line-height:1; align-self:flex-end; border-radius:5px; }
+  /* «Slett» i samme lille stil som «Nullstill», men helrød og litt tettere inntil. Vises bare for en lagret prisberegning. */
+  .kalkyle-actions .btn.nullstill.slett{ background:#e0584a; border-color:#e0584a; color:#fff; margin-left:-4px; }
+  .kalkyle-actions .btn.nullstill.slett:hover{ background:#cf4a3c; border-color:#cf4a3c; }
 </style>
 </head>
 <body>
@@ -551,10 +559,11 @@
     <!-- 2.1.2027: knappene og lagringsstatusen over begge kolonnene, så boksene begynner på samme høyde. -->
     <div class="kalkyle-topp"><div class="kalkyle-actions">
         <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
-        <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre kalkyle</button>
+        <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre</button>
       <span class="kalkyle-status status-pill" id="kalkyleStatus">Laster…</span>
         <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} →</button>
-        <button class="btn small ghost" id="btnNullstill">Nullstill</button>
+        <button class="btn small ghost nullstill" id="btnNullstill">Nullstill</button>
+        <button class="btn small ghost nullstill slett" id="btnSlettKalkyle">Slett</button>
       </div>
       <div class="lagre-feil" id="lagreFeil"></div>
 </div>
@@ -782,6 +791,11 @@ function kundenavnOk(){
   return ok;
 }
 
+// Tidspunktet i lagringsstatusen, f.eks. «2. jan 09:14».
+function lagretTid(t){
+  const d = new Date(t), mnd = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'][d.getMonth()];
+  return `${d.getDate()}. ${mnd} ${d.toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'})}`;
+}
 async function sikreKalkyle(){
   if(currentKalkyleId) return true;
   if(!oppretterKalkyle){
@@ -800,20 +814,35 @@ async function lagreNyKalkyle(){
   if(!kundenavnOk()) return;
   status('Lagrer …');
   if(!(await sikreKalkyle())) return;
-  await lagre();
+  await lagre(true);
   el('btnLagreKalkyle').style.display = 'none';
   el('kalkyleStatus').style.display = '';
+  el('btnSlettKalkyle').style.display = '';
   visForslagLenke();
 }
+
+// Slett prisberegningen (samme som i oversikten) og gå tilbake dit.
+async function slettDenne(){
+  if(!currentKalkyleId) return;
+  const navn = el('meta_navn').value.trim() || 'Uten navn';
+  if(!confirm(`Slette prisberegningen "${navn}" permanent?`)) return;
+  clearTimeout(lagreTimer); lasterInn = true;
+  const { error } = await window.sb.from('kalkyler').delete().eq('id', currentKalkyleId);
+  if(error){ alert('Kunne ikke slette: ' + error.message); return; }
+  currentKalkyleId = null;
+  window.location.href = 'priskalkulator.html';
+}
+el('btnSlettKalkyle').addEventListener('click', slettDenne);
 function endret(){
   if(lasterInn || !currentKalkyleId) return;
   status('Ulagrede endringer …');
   clearTimeout(lagreTimer);
   lagreTimer = setTimeout(lagre, 1500);
 }
-async function lagre(){
+// manuell = true når rådgiveren trykket «Lagre kalkyle»: da står det «Lagret», ellers «Autolagret».
+async function lagre(manuell){
   if(lagrer){ lagreIgjen = true; return; }
-  lagrer = true; status('Autolagrer …');
+  lagrer = true; status(manuell === true ? 'Lagrer …' : 'Autolagrer …');
   const navn = el('meta_navn').value.trim();
   const { data, error } = await window.sb.from('kalkyler').update({
     navn: navn || 'Uten navn',
@@ -823,7 +852,7 @@ async function lagre(){
   }).eq('id', currentKalkyleId).select('sist_endret').single();
   lagrer = false;
   if(error) status('Kunne ikke lagre: ' + error.message);
-  else { currentKalkyleSistEndret = data.sist_endret; status('Autolagret ' + new Date(data.sist_endret).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit'})); }
+  else { currentKalkyleSistEndret = data.sist_endret; status((manuell === true ? 'Lagret ' : 'Autolagret ') + lagretTid(data.sist_endret)); }
   if(lagreIgjen){ lagreIgjen = false; lagre(); }
 }
 
@@ -881,7 +910,7 @@ async function opprettForslag(){
   let data = null;
   if(id){
     const svar = await window.sb.from('kalkyler').select('*').eq('id', id).single();
-    if(svar.error || !svar.data){ status('Fant ikke kalkylen.'); return; }
+    if(svar.error || !svar.data){ status('Fant ikke prisberegningen.'); return; }
     data = svar.data;
   } else if(params.has('ny')){
     nyKalkyle = true;
@@ -902,7 +931,7 @@ async function opprettForslag(){
   el('e_kundepris').addEventListener('blur', ()=> oppdater());
   el('btnNyRad').addEventListener('click', ()=>{ rader.splice(rader.length, 0, { navn:'', verdi:null, enhet:'pp', fast:false }); tegnRader(); const inp = el('kostRader').querySelectorAll('.kost-navn'); if(inp.length) inp[inp.length-1].focus(); });
   el('btnNullstill').addEventListener('click', ()=>{
-    if(!confirm('Nullstille alle tallene i denne kalkylen?')) return;
+    if(!confirm('Nullstille alle tallene i denne prisberegningen?')) return;
     rader = standardRader(); kundeprisManuell = null;
     el('e_antall').value = 40; fyllOnsket(STANDARD_PASLAG); el('e_enkeltrom').value = '';
     tegnRader(); endret();
@@ -913,7 +942,8 @@ async function opprettForslag(){
   reisemaalForslag(el('e_reisemaal'));
   el('btnLagreKalkyle').style.display = nyKalkyle ? '' : 'none';
   el('kalkyleStatus').style.display = nyKalkyle ? 'none' : '';
-  status(nyKalkyle ? 'Ikke lagret' : 'Autolagret ' + new Date(data.sist_endret).toLocaleString('nb-NO', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}));
+  el('btnSlettKalkyle').style.display = nyKalkyle ? 'none' : '';
+  status(nyKalkyle ? 'Ikke lagret' : 'Lagret ' + lagretTid(data.sist_endret));
   lasterInn = false;
   if(!nyKalkyle) visForslagLenke();
 })();
