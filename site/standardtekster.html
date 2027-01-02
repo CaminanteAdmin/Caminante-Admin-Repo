@@ -156,10 +156,16 @@ function tegnKort(r, navn){
     knapp.disabled = !endret || !!feil;
     if(endret){ status.textContent = "Ikke lagret"; status.className = "status"; }
   }
-  function tilpassHoyde(){ ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }
+  // 3.1.2027: feltet vokser med teksten og har alltid plass til én linje til (ingen rulling i feltet).
+  function tilpassHoyde(){
+    const linje = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+    ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + linje + 2) + "px";
+  }
   ta.addEventListener("input", () => { tilpassHoyde(); oppdater(); });
-  window.addEventListener("resize", tilpassHoyde);
-  requestAnimationFrame(tilpassHoyde);
+  ta.addEventListener("tilpass", tilpassHoyde);
+  // Bredden endres når menyen legges inn og når vinduet endres: regn ut høyden på nytt da.
+  let sisteBredde = 0;
+  new ResizeObserver(() => { if(ta.clientWidth !== sisteBredde){ sisteBredde = ta.clientWidth; tilpassHoyde(); } }).observe(ta);
   knapp.addEventListener("click", async () => {
     knapp.disabled = true;
     status.textContent = "Lagrer…"; status.className = "status";
@@ -213,6 +219,8 @@ function tegnKort(r, navn){
   document.getElementById("antall").textContent = `(${(data || []).length})`;
   const liste = document.getElementById("liste");
   (data || []).forEach(r => liste.appendChild(tegnKort(r, navn)));
+  // Høyden regnes ut igjen når skriften er lastet.
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => document.querySelectorAll(".kort textarea").forEach(t => t.dispatchEvent(new Event("tilpass"))));
 })();
 
 window.addEventListener("beforeunload", (e) => {
