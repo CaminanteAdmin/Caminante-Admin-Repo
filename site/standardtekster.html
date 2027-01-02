@@ -17,13 +17,25 @@
   får plass i PDF-en. Et linjeskift teller som ett tegn.
 -->
 <style>
-  .innhold{ max-width:980px; padding:20px 24px 60px; }
-  .innhold h1{ font-size:20px; margin:0 0 6px; }
-  .ingress{ font-size:13.5px; color:var(--ink-secondary); margin:0 0 20px; line-height:1.5; max-width:720px; }
-  .kort{
+  /* 3.1.2027: samme oppsett som de andre listene - én hvit boks med overskrift og antall,
+     og tekstene som lyseblå kort i to kolonner (én på smal skjerm). */
+  .innhold{ padding:20px 24px 40px; }
+  .list-panel{
     background:var(--surface-1); border:1px solid var(--card-border); border-radius:10px;
-    padding:16px 18px; margin-bottom:16px;
+    padding:16px 16px 20px; box-sizing:border-box;
   }
+  .list-panel > h2{
+    font-size:13px; font-weight:650; margin:0 0 12px; color:var(--ink-secondary);
+    text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .list-panel > h2 .antall{ font-weight:500; color:var(--ink-muted); margin-left:4px; }
+  #liste{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+  @media (max-width:1000px){ #liste{ grid-template-columns:1fr; } }
+  .kort{
+    background:var(--page); border:1px solid #b9cdea; border-radius:9px;
+    padding:12px 14px; display:flex; flex-direction:column;
+  }
+  .kort .bunn{ margin-top:auto !important; padding-top:8px; }
   .kort h2{
     font-size:13px; font-weight:650; margin:0 0 2px; color:var(--ink-secondary);
     text-transform:uppercase; letter-spacing:0.03em;
@@ -55,10 +67,11 @@
 <body>
 
 <div class="innhold">
-  <p class="ingress" data-f>Tekstene her brukes når et nytt {{tilbud}} lages. {{Tilbud}} som allerede finnes,
-    endres ikke – der redigerer du teksten i hvert enkelt {{tilbud}}.</p>
   <div id="loadMsg" class="load-msg">Laster standardtekster…</div>
-  <div id="liste"></div>
+  <div class="list-panel" id="panel" style="display:none;">
+    <h2>Standardtekster <span class="antall" id="antall"></span></h2>
+    <div id="liste"></div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -83,8 +96,7 @@ function escapeHtml(str){
 function datoTekst(iso){
   if(!iso) return "";
   const d = new Date(iso);
-  return d.toLocaleDateString("nb-NO", { day:"numeric", month:"short", year:"numeric" }) + " kl. " +
-         d.toLocaleTimeString("nb-NO", { hour:"2-digit", minute:"2-digit" });
+  return d.toLocaleDateString("nb-NO", { day:"numeric", month:"short", year:"numeric" });
 }
 
 // Svarer med en feilmelding, eller "" hvis teksten er innenfor grensene.
@@ -132,7 +144,7 @@ function tegnKort(r, navn){
 
   function visSist(rad){
     const hvem = rad.endret_av ? (navn.get(rad.endret_av) || "") : "";
-    sist.textContent = rad.sist_endret ? `Sist endret ${datoTekst(rad.sist_endret)}${hvem ? " av " + hvem : ""}` : "";
+    sist.textContent = rad.sist_endret ? `Endret ${datoTekst(rad.sist_endret)}${hvem ? " av " + hvem.split(" ")[0] : ""}` : "";
   }
   function oppdater(){
     const feil = sjekk(r.nokkel, ta.value);
@@ -177,6 +189,13 @@ function tegnKort(r, navn){
   const session = await requireLogin();
   if(!session) return;
   currentUserId = session.user.id;
+  // 3.1.2027: Standardtekster ligger under Verktøy, bare for dem i verktoy_tilgang.
+  // Databasen (RLS) stopper også endringer fra andre; lesing er åpen, fordi nye gruppetilbud henter tekstene.
+  const { data: harTilgang } = await window.sb.rpc("verktoy_har_tilgang");
+  if(harTilgang !== true){
+    document.getElementById("loadMsg").textContent = "Du har ikke tilgang til denne siden.";
+    return;
+  }
   const [{ data, error }, { data: profiler }] = await Promise.all([
     window.sb.from("standardtekster").select("*").order("sortering"),
     window.sb.from("profiles").select("id, navn"),
@@ -189,6 +208,8 @@ function tegnKort(r, navn){
   }
   const navn = new Map((profiler || []).map(p => [p.id, p.navn]));
   msg.style.display = "none";
+  document.getElementById("panel").style.display = "";
+  document.getElementById("antall").textContent = `(${(data || []).length})`;
   const liste = document.getElementById("liste");
   (data || []).forEach(r => liste.appendChild(tegnKort(r, navn)));
 })();

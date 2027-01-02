@@ -57,6 +57,8 @@ er fjernet fra Caminante, og det samme er EuroBonus og Scandic Bonusnetter (data
 i databasen). Caminante har ingen egen oversiktsside: `FIRMA.startside` er `forslag.html`, og
 `index.html` sender videre dit (se `firma-oppsett.js`).
 **Prisberegning** (priskalkulatoren, enkel og utvidet) er slått på igjen i Caminante fra 3.1.2027 (`FIRMA.moduler.kalkyle = true`), så begge har den likt. I menyen og skjermbildene heter den «Prisberegning»; filene og tabellen heter fortsatt `priskalkulator.html`, `kalkyle-*.html` og `kalkyler`.
+
+**Verktøy** (3.1.2027): Standardtekster ligger under menypunktet Verktøy (ikon `tool`), ikke under Gruppetilbud. Bare dem i tabellen `verktoy_tilgang` ser punktet og kan endre tekstene (`verktoy_har_tilgang()`, RLS på `standardtekster`; alle innloggede kan lese dem). `tilgang` i `FIRMA.meny` kaller `<tilgang>_har_tilgang` (`nav.js`). SQL: `sql/2027-01-02_verktoy_tilgang.sql`.
 Standardtekstene for nye gruppetilbud redigeres i fanen Standardtekster (tabellen `standardtekster`,
 `sql/2026-12-29_standardtekster.sql`, lest via `shared/standardtekster.js`).
 

@@ -30,6 +30,8 @@
     "users-group": ["M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M8 20a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1", "M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M17 10h2a2 2 0 0 1 2 2a1 1 0 0 1 -1 1h-2", "M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M6 13h-2a1 1 0 0 1 -1 -1a2 2 0 0 1 2 -2h2"]
   };
   IKONER["speakerphone"] = ["M18 8a3 3 0 0 1 0 6", "M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5", "M12 8l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8"];
+  // 3.1.2027: Verktøy (Tabler «tool»).
+  IKONER["tool"] = ["M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5"];
   const ikonSvg = (navn)=> IKONER[navn] ? `<svg class="cam-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKONER[navn].map(d=> `<path d="${d}"/>`).join("")}</svg>` : "";
   const ALLE_PUNKTER = CAM_NAV_ITEMS.flatMap(p=> [p, ...(p.under || [])]);
 
@@ -233,7 +235,8 @@
       // (også når de peker på samme side).
       li.appendChild(lagPunkt(item, barnAktivt ? " cam-forelder" : "", barnAktivt));
       // 1.1.2027: `tilgang: "markedsforing"` skjuler punktet til databasen
-      // har bekreftet tilgang (rpc markedsforing_har_tilgang).
+      // har bekreftet tilgang (rpc markedsforing_har_tilgang). 3.1.2027: samme
+      // for alle (`tilgang: "verktoy"` → rpc verktoy_har_tilgang).
       if(item.tilgang){ li.hidden = true; li.dataset.tilgang = item.tilgang; }
       if(under.length){
         const sub = document.createElement("ul");
@@ -275,9 +278,9 @@
         window.sb.from("profiles").select("navn").eq("id", uid).maybeSingle(),
         window.sb.from("trip_leaders").select("id").eq("profil_id", uid).limit(1).maybeSingle()
       ]);
-      document.querySelectorAll('li[data-tilgang="markedsforing"]').forEach(async (li)=>{
+      document.querySelectorAll('li[data-tilgang]').forEach(async (li)=>{
         try{
-          const { data: ok } = await window.sb.rpc("markedsforing_har_tilgang");
+          const { data: ok } = await window.sb.rpc(li.dataset.tilgang + "_har_tilgang");
           if(ok === true) li.hidden = false;
         } catch(err){ /* punktet forblir skjult */ }
       });

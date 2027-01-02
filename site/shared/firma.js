@@ -57,7 +57,12 @@ window.FIRMA = {
         { "label": "Oversikt", "href": "forslag.html", "ogsaa": ["forslag-editor.html"] },
         { "label": "Reisemål", "href": "reisemaal.html" },
         { "label": "Hoteller", "href": "hoteller.html" },
-        { "label": "Personer", "href": "personer.html" },
+        { "label": "Personer", "href": "personer.html" }
+      ]
+    },
+    {
+      "label": "Verktøy", "href": "standardtekster.html", "ikon": "tool", "tilgang": "verktoy",   // 3.1.2027: bare for dem i verktoy_tilgang
+      "under": [
         { "label": "Standardtekster", "href": "standardtekster.html" }
       ]
     }
