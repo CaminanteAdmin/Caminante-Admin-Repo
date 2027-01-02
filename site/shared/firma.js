@@ -38,14 +38,18 @@ window.FIRMA = {
     "skoler": false,
     "nesteSamtale": false,
     "hotelbeds": false,
+    "kunMine": false,   // «Kun mine gruppetilbud» i oversikten - unødvendig med én bruker
     "bruktAv": false,   // «Har brukt hotellet» (rådgiverne) - unødvendig med én bruker
     "hoydepunkterPaakrevd": false,   // fire høydepunkter må være valgt før PDF
     "hotellMosaikk": false,   // false = maks 8 hotellbilder i rader à maks 4, to hoteller kan dele side (må stemme med HOTELL_STIL i wrangler.jsonc)
     "ki": false,   // Claude skriver utkast til Forsideinfo og Om reisen (krever ANTHROPIC_API_KEY i workeren)
     "kiChat": false,   // chat med KI-hjelpen i et sidepanel (tilgang: KI_CHAT_BRUKERE i wrangler.jsonc)
-    "kalkyle": false
+    "kalkyle": true   // prisberegninger (enkel og utvidet) og koblingen til gruppetilbud, fra 3.1.2027
   },
   "meny": [
+    { "label": "Prisberegning", "href": "priskalkulator.html", "ikon": "calculator", "ogsaa": ["kalkyle-editor.html", "kalkyle-enkel.html"],
+      "under": [ { "label": "Oversikt", "href": "priskalkulator.html" },
+        { "label": "Enkel", "href": "priskalkulator.html?ny=enkel", "ogsaa": ["kalkyle-enkel.html"] }, { "label": "Utvidet", "href": "priskalkulator.html?ny=utvidet", "ogsaa": ["kalkyle-editor.html"] } ] },
     {
       "label": "Gruppetilbud", "href": "forslag.html", "ikon": "users-group", "ogsaa": ["forslag-editor.html"],
       "under": [

@@ -52,10 +52,11 @@ Caminante Admin og OK Admin bruker samme kode. Det eneste som skal være forskje
 I tillegg er `wrangler.jsonc` og `package.json` forskjellige.
 
 Caminante skal bare ha modulene OK bruker og vedlikeholder (besluttet 29.12.2026), så Jan Tore kan teste
-og melde feil på det OK faktisk bruker. Påmeldingsturer, bibelcamper, påmeldinger, skoleoversikt, neste samtale og
-priskalkulator er fjernet fra Caminante (`FIRMA.moduler.kalkyle = false` skjuler kalkylekoblingen i tilbudet), og det samme er EuroBonus og Scandic Bonusnetter (dataene ligger fortsatt
+og melde feil på det OK faktisk bruker. Påmeldingsturer, bibelcamper, påmeldinger, skoleoversikt og neste samtale
+er fjernet fra Caminante, og det samme er EuroBonus og Scandic Bonusnetter (dataene ligger fortsatt
 i databasen). Caminante har ingen egen oversiktsside: `FIRMA.startside` er `forslag.html`, og
 `index.html` sender videre dit (se `firma-oppsett.js`).
+**Prisberegning** (priskalkulatoren, enkel og utvidet) er slått på igjen i Caminante fra 3.1.2027 (`FIRMA.moduler.kalkyle = true`), så begge har den likt. I menyen og skjermbildene heter den «Prisberegning»; filene og tabellen heter fortsatt `priskalkulator.html`, `kalkyle-*.html` og `kalkyler`.
 Standardtekstene for nye gruppetilbud redigeres i fanen Standardtekster (tabellen `standardtekster`,
 `sql/2026-12-29_standardtekster.sql`, lest via `shared/standardtekster.js`).
 
