@@ -379,24 +379,10 @@ function renderList(){
   });
 }
 
-async function opprettEnkelKalkyle(){
-  const { data, error } = await window.sb.from('kalkyler').insert({
-    navn: 'Uten navn',
-    kalkyle_data: { type: 'enkel' },
-    opprettet_av: currentUserId,
-  }).select().single();
-  if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
-  window.location.replace(kalkyleSide(true, data.id));
-}
-
-async function opprettNyKalkyle(){
-  const { data, error } = await window.sb.from('kalkyler').insert({
-    navn: 'Uten navn',
-    opprettet_av: currentUserId,
-  }).select().single();
-  if(error){ alert('Kunne ikke opprette kalkyle: ' + error.message); return; }
-  window.location.replace(kalkyleSide(false, data.id));
-}
+// 3.1.2027: en ny kalkyle opprettes ikke her lenger. Kalkulatoren åpnes med
+// ?ny, og raden lagres først når rådgiveren har fylt inn noe.
+function opprettEnkelKalkyle(){ window.location.href = 'kalkyle-enkel.html?ny'; }
+function opprettNyKalkyle(){ window.location.href = 'kalkyle-editor.html?ny'; }
 
 async function opprettKalkyleForSkole(skoleId, skoleNavn){
   const { data, error } = await window.sb.from('kalkyler').insert({
@@ -451,8 +437,7 @@ document.getElementById('searchInput').addEventListener('input', (e)=>{ searchQu
   // kalkyle. replace() over, så Tilbake ikke lager enda en.
   const nyType = params.get('ny');
   if(nyType === 'enkel' || nyType === 'utvidet'){
-    document.getElementById('loadMsg').textContent = 'Oppretter kalkyle…';
-    if(nyType === 'enkel') await opprettEnkelKalkyle(); else await opprettNyKalkyle();
+    window.location.replace(nyType === 'enkel' ? 'kalkyle-enkel.html?ny' : 'kalkyle-editor.html?ny');
     return;
   }
   const nySkoleId = params.get('nySkole');

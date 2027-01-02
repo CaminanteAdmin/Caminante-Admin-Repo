@@ -451,8 +451,8 @@
   .kalkyle-actions .btn{ -webkit-appearance:none; appearance:none; margin:0; font-family:inherit; line-height:1; height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
   .kalkyle-actions .btn:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
   /* 2.1.2027: «Opprett gruppetilbud fra kalkyle» er hovedknappen på siden. */
-  .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
-  .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  .kalkyle-actions #btnLagreKalkyle, .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
+  .kalkyle-actions #btnLagreKalkyle:hover, .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
   .kalkyle-topp{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:16px 0 0; }
   .kalkyle-topp .kalkyle-status{ margin:0; }
   .kalkyle-actions{
@@ -524,6 +524,14 @@
   #e_hoyre .stat-tile .value{ font-size:19px; }
   #e_hoyre .stat-tile.hero .value, #e_hoyre .stat-tile.hero input.tall-input{ font-size:23px; }
   #e_hoyre input.tall-input{ font-weight:700; font-variant-numeric:tabular-nums; color:var(--blue); border:none !important; border-bottom:1px dashed var(--border) !important; background:transparent !important; padding:0 0 2px 0 !important; width:100%; outline:none; border-radius:0 !important; }
+  /* 3.1.2027: «Lagre kalkyle» (bare for en ny kalkyle som ikke er lagret ennå),
+     rett under Omsetning, i samme farge som «Opprett gruppetilbud». */
+  .lagre-feil{ align-self:center; font-size:12.5px; color:var(--critical); }
+  .pakrevd{ color:var(--critical); margin-left:2px; }
+  input.mangler, input.mangler:focus{ border-color:var(--critical) !important; outline:2px solid var(--critical); outline-offset:0; box-shadow:none; }
+  /* «+ Legg til linje» dusere enn hovedknappene. */
+  .btn.ny-rad{ background:#e3edfb; border-color:#b9cdea; color:var(--accent, var(--blue)); }
+  .btn.ny-rad:hover{ background:#d6e4f8; border-color:var(--accent, var(--blue)); }
 </style>
 </head>
 <body>
@@ -540,15 +548,18 @@
     <!-- 2.1.2027: knappene og lagringsstatusen over begge kolonnene, så boksene begynner på samme høyde. -->
     <div class="kalkyle-topp"><div class="kalkyle-actions">
         <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
+        <button class="btn small" id="btnLagreKalkyle" style="display:none;">Lagre kalkyle</button>
         <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} fra kalkyle</button>
+        <button class="btn small ghost" id="btnNullstill">Nullstill</button>
       </div>
+      <div class="lagre-feil" id="lagreFeil"></div>
       <div class="kalkyle-status" id="kalkyleStatus">Laster…</div></div>
   <div class="workspace">
     <div class="col-left">
       <div class="card">
         <div class="card-title">Reiseinformasjon</div>
         <div class="field">
-          <label for="meta_navn">Kundenavn</label>
+          <label for="meta_navn">Kundenavn<span class="pakrevd">*</span></label>
           <input type="text" id="meta_navn" autocomplete="off">
           <div class="save-hint" id="forslagLink" style="margin-top:2px; font-size:10px;"></div>
         </div>
@@ -577,7 +588,7 @@
           <thead><tr><th>Post</th><th>Per person</th><th>Totalt</th><th></th></tr></thead>
           <tbody id="kostRader"></tbody>
         </table>
-        <button type="button" class="btn small primary" id="btnNyRad" style="margin-top:6px;">+ Legg til linje</button>
+        <button type="button" class="btn small ny-rad" id="btnNyRad" style="margin-top:6px;">+ Legg til linje</button>
       </div>
     </div>
 
@@ -623,9 +634,6 @@
             <div class="stat-row"><div class="stat-tile hero"><div class="label">Per person, hele oppholdet</div>
               <input type="text" inputmode="decimal" id="e_enkeltrom" class="tall-input" placeholder="0" autocomplete="off"></div></div>
           </div>
-        </div>
-        <div class="toolbar">
-          <button class="btn ghost" id="btnNullstill">Nullstill denne kalkylen</button>
         </div>
       </div>
     </div>
@@ -753,8 +761,45 @@ function lesInn(d){
   kundeprisManuell = d && d.counts && d.counts.kundepris!=null ? d.counts.kundepris : null;
 }
 
+let nyKalkyle = false, oppretterKalkyle = null;
+// 3.1.2027: en ny kalkyle (?ny) lagres først når man trykker «Lagre kalkyle»
+// (eller lager et gruppetilbud fra den). Til da kan man prøve fritt, f.eks. i
+// en demo. Kundenavn må fylles inn. Etter første lagring tar autolagringen over.
+let brukerEndret = false;
+['input','change'].forEach(t=> document.addEventListener(t, (e)=>{ if(e.isTrusted) brukerEndret = true; }, true));
+window.addEventListener('beforeunload', (e)=>{ if(nyKalkyle && brukerEndret){ e.preventDefault(); e.returnValue = ''; } });
+function kundenavnOk(){
+  const f = el('meta_navn');
+  const ok = !!f.value.trim();
+  f.classList.toggle('mangler', !ok);
+  const feil = document.getElementById('lagreFeil');
+  if(feil) feil.textContent = ok ? '' : 'Fyll inn kundenavn for å lagre.';
+  if(!ok) f.focus();
+  return ok;
+}
+
+async function sikreKalkyle(){
+  if(currentKalkyleId) return true;
+  if(!oppretterKalkyle){
+    oppretterKalkyle = window.sb.from('kalkyler').insert({ navn: el('meta_navn').value.trim() || 'Uten navn', kalkyle_data: serialiser(), opprettet_av: currentUserId }).select('id,sist_endret').single();
+  }
+  const { data, error } = await oppretterKalkyle;
+  if(error){ oppretterKalkyle = null; status('Kunne ikke lagre: ' + error.message); return false; }
+  currentKalkyleId = data.id; currentKalkyleSistEndret = data.sist_endret; nyKalkyle = false;
+  history.replaceState(null, '', `kalkyle-enkel.html?kalkyle=${encodeURIComponent(data.id)}`);
+  return true;
+}
+
 let lagreTimer = null, lagrer = false, lagreIgjen = false, lasterInn = true;
 function status(t){ el('kalkyleStatus').textContent = t; }
+async function lagreNyKalkyle(){
+  if(!kundenavnOk()) return;
+  status('Lagrer …');
+  if(!(await sikreKalkyle())) return;
+  await lagre();
+  el('btnLagreKalkyle').style.display = 'none';
+  visForslagLenke();
+}
 function endret(){
   if(lasterInn || !currentKalkyleId) return;
   status('Ulagrede endringer …');
@@ -788,7 +833,9 @@ async function visForslagLenke(){
 }
 async function opprettForslag(){
   if(linkedForslagId){ location.href = `forslag-editor.html?id=${encodeURIComponent(linkedForslagId)}`; return; }
+  if(nyKalkyle){ if(!kundenavnOk()) return; if(!(await sikreKalkyle())) return; }
   clearTimeout(lagreTimer); await lagre();
+  if(!currentKalkyleId) return;
   const res = beregn();
   // Kobles til reisemålet med samme navn i Reisemål, hvis det finnes.
   const rm = await finnReisemaal(el('e_reisemaal').value);
@@ -824,13 +871,20 @@ async function opprettForslag(){
   const session = await requireLogin();
   if(!session) return;
   currentUserId = session.user.id;
-  const id = new URLSearchParams(location.search).get('kalkyle');
-  if(!id){ location.replace('priskalkulator.html'); return; }
-  const { data, error } = await window.sb.from('kalkyler').select('*').eq('id', id).single();
-  if(error || !data){ status('Fant ikke kalkylen.'); return; }
+  const params = new URLSearchParams(location.search);
+  const id = params.get('kalkyle');
+  let data = null;
+  if(id){
+    const svar = await window.sb.from('kalkyler').select('*').eq('id', id).single();
+    if(svar.error || !svar.data){ status('Fant ikke kalkylen.'); return; }
+    data = svar.data;
+  } else if(params.has('ny')){
+    nyKalkyle = true;
+    data = { navn:'', kalkyle_data:{ type:'enkel' }, sist_endret:null };
+  } else { location.replace('priskalkulator.html'); return; }
   // En utvidet kalkyle åpnes i den utvidede kalkulatoren.
   if(!data.kalkyle_data || data.kalkyle_data.type !== 'enkel'){ location.replace(`kalkyle-editor.html?kalkyle=${encodeURIComponent(id)}`); return; }
-  currentKalkyleId = data.id; currentKalkyleSistEndret = data.sist_endret;
+  if(!nyKalkyle){ currentKalkyleId = data.id; currentKalkyleSistEndret = data.sist_endret; }
   el('meta_navn').value = data.navn && data.navn !== 'Uten navn' ? data.navn : '';
   el('meta_start').value = data.reise_start_dato || '';
   el('meta_slutt').value = data.reise_slutt_dato || '';
@@ -849,10 +903,13 @@ async function opprettForslag(){
     tegnRader(); endret();
   });
   el('btnOpprettForslag').addEventListener('click', opprettForslag);
+  el('btnLagreKalkyle').addEventListener('click', lagreNyKalkyle);
+  el('meta_navn').addEventListener('input', ()=>{ if(el('meta_navn').value.trim()){ el('meta_navn').classList.remove('mangler'); el('lagreFeil').textContent = ''; } });
   reisemaalForslag(el('e_reisemaal'));
-  status('Sist lagret ' + new Date(data.sist_endret).toLocaleString('nb-NO'));
+  el('btnLagreKalkyle').style.display = nyKalkyle ? '' : 'none';
+  status(nyKalkyle ? 'Ikke lagret' : 'Sist lagret ' + new Date(data.sist_endret).toLocaleString('nb-NO'));
   lasterInn = false;
-  visForslagLenke();
+  if(!nyKalkyle) visForslagLenke();
 })();
 </script>
 </body>
