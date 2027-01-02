@@ -438,11 +438,13 @@
      kolonne kun tar den høyden dens eget innhold trenger, og kortene under
      en kort høyrekolonne-topp flyter rett opp under - denne effekten trengte
      aldri selve "vinkel"-boksen, bare den kontinuerlige to-kolonners flyten. */
-  .kalkyle-actions .btn{ height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
+  .kalkyle-actions .btn{ -webkit-appearance:none; appearance:none; margin:0; font-family:inherit; line-height:1; height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
   .kalkyle-actions .btn:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
   /* 2.1.2027: «Opprett gruppetilbud fra kalkyle» er hovedknappen på siden. */
   .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
   .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  .kalkyle-topp{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:16px 0 0; }
+  .kalkyle-topp .kalkyle-status{ margin:0; }
   .kalkyle-actions{
     display:flex;
     gap:8px;
@@ -493,6 +495,7 @@
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
 <script src="shared/standardtekster.js"></script>
+<script src="shared/datopar.js"></script>
 
 
 <main>
@@ -506,6 +509,15 @@
          og lagringsstatusen ligger IKKE lenger i noen boks - de står direkte
          på sidens bakgrunn øverst, etterfulgt av #m1_results-kortene (inkl.
          "Beregnet pris per deltaker" sammen med "Kostnadsfordeling", som før). -->
+    <!-- 2.1.2027: knappene og lagringsstatusen over begge kolonnene, så boksene begynner på samme høyde. -->
+    <div class="kalkyle-topp"><div class="kalkyle-actions">
+          <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
+          <!-- v10: "Opprett tilbud fra kalkyle"-placeholderen er fjernet -
+               Tilbud-flyten går nå via Forslag (se "Gå til forslag"/"Opprett
+               forslag fra kalkyle" over) i stedet for en egen snarvei her. -->
+          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} fra kalkyle</button>
+        </div>
+        <div class="kalkyle-status" id="kalkyleStatus">Laster…</div></div>
     <div class="workspace">
       <div class="col-left">
         <div class="card">
@@ -530,14 +542,6 @@
         <div class="inputs" id="m1_inputs"></div>
       </div>
       <div class="col-right">
-        <div class="kalkyle-actions">
-          <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
-          <!-- v10: "Opprett tilbud fra kalkyle"-placeholderen er fjernet -
-               Tilbud-flyten går nå via Forslag (se "Gå til forslag"/"Opprett
-               forslag fra kalkyle" over) i stedet for en egen snarvei her. -->
-          <button class="btn small" id="btnOpprettForslag" title="Oppretter et nytt {{tilbud}} basert på denne kalkylen" data-f>Opprett {{tilbud}} fra kalkyle</button>
-        </div>
-        <div class="kalkyle-status" id="kalkyleStatus" style="margin-bottom:12px;">Laster…</div>
         <div id="m1_hoyre">
           <!-- 2.1.2027: Ønsket fortjeneste (feltet) og Beregnet pris øverst, side om side. -->
           <div class="dual-col"><div id="m1_onsket"></div><div id="m1_beregnet"></div></div>
@@ -1066,7 +1070,7 @@ function turdetaljerFields(prefix, moduleKey, isM1){
              addEventListener-lytter ville forsvunnet ved en slik ombygging. -->
         <div style="display:flex;gap:6px;">
           <input type="date" id="meta_start" title="Fra dato" style="width:140px;flex:none;" oninput="scheduleAutosave();syncDagerFraDatoer();">
-          <input type="date" id="meta_slutt" title="Til dato (valgfritt)" style="width:140px;flex:none;" oninput="scheduleAutosave();syncDagerFraDatoer();">
+          <input type="date" id="meta_slutt" data-dato-fra="#meta_start" title="Til dato (valgfritt)" style="width:140px;flex:none;" oninput="scheduleAutosave();syncDagerFraDatoer();">
         </div>
       </div>` : ''}
       ${isM1 ? `

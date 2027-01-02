@@ -446,11 +446,13 @@
      kolonne kun tar den høyden dens eget innhold trenger, og kortene under
      en kort høyrekolonne-topp flyter rett opp under - denne effekten trengte
      aldri selve "vinkel"-boksen, bare den kontinuerlige to-kolonners flyten. */
-  .kalkyle-actions .btn{ height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
+  .kalkyle-actions .btn{ -webkit-appearance:none; appearance:none; margin:0; font-family:inherit; line-height:1; height:38px; box-sizing:border-box; border:1px solid #b9cdea; border-radius:9px; background:var(--surface-1); padding:0 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; }
   .kalkyle-actions .btn:hover{ border-color:var(--accent, var(--blue)); background:#d6e4f8; }
   /* 2.1.2027: «Opprett gruppetilbud fra kalkyle» er hovedknappen på siden. */
   .kalkyle-actions #btnOpprettForslag{ background:var(--accent, var(--blue)); border-color:var(--accent, var(--blue)); color:#fff; }
   .kalkyle-actions #btnOpprettForslag:hover{ background:var(--knapp-hover, var(--blue-dark)); border-color:var(--knapp-hover, var(--blue-dark)); }
+  .kalkyle-topp{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:16px 0 0; }
+  .kalkyle-topp .kalkyle-status{ margin:0; }
   .kalkyle-actions{
     display:flex;
     gap:8px;
@@ -504,6 +506,13 @@
   .kost-tabell .kost-fast{ font-size:14px; padding-left:6px; color:var(--ink); }
   .kost-tabell tr.sum td{ padding-top:6px; font-weight:700; font-size:14px; }
   .kost-tabell tr.sum td.num{ text-align:right; padding-right:12px; }
+  /* 2.1.2027: hver kostnadslinje er en hel, lyseblå rad (som listene), med hvite felt. */
+  .kost-tabell tr[data-i] td{ background:var(--page); border-top:1px solid #b9cdea; border-bottom:1px solid #b9cdea; padding:5px 4px; }
+  .kost-tabell tr[data-i] td:first-child{ border-left:1px solid #b9cdea; border-radius:9px 0 0 9px; padding-left:6px; }
+  .kost-tabell tr[data-i] td:last-child{ border-right:1px solid #b9cdea; border-radius:0 9px 9px 0; padding-right:6px; }
+  .kost-tabell tr[data-i] input{ background:var(--surface-1); }
+  .kost-tabell tr[data-i] .kost-fast{ font-weight:600; padding-left:4px; }
+  .kost-tabell tr.sum td{ padding-left:10px; }
   .kost-tabell .fjern-btn{ border:0; background:none; color:var(--critical); cursor:pointer; font-size:14px; padding:2px 4px; }
   #e_hoyre .card{ padding:12px 16px; margin-bottom:0; height:100%; box-sizing:border-box; }
   #e_hoyre .dual-col{ margin-bottom:12px; }
@@ -522,8 +531,15 @@
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
 <script src="shared/standardtekster.js"></script>
+<script src="shared/datopar.js"></script>
 
 <main>
+    <!-- 2.1.2027: knappene og lagringsstatusen over begge kolonnene, så boksene begynner på samme høyde. -->
+    <div class="kalkyle-topp"><div class="kalkyle-actions">
+        <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
+        <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} fra kalkyle</button>
+      </div>
+      <div class="kalkyle-status" id="kalkyleStatus">Laster…</div></div>
   <div class="workspace">
     <div class="col-left">
       <div class="card">
@@ -533,20 +549,22 @@
           <input type="text" id="meta_navn" placeholder="Kundenavn" autocomplete="off">
           <div class="save-hint" id="forslagLink" style="margin-top:2px; font-size:10px;"></div>
         </div>
-        <div class="field">
-          <label for="e_reisemaal">Reisemål</label>
-          <input type="text" id="e_reisemaal" autocomplete="off">
+        <div class="row2">
+          <div class="field">
+            <label for="e_reisemaal">Reisemål</label>
+            <input type="text" id="e_reisemaal" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="e_antall">Deltakere</label>
+            <input type="number" id="e_antall" min="0" step="1" value="40">
+          </div>
         </div>
         <div class="field">
           <label>Reisedato / -periode</label>
           <div class="input-group">
             <input type="date" id="meta_start" title="Fra dato" style="width:150px;flex:none;">
-            <input type="date" id="meta_slutt" title="Til dato (valgfritt)" style="width:150px;flex:none;">
+            <input type="date" id="meta_slutt" data-dato-fra="#meta_start" title="Til dato (valgfritt)" style="width:150px;flex:none;">
           </div>
-        </div>
-        <div class="field">
-          <label for="e_antall">Antall betalende deltakere</label>
-          <input type="number" id="e_antall" min="0" step="1" value="40" style="max-width:220px;">
         </div>
       </div>
 
@@ -561,11 +579,6 @@
     </div>
 
     <div class="col-right">
-      <div class="kalkyle-actions">
-        <a class="btn small" href="priskalkulator.html" style="text-decoration:none;display:inline-flex;align-items:center;">← Tilbake til oversikten</a>
-        <button class="btn small" id="btnOpprettForslag" data-f>Opprett {{tilbud}} fra kalkyle</button>
-      </div>
-      <div class="kalkyle-status" id="kalkyleStatus" style="margin-bottom:12px;">Laster…</div>
       <div id="e_hoyre">
         <div class="dual-col">
           <div class="card">

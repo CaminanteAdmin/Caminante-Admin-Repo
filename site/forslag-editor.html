@@ -1121,7 +1121,7 @@
               <label class="g-datoer-label">Datoer</label>
               <div style="display:flex; gap:6px;">
                 <input type="date" id="g-fra" style="flex:1; min-width:128px;">
-                <input type="date" id="g-til" style="flex:1; min-width:128px;">
+                <input type="date" id="g-til" data-dato-fra="#g-fra" style="flex:1; min-width:128px;">
               </div>
             </div>
             <!-- v11: "Antall reisende" er omdøpt til "Antall personer" - id
@@ -1462,6 +1462,7 @@
 <script src="shared/supabase-client.js"></script>
 <script src="shared/auth.js"></script>
 <script src="shared/nav.js"></script>
+<script src="shared/datopar.js"></script>
 <script src="shared/bildevelger.js"></script>
 <script src="shared/bildebank.js"></script>
 <script src="shared/hotelbeds.js"></script>
@@ -2865,9 +2866,9 @@ function renderHotell(){
       <div class="kv-row">
         <div class="kv-field h-field-sted"><label>Reisemål</label><input class="h-sted" value="${escapeHtml(f.sted)}" placeholder="F.eks. Kroatia-kysten"></div>
         <div class="kv-field h-field-datoer"><label>Datoer</label>
-          <div class="h-datoer-pair">
+          <div class="h-datoer-pair" data-dato-gruppe>
             <input type="date" class="h-fra" value="${f.fra_dato||""}">
-            <input type="date" class="h-til" value="${f.til_dato||""}">
+            <input type="date" class="h-til" data-dato-fra=".h-fra" value="${f.til_dato||""}">
             <!-- Pkt 6 / siste rettingsrunde pkt 2: antall netter regnes av
                  datoene og vises som grå tekst rett etter utsjekksdatoen -
                  ikke som eget redigerbart felt. -->
