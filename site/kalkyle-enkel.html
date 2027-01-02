@@ -534,6 +534,7 @@
 <script src="shared/nav.js"></script>
 <script src="shared/standardtekster.js"></script>
 <script src="shared/datopar.js"></script>
+<script src="shared/reisemaal-valg.js"></script>
 
 <main>
     <!-- 2.1.2027: knappene og lagringsstatusen over begge kolonnene, så boksene begynner på samme høyde. -->
@@ -667,13 +668,15 @@ function beregn(){
   return { n, kostPP, beregnet, kundepris, totalOms, dbPerson, dbTotalt, margin, enkeltrom };
 }
 
+// Standard ønsket fortjeneste (påslag) per betalende deltaker i en ny enkel kalkyle.
+const STANDARD_PASLAG = 1200;
 // Ønsket fortjeneste: samme valg som i den utvidede kalkylen (500-4 000 kr, hver 100.).
 function fyllOnsket(valgt){
   const s = el('e_onsket'); let o = '';
   const verdier = []; for(let v=500; v<=4000; v+=100) verdier.push(v);
   if(valgt != null && !verdier.includes(valgt)) verdier.push(valgt), verdier.sort((a,b)=>a-b);
   verdier.forEach(v=> o += `<option value="${v}">${nf.format(v)} kr</option>`);
-  s.innerHTML = o; s.value = String(valgt != null ? valgt : 2000);
+  s.innerHTML = o; s.value = String(valgt != null ? valgt : STANDARD_PASLAG);
 }
 function fmtFelt(v){ return v===null || v===undefined || isNaN(v) ? '' : String(Math.round(v)); }
 
@@ -744,7 +747,7 @@ function lesInn(d){
   const v = (d && d.values) || {};
   el('e_reisemaal').value = v.m1_navn || '';
   if(v.antall!=null) el('e_antall').value = v.antall;
-  fyllOnsket(v.onsket!=null ? v.onsket : 2000);
+  fyllOnsket(v.onsket!=null ? v.onsket : STANDARD_PASLAG);
   el('e_enkeltrom').value = v.enkeltrom!=null ? v.enkeltrom : '';
   rader = Array.isArray(v.rader) && v.rader.length ? v.rader.map(r=> ({ navn:r.navn||'', verdi: r.verdi==null ? null : r.verdi, enhet: r.enhet==='tot' ? 'tot' : 'pp', fast: !!r.fast })) : standardRader();
   kundeprisManuell = d && d.counts && d.counts.kundepris!=null ? d.counts.kundepris : null;
@@ -787,13 +790,16 @@ async function opprettForslag(){
   if(linkedForslagId){ location.href = `forslag-editor.html?id=${encodeURIComponent(linkedForslagId)}`; return; }
   clearTimeout(lagreTimer); await lagre();
   const res = beregn();
-  const destinasjon = el('e_reisemaal').value.trim();
+  // Kobles til reisemålet med samme navn i Reisemål, hvis det finnes.
+  const rm = await finnReisemaal(el('e_reisemaal').value);
+  const destinasjon = rm ? rm.navn : el('e_reisemaal').value.trim();
   const kunde = el('meta_navn').value.trim();
   const standard = await hentStandardtekster();
   const { data, error } = await window.sb.from('forslag').insert({
     ...standard,
     tittel: destinasjon || kunde || `Nytt ${FIRMA.tekst.tilbud}`,
     destinasjon,
+    ...(rm ? { reisemaal_id: rm.id, om_reisemalet: rm.om_reisemaalet || null } : {}),
     kundetype: FIRMA.standardKundetype,
     kunde_navn: kunde || null,
     ansvarlig: currentUserId,
@@ -839,10 +845,11 @@ async function opprettForslag(){
   el('btnNullstill').addEventListener('click', ()=>{
     if(!confirm('Nullstille alle tallene i denne kalkylen?')) return;
     rader = standardRader(); kundeprisManuell = null;
-    el('e_antall').value = 40; fyllOnsket(2000); el('e_enkeltrom').value = '';
+    el('e_antall').value = 40; fyllOnsket(STANDARD_PASLAG); el('e_enkeltrom').value = '';
     tegnRader(); endret();
   });
   el('btnOpprettForslag').addEventListener('click', opprettForslag);
+  reisemaalForslag(el('e_reisemaal'));
   status('Sist lagret ' + new Date(data.sist_endret).toLocaleString('nb-NO'));
   lasterInn = false;
   visForslagLenke();

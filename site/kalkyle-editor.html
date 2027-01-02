@@ -498,6 +498,7 @@
 <script src="shared/nav.js"></script>
 <script src="shared/standardtekster.js"></script>
 <script src="shared/datopar.js"></script>
+<script src="shared/reisemaal-valg.js"></script>
 
 
 <main>
@@ -1404,6 +1405,7 @@ function buildModule1(preserve){
   const savedTurdetaljer = (preserve && el('m1_turdetaljer')) ? snapshotValues('m1_turdetaljer') : {};
   if(el('m1_turdetaljer')){
     el('m1_turdetaljer').innerHTML = turdetaljerFields(p,'m1',true);
+    if(window.reisemaalForslag) reisemaalForslag(el('m1_navn'));   // 2.1.2027: forslag fra Reisemål
     if(preserve) restoreValues('m1_turdetaljer', savedTurdetaljer);
     // v46: gjenoppretting av verdier (over) setter .value direkte og trigger
     // ikke oninput - kjør derfor synkroniseringen eksplisitt, slik at "Antall
@@ -2729,7 +2731,9 @@ async function opprettForslagFraKalkyle(){
     alert('Kunne ikke lese ut pris fra kalkylen: ' + e.message);
     return;
   }
-  const destinasjon = strVal('m1_navn','') || '';
+  // 2.1.2027: kobles til reisemålet med samme navn i Reisemål, hvis det finnes.
+  const rm = await finnReisemaal(strVal('m1_navn',''));
+  const destinasjon = rm ? rm.navn : (strVal('m1_navn','') || '');
   const tittel = strVal('meta_navn','') || destinasjon || `Nytt ${FIRMA.tekst.tilbud}`;
   // Vilkår, forbehold, veien videre og «Ikke inkludert» fra fanen Standardtekster.
   const standard = await hentStandardtekster();
@@ -2737,6 +2741,7 @@ async function opprettForslagFraKalkyle(){
     ...standard,
     tittel,
     destinasjon,
+    ...(rm ? { reisemaal_id: rm.id, om_reisemalet: rm.om_reisemaalet || null } : {}),
     kundetype: currentSkoleId ? 'Skole' : FIRMA.standardKundetype,
     ...(FIRMA.moduler.skoler ? { skole_id: currentSkoleId || null } : {}),
     // v: kunde_navn ble tidligere ikke satt her i det hele tatt - "Kundenavn"
